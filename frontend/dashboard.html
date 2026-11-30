@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mi Ficha Profesional - Registro de Graduados UAJMS</title>
+  <link rel="icon" type="image/png" href="/assets/logo-informatica.png" />
+  <link rel="apple-touch-icon" href="/assets/logo-informatica.png" />
   <link rel="stylesheet" href="/css/styles.css?v=20261129_clean" />
 </head>
 <body>
@@ -88,9 +90,28 @@
             <select id="graduationYear" required></select>
           </div>
           <div class="form-group">
-            <label for="currentRole">Cargo / Rol profesional actual</label>
-            <input type="text" id="currentRole" placeholder="Ej: Analista de Sistemas / Ingeniero de Software" />
+            <label for="graduationMonth">Mes de colación / egreso (para radiografía y comunidad)</label>
+            <select id="graduationMonth">
+              <option value="">Selecciona mes de egreso...</option>
+              <option value="1">01 - Enero</option>
+              <option value="2">02 - Febrero</option>
+              <option value="3">03 - Marzo</option>
+              <option value="4">04 - Abril</option>
+              <option value="5">05 - Mayo</option>
+              <option value="6">06 - Junio</option>
+              <option value="7">07 - Julio</option>
+              <option value="8">08 - Agosto</option>
+              <option value="9">09 - Septiembre</option>
+              <option value="10">10 - Octubre</option>
+              <option value="11">11 - Noviembre</option>
+              <option value="12">12 - Diciembre</option>
+            </select>
           </div>
+        </div>
+
+        <div class="form-group">
+          <label for="currentRole">Cargo / Rol profesional actual</label>
+          <input type="text" id="currentRole" placeholder="Ej: Analista de Sistemas / Ingeniero de Software" />
         </div>
 
         <div class="form-group">

@@ -15,6 +15,12 @@ function toGraduate(row) {
       ? JSON.parse(row.technologies)
       : row.technologies;
   }
+  let parsedSoft = [];
+  if (row.soft_skills) {
+    parsedSoft = typeof row.soft_skills === "string"
+      ? JSON.parse(row.soft_skills)
+      : row.soft_skills;
+  }
   return new Graduate({
     id: row.id,
     userId: row.user_id,
@@ -24,6 +30,8 @@ function toGraduate(row) {
     lastName: row.last_name,
     currentRole: row.current_role,
     graduationYear: row.graduation_year,
+    graduationMonth: row.graduation_month || null,
+    isFaculty: Boolean(row.is_faculty),
     professionalSummary: row.professional_summary,
     photoUrl: row.photo_url,
     phone: row.phone,
@@ -39,6 +47,7 @@ function toGraduate(row) {
     moderationObservations: row.moderation_observations,
     moderationUpdatedAt: row.moderation_updated_at,
     technologies: Array.isArray(parsedTechs) ? parsedTechs : [],
+    softSkills: Array.isArray(parsedSoft) ? parsedSoft : [],
   });
 }
 
@@ -49,6 +58,8 @@ const UPDATABLE_FIELDS = {
   slug: "slug",
   currentRole: "current_role",
   graduationYear: "graduation_year",
+  graduationMonth: "graduation_month",
+  isFaculty: "is_faculty",
   professionalSummary: "professional_summary",
   photoUrl: "photo_url",
   phone: "phone",
@@ -84,7 +95,22 @@ export class PgGraduateRepository extends GraduateRepository {
 
   async findById(id) {
     const { rows } = await this.pool.query(
-      `SELECT g.*, u.email_verified FROM graduates g JOIN users u ON u.id = g.user_id
+      `SELECT g.*, u.email_verified,
+        COALESCE(
+          (SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'slug', t.slug, 'specialty', t.specialty) ORDER BY gt.display_order)
+           FROM graduate_technologies gt
+           JOIN technologies t ON t.id = gt.technology_id
+           WHERE gt.graduate_id = g.id AND t.is_active = TRUE),
+          '[]'::json
+        ) AS technologies,
+        COALESCE(
+          (SELECT json_agg(json_build_object('id', s.id, 'name', s.name, 'slug', s.slug) ORDER BY gs.display_order)
+           FROM graduate_soft_skills gs
+           JOIN soft_skills s ON s.id = gs.soft_skill_id
+           WHERE gs.graduate_id = g.id AND s.is_active = TRUE),
+          '[]'::json
+        ) AS soft_skills
+       FROM graduates g JOIN users u ON u.id = g.user_id
        WHERE g.id = $1 AND g.is_active = TRUE AND u.is_active = TRUE`,
       [id]
     );
@@ -93,7 +119,22 @@ export class PgGraduateRepository extends GraduateRepository {
 
   async findByUserId(userId) {
     const { rows } = await this.pool.query(
-      `SELECT g.*, u.email_verified FROM graduates g JOIN users u ON u.id = g.user_id
+      `SELECT g.*, u.email_verified,
+        COALESCE(
+          (SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'slug', t.slug, 'specialty', t.specialty) ORDER BY gt.display_order)
+           FROM graduate_technologies gt
+           JOIN technologies t ON t.id = gt.technology_id
+           WHERE gt.graduate_id = g.id AND t.is_active = TRUE),
+          '[]'::json
+        ) AS technologies,
+        COALESCE(
+          (SELECT json_agg(json_build_object('id', s.id, 'name', s.name, 'slug', s.slug) ORDER BY gs.display_order)
+           FROM graduate_soft_skills gs
+           JOIN soft_skills s ON s.id = gs.soft_skill_id
+           WHERE gs.graduate_id = g.id AND s.is_active = TRUE),
+          '[]'::json
+        ) AS soft_skills
+       FROM graduates g JOIN users u ON u.id = g.user_id
        WHERE g.user_id = $1 AND g.is_active = TRUE AND u.is_active = TRUE`,
       [userId],
     );
@@ -102,7 +143,22 @@ export class PgGraduateRepository extends GraduateRepository {
 
   async findByRegistrationCode(code) {
     const { rows } = await this.pool.query(
-      `SELECT g.*, u.email_verified FROM graduates g JOIN users u ON u.id = g.user_id
+      `SELECT g.*, u.email_verified,
+        COALESCE(
+          (SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'slug', t.slug, 'specialty', t.specialty) ORDER BY gt.display_order)
+           FROM graduate_technologies gt
+           JOIN technologies t ON t.id = gt.technology_id
+           WHERE gt.graduate_id = g.id AND t.is_active = TRUE),
+          '[]'::json
+        ) AS technologies,
+        COALESCE(
+          (SELECT json_agg(json_build_object('id', s.id, 'name', s.name, 'slug', s.slug) ORDER BY gs.display_order)
+           FROM graduate_soft_skills gs
+           JOIN soft_skills s ON s.id = gs.soft_skill_id
+           WHERE gs.graduate_id = g.id AND s.is_active = TRUE),
+          '[]'::json
+        ) AS soft_skills
+       FROM graduates g JOIN users u ON u.id = g.user_id
        WHERE (g.registration_code = $1 OR g.slug = $1) AND g.is_active = TRUE AND u.is_active = TRUE`,
       [code]
     );
@@ -365,8 +421,8 @@ export class PgGraduateRepository extends GraduateRepository {
       let order = 0;
       for (const exp of experiences) {
         await client.query(
-          `INSERT INTO experiences (graduate_id, position, organization, category, start_date, end_date, date_format, is_current, description, display_order)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          `INSERT INTO experiences (graduate_id, position, organization, category, start_date, end_date, date_format, is_current, description, display_order, it_relation, non_it_reason)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
           [
             graduateId,
             exp.position,
@@ -378,6 +434,8 @@ export class PgGraduateRepository extends GraduateRepository {
             exp.isCurrent ?? false,
             exp.description ?? null,
             order,
+            exp.itRelation || exp.it_relation || "software_it",
+            exp.nonItReason || exp.non_it_reason || null,
           ]
         );
         order += 1;

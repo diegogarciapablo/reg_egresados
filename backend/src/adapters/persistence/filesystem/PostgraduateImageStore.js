@@ -45,7 +45,7 @@ export class PostgraduateImageStore {
   }
 
   async read(filename) {
-    if (!/^posgrado-[0-9a-f-]+\.(jpg|png|webp)$/i.test(filename)) {
+    if (!/^[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(filename)) {
       throw new AppError("Nombre de archivo inválido", 400);
     }
     const filePath = path.join(storageRoot, filename);

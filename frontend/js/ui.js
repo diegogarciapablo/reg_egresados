@@ -18,6 +18,30 @@
   }
 })();
 
+// Asegura que la pestaña del navegador siempre muestre el logo oficial de la carrera (logo-informatica.png)
+(function ensureFavicon() {
+  try {
+    let link = document.querySelector("link[rel*='icon']");
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      link.type = "image/png";
+      document.head.appendChild(link);
+    }
+    link.href = "/assets/logo-informatica.png";
+
+    let appleLink = document.querySelector("link[rel='apple-touch-icon']");
+    if (!appleLink) {
+      appleLink = document.createElement("link");
+      appleLink.rel = "apple-touch-icon";
+      document.head.appendChild(appleLink);
+    }
+    appleLink.href = "/assets/logo-informatica.png";
+  } catch {
+    // Ignorar en entornos sin DOM
+  }
+})();
+
 function normalizeInternalUrl(rawUrl) {
   if (!rawUrl) return rawUrl;
   const str = String(rawUrl);
@@ -28,7 +52,10 @@ function normalizeInternalUrl(rawUrl) {
     str === "/directorio" ||
     str.startsWith("/directorio?") ||
     str.startsWith("/perfil/") ||
-    str.startsWith("/posgrados")
+    str.startsWith("/posgrados") ||
+    str === "/comunidad" ||
+    str.startsWith("/comunidad?") ||
+    str.startsWith("/comunidad/")
   ) {
     return str;
   }
@@ -147,7 +174,7 @@ function escapeHtml(text) {
 /**
  * Retorna el elemento/nodo HTML de la insignia verde de verificado (Sello Verde de Confianza).
  */
-function createVerifiedBadge(title = "Correo electrónico verificado") {
+function createVerifiedBadge(title = "Este perfil tiene el correo verificado") {
   const span = document.createElement("span");
   span.className = "verified-badge";
   span.title = title;
@@ -156,6 +183,25 @@ function createVerifiedBadge(title = "Correo electrónico verificado") {
     <svg viewBox="0 0 20 20" fill="none" class="verified-icon" xmlns="http://www.w3.org/2000/svg">
       <path d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10S15.523 0 10 0z" fill="#10b981"/>
       <path d="M6 10.2l2.6 2.6L14.2 7" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  `;
+  return span;
+}
+
+/**
+ * Retorna el elemento/nodo HTML del distintivo oficial de Docente (Birrete sobre libro abierto).
+ */
+function createFacultyBadge(title = "Este perfil pertenece a un docente") {
+  const span = document.createElement("span");
+  span.className = "faculty-badge";
+  span.title = title;
+  span.setAttribute("aria-label", title);
+  span.innerHTML = `
+    <svg viewBox="0 0 24 24" fill="none" class="faculty-icon" xmlns="http://www.w3.org/2000/svg" style="width:18px;height:18px;vertical-align:middle;">
+      <path d="M2 18C5 16.5 8.5 16.5 12 18.5C15.5 16.5 19 16.5 22 18V5.5C19 4 15.5 4 12 6C8.5 4 5 4 2 5.5V18Z" fill="#1D4ED8"/>
+      <path d="M12 7.2L5.8 10.2L12 13.2L18.2 10.2L12 7.2Z" fill="#FFFFFF"/>
+      <path d="M8.5 11.8V14.2C8.5 15.3 10.1 16.2 12 16.2C13.9 16.2 15.5 15.3 15.5 14.2V11.8" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M18.2 10.2V14M18.2 14C18.2 14.6 17.6 15 17.2 15C16.8 15 16.2 14.6 16.2 14C16.2 13.4 16.8 13 17.2 13C17.6 13 18.2 13.4 18.2 14Z" stroke="#FFFFFF" stroke-width="1.1" fill="#FFFFFF"/>
     </svg>
   `;
   return span;
@@ -288,6 +334,7 @@ async function renderTopbar(activeUser) {
   const nav = el("nav", { id: "topbarNav", class: "topbar-nav", "aria-label": "Navegación principal" });
   nav.appendChild(el("a", { class: "topbar-nav-link", href: "/directorio", text: "Directorio" }));
   nav.appendChild(el("a", { class: "topbar-nav-link", href: "/posgrados", text: "Posgrados" }));
+  nav.appendChild(el("a", { class: "topbar-nav-link", href: "/comunidad", text: "Comunidad" }));
 
   if (user) {
     nav.appendChild(el("a", { class: "topbar-nav-link", href: "/fichapersonal", text: "Mi ficha" }));
@@ -304,6 +351,7 @@ async function renderTopbar(activeUser) {
         ["certificates", "Certificados"],
         ["recommendations", "Comentarios"],
         ["cover_letters", "Cartas de presentación"],
+        ["/comunidad?tab=gestion", "Buzón y Propuestas (Comunidad)"],
         ["notifications", "Notificaciones"],
         ["audit_logs", "Registro de Auditoría"],
       ];
@@ -319,7 +367,7 @@ async function renderTopbar(activeUser) {
       });
 
       const dropdownChildren = adminLinks.map(([entity, label]) =>
-        el("a", { href: `/admin.html?entity=${entity}`, text: label })
+        el("a", { href: entity.startsWith("/") ? entity : `/admin.html?entity=${entity}`, text: label })
       );
       dropdownChildren.push(creditsBtn);
 

@@ -132,6 +132,10 @@ function fillProfileForm(graduate, sessionUser = {}) {
   document.getElementById("firstName").value = graduate.firstName || "";
   document.getElementById("lastName").value = graduate.lastName || "";
   populateDashboardYearSelect(graduate.graduationYear);
+  const monthSelect = document.getElementById("graduationMonth");
+  if (monthSelect) {
+    monthSelect.value = graduate.graduationMonth ? String(graduate.graduationMonth) : "";
+  }
   document.getElementById("currentRole").value = graduate.currentRole || "";
   document.getElementById("professionalSummary").value = graduate.professionalSummary || "";
   document.getElementById("contactPhone").value = graduate.phone || "";
@@ -843,10 +847,44 @@ function experienceRow(exp = {}, defaultCategory = "work") {
   const descInput = el("textarea", { placeholder: "Descripción de actividades, logros y responsabilidades..." });
   descInput.value = exp.description || "";
 
+  // Relación con el área de informática (Trayectoria laboral pasiva)
+  const itRelation = exp.it_relation || exp.itRelation || "software_it";
+  const itRelationSelect = el("select", {}, [
+    el("option", { value: "software_it", text: "💻 Informática / Desarrollo de Software / Redes / IT", selected: itRelation === "software_it" }),
+    el("option", { value: "related", text: "⚙️ Rol técnico en otro rubro (Área relacionada)", selected: itRelation === "related" }),
+    el("option", { value: "other", text: "🏢 Otro sector o área diferente a informática", selected: itRelation === "other" }),
+  ]);
+
+  const nonItReasonVal = exp.non_it_reason || exp.nonItReason || "";
+  const nonItReasonSelect = el("select", {}, [
+    el("option", { value: "", text: "Selecciona el motivo principal (opcional)..." }),
+    el("option", { value: "few_local_jobs", text: "Pocas ofertas locales en Yacuiba / Región", selected: nonItReasonVal === "few_local_jobs" }),
+    el("option", { value: "better_salary", text: "Mejor remuneración en otro sector", selected: nonItReasonVal === "better_salary" }),
+    el("option", { value: "other_interests", text: "Cambio de interés profesional o vocación", selected: nonItReasonVal === "other_interests" }),
+    el("option", { value: "migration", text: "Proceso de migración / reubicación", selected: nonItReasonVal === "migration" }),
+    el("option", { value: "other", text: "Otro motivo particular", selected: nonItReasonVal === "other" }),
+  ]);
+
+  const reasonGroup = el("div", { class: "form-group", style: itRelation === "other" ? "" : "display: none;" }, [
+    el("label", { text: "¿Por qué trabajas fuera del área informática? (Opcional)" }),
+    nonItReasonSelect,
+  ]);
+
+  itRelationSelect.addEventListener("change", () => {
+    if (itRelationSelect.value === "other") {
+      reasonGroup.style.display = "";
+    } else {
+      reasonGroup.style.display = "none";
+      nonItReasonSelect.value = "";
+    }
+  });
+
   const removeBtn = el("button", { type: "button", class: "btn btn-danger", text: "Eliminar" });
   removeBtn.addEventListener("click", () => row.remove());
 
   row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Tipo de experiencia" }), categorySelect]));
+  row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Área de desempeño profesional" }), itRelationSelect]));
+  row.appendChild(reasonGroup);
   row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Puesto o Rol" }), positionInput]));
   row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Organización o Empresa" }), orgInput]));
   row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Formato de fecha" }), formatSelect]));
@@ -878,6 +916,8 @@ function experienceRow(exp = {}, defaultCategory = "work") {
       category: categorySelect.value,
       position: positionInput.value.trim(),
       organization: orgInput.value.trim(),
+      itRelation: itRelationSelect.value,
+      nonItReason: itRelationSelect.value === "other" && nonItReasonSelect.value ? nonItReasonSelect.value : null,
       dateFormat: mode,
       startDate,
       endDate,
@@ -1254,6 +1294,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         firstName: document.getElementById("firstName").value,
         lastName: document.getElementById("lastName").value,
         graduationYear: Number(document.getElementById("graduationYear").value) || undefined,
+        graduationMonth: document.getElementById("graduationMonth")?.value ? Number(document.getElementById("graduationMonth").value) : null,
         currentRole: document.getElementById("currentRole").value || null,
         professionalSummary: document.getElementById("professionalSummary").value || null,
         phone,
@@ -1516,6 +1557,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         firstName: document.getElementById("firstName").value,
         lastName: document.getElementById("lastName").value,
         graduationYear: Number(document.getElementById("graduationYear").value) || undefined,
+        graduationMonth: document.getElementById("graduationMonth")?.value ? Number(document.getElementById("graduationMonth").value) : null,
         currentRole: document.getElementById("currentRole").value || null,
         professionalSummary: document.getElementById("professionalSummary").value || null,
         phone,
@@ -1809,6 +1851,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
       emailVerificationStatusBox.innerHTML = "";
       emailVerificationStatusBox.appendChild(verifyBtn);
+    }
+  }
+
+  // Aviso proactivo para egresados con información parcial
+  if (!graduate.graduationMonth) {
+    const alertBox = document.getElementById("generalAlert");
+    if (alertBox && !alertBox.innerHTML.trim()) {
+      alertBox.innerHTML = `
+        <div class="alert alert-info" style="display:flex; align-items:center; justify-content:space-between; gap:12px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; border-radius:10px; padding:12px 18px; margin-bottom:20px;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:1.4rem;">📊</span>
+            <div style="font-size:0.92rem; line-height:1.45;">
+              <strong>Impulsa la Radiografía Laboral de la carrera:</strong>
+              Selecciona tu <em>mes de graduación</em> y el <em>área de tus experiencias</em> en esta pantalla para participar en la nueva <strong>Comunidad Alumni</strong>.
+            </div>
+          </div>
+          <button type="button" class="btn-close-modal" style="font-size:1.2rem; color:#60a5fa; cursor:pointer;" onclick="this.parentElement.remove()">&times;</button>
+        </div>
+      `;
     }
   }
 });

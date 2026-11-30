@@ -100,6 +100,9 @@ function buildProfileView(graduate, activeUser) {
   if (graduate.emailVerified && typeof createVerifiedBadge === "function") {
     nameH1.appendChild(createVerifiedBadge());
   }
+  if (graduate.isFaculty && typeof createFacultyBadge === "function") {
+    nameH1.appendChild(createFacultyBadge());
+  }
   heroInfo.appendChild(nameH1);
 
   if (graduate.currentRole) {

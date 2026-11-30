@@ -19,6 +19,7 @@ import { PgCatalogRepository } from "./adapters/persistence/postgres/repositorie
 import { PgNotificationRepository } from "./adapters/persistence/postgres/repositories/PgNotificationRepository.js";
 import { PgAuditLogRepository } from "./adapters/persistence/postgres/repositories/PgAuditLogRepository.js";
 import { PgPostgraduateRepository } from "./adapters/persistence/postgres/repositories/PgPostgraduateRepository.js";
+import { PgCommunityVoiceRepository } from "./adapters/persistence/postgres/repositories/PgCommunityVoiceRepository.js";
 import { ProfilePhotoStore } from "./adapters/persistence/filesystem/ProfilePhotoStore.js";
 import { CertificateFileStore } from "./adapters/persistence/filesystem/CertificateFileStore.js";
 import { PostgraduateImageStore } from "./adapters/persistence/filesystem/PostgraduateImageStore.js";
@@ -84,11 +85,15 @@ import { makeRecommendationController } from "./adapters/http/controllers/recomm
 import { makeCoverLetterController } from "./adapters/http/controllers/coverLetterController.js";
 import { makeAdminController } from "./adapters/http/controllers/adminController.js";
 import { makePostgraduateController } from "./adapters/http/controllers/postgraduateController.js";
+import { makeCommunityVoiceController } from "./adapters/http/controllers/communityVoiceController.js";
+import { makeCommunityHelpController } from "./adapters/http/controllers/communityHelpController.js";
 
 import { authRoutes } from "./adapters/http/routes/authRoutes.js";
 import { publicRoutes } from "./adapters/http/routes/publicRoutes.js";
 import { meRoutes } from "./adapters/http/routes/meRoutes.js";
 import { adminRoutes } from "./adapters/http/routes/adminRoutes.js";
+import { voiceRoutes } from "./adapters/http/routes/voiceRoutes.js";
+import { communityHelpRoutes } from "./adapters/http/routes/communityHelpRoutes.js";
 import { makeLoadUser } from "./adapters/http/middleware/auth.js";
 import { errorHandler, notFoundHandler } from "./adapters/http/middleware/errorHandler.js";
 
@@ -107,6 +112,7 @@ export function createApp() {
   const notificationRepository = new PgNotificationRepository(pool);
   const auditLogRepository = new PgAuditLogRepository(pool);
   const postgraduateRepository = new PgPostgraduateRepository(pool, emailService);
+  const communityVoiceRepository = new PgCommunityVoiceRepository(pool);
   const profilePhotoStore = new ProfilePhotoStore();
   const certificateFileStore = new CertificateFileStore();
   const postgraduateImageStore = new PostgraduateImageStore();
@@ -222,6 +228,17 @@ export function createApp() {
     postgraduateRepository,
     postgraduateImageStore,
   });
+  const communityVoiceController = makeCommunityVoiceController({
+    communityVoiceRepository,
+    graduateRepository,
+    userRepository,
+    notificationRepository,
+  });
+  const communityHelpController = makeCommunityHelpController({
+    communityVoiceRepository,
+    graduateRepository,
+    notificationRepository,
+  });
 
   // --- Middlewares globales ---
   app.set("trust proxy", 1);
@@ -271,6 +288,13 @@ export function createApp() {
   const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
   const registerLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
   const recommendationLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 15 });
+  const suggestionLimiter = rateLimit({
+    windowMs: 24 * 60 * 60 * 1000, // 24 horas
+    max: 2, // Límite de 2 envíos diarios por IP
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Has alcanzado el límite diario de 2 sugerencias por día desde esta dirección IP." },
+  });
 
   app.use("/api/auth/login", loginLimiter);
   app.use("/api/auth/register", registerLimiter);
@@ -284,6 +308,8 @@ export function createApp() {
   app.use("/api/me", meRoutes({ profileController, coverLetterController }));
   app.use("/api/notifications", notificationRoutes(notificationController));
   app.use("/api/admin", adminRoutes(adminController, profileController, postgraduateController));
+  app.use("/api/voice", voiceRoutes(communityVoiceController, { suggestionLimiter }));
+  app.use("/api/community-help", communityHelpRoutes(communityHelpController));
 
   // --- Frontend estatico y rutas limpias SPA ---
   const frontendDir = path.join(__dirname, "..", "..", "frontend");
@@ -292,6 +318,8 @@ export function createApp() {
   app.get("/perfil/:slug", (req, res) => res.sendFile(path.join(frontendDir, "perfil.html")));
   app.get("/posgrados", (req, res) => res.sendFile(path.join(frontendDir, "posgrados.html")));
   app.get("/posgrados/:slug", (req, res) => res.sendFile(path.join(frontendDir, "posgrado-detalle.html")));
+  app.get("/comunidad", (req, res) => res.sendFile(path.join(frontendDir, "comunidad.html")));
+  app.get("/comunidad/:id", (req, res) => res.sendFile(path.join(frontendDir, "comunidad.html")));
 
   app.use(express.static(frontendDir, { extensions: ["html"] }));
 

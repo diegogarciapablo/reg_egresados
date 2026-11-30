@@ -11,6 +11,7 @@
     "seed": "node backend/scripts/seed.js",
     "seed:admin": "node backend/scripts/seed_admin.js",
     "seed:more": "node backend/scripts/seed_more_profiles.js",
+    "seed:posgrados": "node backend/scripts/seed_posgrados.js",
     "test": "vitest run",
     "audit:deps": "node pruebas_desarrollo/scripts/auditar_dependencias.js",
     "audit:code": "node pruebas_desarrollo/scripts/auditar_codigo_sast.js",

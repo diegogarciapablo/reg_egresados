@@ -4,11 +4,18 @@ let searchTimeout = null;
 
 function formatProgramType(type) {
   switch (type) {
+    case "diploma":
     case "diplomado": return "Diplomado";
+    case "master":
     case "maestria": return "Maestría";
+    case "specialty":
     case "especialidad": return "Especialidad";
     case "doctorado": return "Doctorado";
-    case "curso": return "Curso";
+    case "curso":
+    case "course": return "Curso de Actualización";
+    case "curso_corto":
+    case "cursos_cortos":
+    case "short_course": return "Curso Corto";
     default: return type ? type.charAt(0).toUpperCase() + type.slice(1) : "Posgrado";
   }
 }
@@ -52,11 +59,12 @@ function renderProgramCard(program) {
   // 1. Imagen de cabecera / Portada
   const imgWrap = el("div", { class: "posgrado-card-img-wrap" });
   const coverImage = program.images && program.images.find((img) => img.imageType === "cover");
-  if (coverImage && coverImage.filename) {
+  const coverSrc = coverImage?.imageUrl || (coverImage?.filename ? `/api/posgrados/images/${encodeURIComponent(coverImage.filename)}` : "");
+  if (coverSrc) {
     const imgEl = el("img", {
       class: "posgrado-card-img",
-      src: `/api/posgrados/images/${encodeURIComponent(coverImage.filename)}`,
-      alt: coverImage.caption || program.title,
+      src: coverSrc,
+      alt: coverImage.caption || coverImage.title || program.title,
       loading: "lazy",
     });
     imgWrap.appendChild(imgEl);

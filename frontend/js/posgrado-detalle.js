@@ -1,10 +1,17 @@
 function formatProgramType(type) {
   switch (type) {
+    case "diploma":
     case "diplomado": return "Diplomado";
+    case "master":
     case "maestria": return "Maestría";
+    case "specialty":
     case "especialidad": return "Especialidad";
     case "doctorado": return "Doctorado";
-    case "curso": return "Curso de Actualización";
+    case "curso":
+    case "course": return "Curso de Actualización";
+    case "curso_corto":
+    case "cursos_cortos":
+    case "short_course": return "Curso Corto";
     default: return type ? type.charAt(0).toUpperCase() + type.slice(1) : "Posgrado";
   }
 }
@@ -49,11 +56,12 @@ function buildDetailView(program, activeUser) {
 
   // Banner Portada si existe
   const coverImage = program.images && program.images.find((img) => img.imageType === "cover");
-  if (coverImage && coverImage.filename) {
+  const coverSrc = coverImage?.imageUrl || (coverImage?.filename ? `/api/posgrados/images/${encodeURIComponent(coverImage.filename)}` : "");
+  if (coverSrc) {
     const banner = el("div", { class: "posgrado-detail-hero-banner" }, [
       el("img", {
-        src: `/api/posgrados/images/${encodeURIComponent(coverImage.filename)}`,
-        alt: coverImage.caption || program.title,
+        src: coverSrc,
+        alt: coverImage.caption || coverImage.title || program.title,
       }),
     ]);
     mainCol.appendChild(banner);
@@ -103,19 +111,21 @@ function buildDetailView(program, activeUser) {
 
     const modulesGrid = el("div", { class: "posgrado-gallery-grid" });
     for (const modImg of moduleImages) {
+      const src = modImg.imageUrl || (modImg.filename ? `/api/posgrados/images/${encodeURIComponent(modImg.filename)}` : "");
+      const caption = modImg.title || modImg.caption || modImg.description || "Módulo formativo";
       const card = el("div", { class: "posgrado-gallery-card" }, [
         el("a", {
-          href: `/api/posgrados/images/${encodeURIComponent(modImg.filename)}`,
+          href: src,
           target: "_blank",
           rel: "noopener noreferrer",
         }, [
           el("img", {
-            src: `/api/posgrados/images/${encodeURIComponent(modImg.filename)}`,
-            alt: modImg.caption || "Módulo formativo",
+            src,
+            alt: caption,
             loading: "lazy",
           }),
         ]),
-        modImg.caption ? el("div", { class: "posgrado-gallery-card-caption", text: modImg.caption }) : null,
+        caption ? el("div", { class: "posgrado-gallery-card-caption", text: caption }) : null,
       ].filter(Boolean));
       modulesGrid.appendChild(card);
     }
@@ -134,19 +144,21 @@ function buildDetailView(program, activeUser) {
 
     const teachersGrid = el("div", { class: "posgrado-gallery-grid" });
     for (const teachImg of teacherImages) {
+      const src = teachImg.imageUrl || (teachImg.filename ? `/api/posgrados/images/${encodeURIComponent(teachImg.filename)}` : "");
+      const caption = teachImg.title || teachImg.caption || teachImg.description || "Docente";
       const card = el("div", { class: "posgrado-gallery-card" }, [
         el("a", {
-          href: `/api/posgrados/images/${encodeURIComponent(teachImg.filename)}`,
+          href: src,
           target: "_blank",
           rel: "noopener noreferrer",
         }, [
           el("img", {
-            src: `/api/posgrados/images/${encodeURIComponent(teachImg.filename)}`,
-            alt: teachImg.caption || "Docente",
+            src,
+            alt: caption,
             loading: "lazy",
           }),
         ]),
-        teachImg.caption ? el("div", { class: "posgrado-gallery-card-caption", text: teachImg.caption }) : null,
+        caption ? el("div", { class: "posgrado-gallery-card-caption", text: caption }) : null,
       ].filter(Boolean));
       teachersGrid.appendChild(card);
     }
@@ -171,19 +183,21 @@ function buildDetailView(program, activeUser) {
 
     const flyersGrid = el("div", { class: "posgrado-gallery-grid" });
     for (const flyer of flyerImages) {
+      const src = flyer.imageUrl || (flyer.filename ? `/api/posgrados/images/${encodeURIComponent(flyer.filename)}` : "");
+      const caption = flyer.title || flyer.caption || flyer.description || "Afiche informativo";
       const card = el("div", { class: "posgrado-gallery-card" }, [
         el("a", {
-          href: `/api/posgrados/images/${encodeURIComponent(flyer.filename)}`,
+          href: src,
           target: "_blank",
           rel: "noopener noreferrer",
         }, [
           el("img", {
-            src: `/api/posgrados/images/${encodeURIComponent(flyer.filename)}`,
-            alt: flyer.caption || "Afiche informativo",
+            src,
+            alt: caption,
             loading: "lazy",
           }),
         ]),
-        flyer.caption ? el("div", { class: "posgrado-gallery-card-caption", text: flyer.caption }) : null,
+        caption ? el("div", { class: "posgrado-gallery-card-caption", text: caption }) : null,
       ].filter(Boolean));
       flyersGrid.appendChild(card);
     }

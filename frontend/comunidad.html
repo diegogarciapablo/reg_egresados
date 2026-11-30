@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comunidad Alumni & Voz del Egresado · UAJMS</title>
+  <link rel="icon" type="image/png" href="/assets/logo-informatica.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/css/comunidad.css">
+</head>
+<body class="bg-gray-50">
+  <header id="topbar" class="topbar"></header>
+
+  <main class="community-container">
+    <!-- Hero Banner -->
+    <div class="community-hero">
+      <div class="community-hero-badge">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Red Colaborativa de Graduados
+      </div>
+      <h1 class="community-hero-title">Voz del Egresado & Comunidad Alumni</h1>
+      <p class="community-hero-subtitle">
+        Espacio de participación activa, barómetro de propuestas para la carrera, foro de consulta técnica entre egresados y radiografía laboral transparente.
+      </p>
+    </div>
+
+    <!-- Navegación por Pestañas -->
+    <div class="community-tabs-nav" role="tablist">
+      <button class="community-tab-btn active" data-tab="propuestas" role="tab" aria-selected="true">
+        💡 Propuestas & Mejoras
+      </button>
+      <button class="community-tab-btn" data-tab="ayuda" role="tab" aria-selected="false">
+        🙋‍♂️ Foro de Ayuda Técnica
+      </button>
+      <button class="community-tab-btn" data-tab="buzon" role="tab" aria-selected="false">
+        🗳️ Buzón & Pulso de la Carrera
+      </button>
+      <button class="community-tab-btn" data-tab="radiografia" role="tab" aria-selected="false">
+        📊 Radiografía Laboral
+      </button>
+      <button id="tabBtnAdminGestion" class="community-tab-btn" data-tab="gestion" role="tab" aria-selected="false" style="display:none; color: #7a1f2b; font-weight: 700;">
+        🛠️ Gestión Admin
+      </button>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- PESTAÑA 1: PROPUESTAS Y MEJORAS            -->
+    <!-- ========================================== -->
+    <section id="pane-propuestas" class="community-tab-pane active" role="tabpanel">
+      <div class="community-toolbar">
+        <div>
+          <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--primary); margin: 0 0 4px 0;">Iniciativas Comunitarias</h2>
+          <p style="font-size: 0.9rem; color: var(--text-muted); margin: 0;">
+            Votación continua semanal para medir el interés de los egresados. Si una propuesta se implementa, se notificará a todos sus votantes.
+          </p>
+        </div>
+        <div class="community-filter-group">
+          <select id="propuestasStatusFilter" class="community-select" aria-label="Filtrar por estado">
+            <option value="">Todos los estados</option>
+            <option value="open">Abiertas a votación</option>
+            <option value="in_review">En evaluación</option>
+            <option value="planned">Planificadas</option>
+            <option value="in_progress">En curso</option>
+            <option value="implemented">Implementadas</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="proposalsList">
+        <div class="empty-state">Cargando propuestas...</div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- PESTAÑA 2: FORO DE AYUDA TÉCNICA (Q&A)     -->
+    <!-- ========================================== -->
+    <section id="pane-ayuda" class="community-tab-pane" role="tabpanel">
+      <!-- Vista 1: Lista de Consultas -->
+      <div id="qaListView">
+        <div class="community-toolbar">
+          <div class="community-search-box">
+            <span class="community-search-icon">🔍</span>
+            <input type="text" id="qaSearchInput" placeholder="Buscar consultas o tecnologías..." aria-label="Buscar consultas">
+          </div>
+          <div class="community-filter-group">
+            <select id="qaResolvedFilter" class="community-select" aria-label="Filtrar por resolución">
+              <option value="">Todas las consultas</option>
+              <option value="false">Pendientes de solución</option>
+              <option value="true">✓ Solucionadas</option>
+            </select>
+            <button id="btnOpenNewQuestion" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px;">
+              <span>+</span> Nueva Consulta
+            </button>
+          </div>
+        </div>
+
+        <div id="qaList">
+          <div class="empty-state">Cargando consultas de la comunidad...</div>
+        </div>
+      </div>
+
+      <!-- Vista 2: Hilo Detallado de Consulta (Thread View) -->
+      <div id="qaThreadView" style="display: none;">
+        <button id="btnBackToQaList" class="btn btn-secondary" style="margin-bottom: 18px; display: inline-flex; align-items: center; gap: 6px;">
+          ← Volver a consultas
+        </button>
+
+        <article class="thread-view-container">
+          <div class="thread-header">
+            <h2 id="threadTitle" class="thread-title"></h2>
+            <div id="threadMeta" class="thread-meta"></div>
+          </div>
+          <div id="threadBody" class="thread-body"></div>
+          <div id="threadTechs" class="qa-tech-chips" style="margin-bottom: 24px;"></div>
+
+          <!-- Respuestas -->
+          <h3 class="answers-section-title">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span id="answersCountText">Respuestas de egresados</span>
+          </h3>
+
+          <div id="answersList"></div>
+
+          <!-- Formulario de Respuesta -->
+          <div class="reply-form-card" style="margin-top: 32px; background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 22px;">
+            <h4 style="font-size: 1.1rem; font-weight: 700; color: var(--primary); margin: 0 0 8px 0;">Tu respuesta</h4>
+            <p style="font-size: 0.88rem; color: var(--text-muted); margin: 0 0 14px 0;">
+              Tu respuesta aparecerá con tu nombre, distintivo verificado y sello docente si aplica. Quedará en la plataforma como referencia permanente.
+            </p>
+            <textarea id="replyContent" rows="4" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; font-family: inherit; font-size: 0.95rem; resize: vertical;" placeholder="Escribe tu orientación o solución técnica aquí..."></textarea>
+            <div style="margin-top: 14px; display: flex; justify-content: flex-end;">
+              <button id="btnSubmitReply" class="btn btn-primary">Publicar Respuesta</button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- PESTAÑA 3: BUZÓN Y PULSO DE LA CARRERA     -->
+    <!-- ========================================== -->
+    <section id="pane-buzon" class="community-tab-pane" role="tabpanel">
+      <!-- Métricas del Pulso -->
+      <div style="margin-bottom: 20px;">
+        <h2 style="font-size: 1.3rem; font-weight: 700; color: var(--primary); margin: 0 0 6px 0;">Pulso de la Carrera</h2>
+        <p style="font-size: 0.92rem; color: var(--text-muted); margin: 0 0 18px 0;">
+          Valoración promedio autodeclarada por la comunidad sobre las dimensiones académicas e institucionales.
+        </p>
+        <div id="pulseSummaryGrid" class="pulse-summary-grid">
+          <div class="pulse-card">
+            <div class="pulse-card-label">Malla Curricular</div>
+            <div id="pulseValCurriculum" class="pulse-card-value">-</div>
+            <div class="pulse-card-stars">★★★★★</div>
+          </div>
+          <div class="pulse-card">
+            <div class="pulse-card-label">Docentes</div>
+            <div id="pulseValFaculty" class="pulse-card-value">-</div>
+            <div class="pulse-card-stars">★★★★★</div>
+          </div>
+          <div class="pulse-card">
+            <div class="pulse-card-label">Prácticas</div>
+            <div id="pulseValInternships" class="pulse-card-value">-</div>
+            <div class="pulse-card-stars">★★★★★</div>
+          </div>
+          <div class="pulse-card">
+            <div class="pulse-card-label">Infraestructura</div>
+            <div id="pulseValFacilities" class="pulse-card-value">-</div>
+            <div class="pulse-card-stars">★★★★★</div>
+          </div>
+          <div class="pulse-card">
+            <div class="pulse-card-label">Trámites</div>
+            <div id="pulseValAdmin" class="pulse-card-value">-</div>
+            <div class="pulse-card-stars">★★★★★</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Formulario de Sugerencias -->
+      <div class="suggestion-form-card">
+        <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--primary); margin: 0 0 8px 0;">Enviar Opinión o Sugerencia al Buzón</h3>
+        <p style="font-size: 0.9rem; color: var(--text-muted); margin: 0 0 24px 0;">
+          Tu aporte ayuda a la dirección a identificar oportunidades de mejora. Límite de seguridad: máximo 2 envíos diarios por red.
+        </p>
+
+        <form id="suggestionForm">
+          <!-- Valoración de dimensiones (1 a 5) -->
+          <div class="pulse-rating-group">
+            <label style="display: block; font-weight: 700; color: var(--primary); margin-bottom: 12px; font-size: 0.95rem;">
+              Tu calificación por aspecto (1 al 5, opcional):
+            </label>
+            <div class="pulse-dimension-row">
+              <span class="pulse-dimension-title">1. Plan de estudios y asignaturas:</span>
+              <div class="star-rating-selector" data-aspect="curriculum">
+                <label data-val="1">★</label><label data-val="2">★</label><label data-val="3">★</label><label data-val="4">★</label><label data-val="5">★</label>
+                <input type="hidden" id="ratingCurriculum" value="">
+              </div>
+            </div>
+            <div class="pulse-dimension-row">
+              <span class="pulse-dimension-title">2. Cuerpo docente y pedagogía:</span>
+              <div class="star-rating-selector" data-aspect="faculty">
+                <label data-val="1">★</label><label data-val="2">★</label><label data-val="3">★</label><label data-val="4">★</label><label data-val="5">★</label>
+                <input type="hidden" id="ratingFaculty" value="">
+              </div>
+            </div>
+            <div class="pulse-dimension-row">
+              <span class="pulse-dimension-title">3. Prácticas profesionales e inserción:</span>
+              <div class="star-rating-selector" data-aspect="internships">
+                <label data-val="1">★</label><label data-val="2">★</label><label data-val="3">★</label><label data-val="4">★</label><label data-val="5">★</label>
+                <input type="hidden" id="ratingInternships" value="">
+              </div>
+            </div>
+            <div class="pulse-dimension-row">
+              <span class="pulse-dimension-title">4. Infraestructura física y laboratorios:</span>
+              <div class="star-rating-selector" data-aspect="facilities">
+                <label data-val="1">★</label><label data-val="2">★</label><label data-val="3">★</label><label data-val="4">★</label><label data-val="5">★</label>
+                <input type="hidden" id="ratingFacilities" value="">
+              </div>
+            </div>
+            <div class="pulse-dimension-row">
+              <span class="pulse-dimension-title">5. Trámites y procesos administrativos:</span>
+              <div class="star-rating-selector" data-aspect="admin">
+                <label data-val="1">★</label><label data-val="2">★</label><label data-val="3">★</label><label data-val="4">★</label><label data-val="5">★</label>
+                <input type="hidden" id="ratingAdmin" value="">
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-bottom: 18px;">
+            <label for="suggestionCategory" style="display: block; font-weight: 600; color: var(--primary); margin-bottom: 6px; font-size: 0.92rem;">Categoría principal:</label>
+            <select id="suggestionCategory" class="community-select" style="width: 100%; max-width: 320px;">
+              <option value="general">General</option>
+              <option value="academico">Académico y Malla</option>
+              <option value="docencia">Docentes y Enseñanza</option>
+              <option value="practicas">Prácticas y Pasantías</option>
+              <option value="infraestructura">Laboratorios e Infraestructura</option>
+              <option value="tramites">Trámites y Graduación</option>
+            </select>
+          </div>
+
+          <!-- Pregunta 1 -->
+          <div style="margin-bottom: 20px;">
+            <label for="whatToKeep" style="display: block; font-weight: 700; color: var(--primary); margin-bottom: 6px; font-size: 0.95rem;">
+              ¿Qué mantendrías de la carrera? *
+            </label>
+            <textarea id="whatToKeep" rows="3" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; font-family: inherit; font-size: 0.95rem;" placeholder="Aspectos positivos, docentes destacados, materias de valor, etc." required></textarea>
+          </div>
+
+          <!-- Pregunta 2 -->
+          <div style="margin-bottom: 22px;">
+            <label for="whatToChange" style="display: block; font-weight: 700; color: var(--primary); margin-bottom: 6px; font-size: 0.95rem;">
+              ¿Qué propones cambiar o mejorar? *
+            </label>
+            <textarea id="whatToChange" rows="3" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; font-family: inherit; font-size: 0.95rem;" placeholder="Propuestas constructivas, tecnologías a actualizar, metodologías, etc." required></textarea>
+          </div>
+
+          <!-- Opciones de anonimato y respuesta -->
+          <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 24px; display: flex; flex-direction: column; gap: 12px;">
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.92rem; color: #1e293b;">
+              <input type="checkbox" id="suggestionIsAnonymous" style="width: 17px; height: 17px;">
+              <span><strong>Enviar de forma anónima</strong> (no se vinculará tu identidad ni correo a este mensaje)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.92rem; color: #1e293b;">
+              <input type="checkbox" id="suggestionWantsResponse" style="width: 17px; height: 17px;">
+              <span><strong>Quiero recibir una respuesta oficial de la dirección</strong> (requiere iniciar sesión con tu usuario)</span>
+            </label>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end;">
+            <button type="submit" id="btnSubmitSuggestion" class="btn btn-primary" style="padding: 12px 28px; font-size: 1rem;">
+              Enviar al Buzón
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- PESTAÑA 4: RADIOGRAFÍA LABORAL PASIVA      -->
+    <!-- ========================================== -->
+    <section id="pane-radiografia" class="community-tab-pane" role="tabpanel">
+      <div class="privacy-badge-note">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>
+          <strong>Compromiso de privacidad:</strong> Las métricas agregadas emplean una regla de k-anonimato (mínimo 5 egresados con datos declarados). No se revelan identidades individuales ni trayectorias aisladas.
+        </span>
+      </div>
+
+      <div id="radiographyContainer">
+        <div class="empty-state">Cargando radiografía laboral...</div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- PESTAÑA 5: GESTIÓN ADMINISTRATIVA (TRIAJE) -->
+    <!-- ========================================== -->
+    <section id="pane-gestion" class="community-tab-pane" role="tabpanel">
+      <div class="community-toolbar">
+        <div>
+          <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--primary); margin: 0 0 4px 0;">Bandeja de Gestión y Triaje del Buzón</h2>
+          <p style="font-size: 0.9rem; color: var(--text-muted); margin: 0;">
+            Revisa opiniones de egresados, evalúa su viabilidad institucional, registra respuestas oficiales o escala sugerencias a propuestas votables.
+          </p>
+        </div>
+        <div class="community-filter-group">
+          <select id="adminSuggStatusFilter" class="community-select" aria-label="Filtrar por estado">
+            <option value="">Todas las sugerencias</option>
+            <option value="received">Recibidas (pendientes)</option>
+            <option value="in_review">En evaluación</option>
+            <option value="scaled_proposal">Escaladas a propuesta</option>
+            <option value="not_viable">Desestimadas</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="adminSuggestionsList">
+        <div class="empty-state">Cargando sugerencias del buzón...</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Promover Sugerencia a Propuesta Votable -->
+  <div id="modalPromoteToProposal" class="modal" hidden style="display:none;">
+    <div class="modal-content" style="max-width: 620px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; font-size: 1.2rem; font-weight: 700; color: var(--primary);">🚀 Promover a Propuesta Comunitaria</h3>
+        <button type="button" class="btn-close-modal" id="btnClosePromoteModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="promoteOriginSuggestionId">
+        <p style="font-size: 0.9rem; color: #64748b; margin-top: 0; margin-bottom: 16px;">
+          Esta acción reformulará la sugerencia recibida en una propuesta oficial para que toda la comunidad de egresados pueda votarla semanalmente.
+        </p>
+
+        <div style="margin-bottom: 16px;">
+          <label for="promoteTitle" style="display:block; font-weight: 700; margin-bottom: 6px; font-size: 0.92rem;">Título de la propuesta: *</label>
+          <input type="text" id="promoteTitle" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px;" placeholder="Ej. Ampliación de entornos cloud para materias de IA">
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
+          <div>
+            <label for="promoteCategory" style="display:block; font-weight: 600; margin-bottom: 6px; font-size: 0.92rem;">Categoría:</label>
+            <select id="promoteCategory" class="community-select" style="width: 100%;">
+              <option value="academico">Académico</option>
+              <option value="laboral">Inserción Laboral</option>
+              <option value="infraestructura">Infraestructura</option>
+              <option value="docencia">Docencia</option>
+              <option value="tramites">Trámites</option>
+            </select>
+          </div>
+          <div>
+            <label for="promoteViability" style="display:block; font-weight: 600; margin-bottom: 6px; font-size: 0.92rem;">Alcance / Viabilidad:</label>
+            <select id="promoteViability" class="community-select" style="width: 100%;">
+              <option value="carrera">Resolución: Carrera</option>
+              <option value="facultad">Resolución: Facultad</option>
+              <option value="universidad">Resolución: Universidad</option>
+              <option value="externo">Resolución: Alianzas Externas</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label for="promoteDescription" style="display:block; font-weight: 700; margin-bottom: 6px; font-size: 0.92rem;">Descripción / Justificación de la propuesta: *</label>
+          <textarea id="promoteDescription" rows="4" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit;" placeholder="Explica claramente la necesidad y el beneficio para los egresados..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btnCancelPromote">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmPromote">Publicar Propuesta para Votación</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Gestionar Estado / Responder Sugerencia -->
+  <div id="modalManageSuggestion" class="modal" hidden style="display:none;">
+    <div class="modal-content" style="max-width: 580px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; font-size: 1.2rem; font-weight: 700; color: var(--primary);">💬 Gestionar Sugerencia / Responder</h3>
+        <button type="button" class="btn-close-modal" id="btnCloseManageModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="manageSuggestionId">
+
+        <div style="margin-bottom: 16px;">
+          <label for="manageStatusSelect" style="display:block; font-weight: 700; margin-bottom: 6px; font-size: 0.92rem;">Estado de la sugerencia:</label>
+          <select id="manageStatusSelect" class="community-select" style="width: 100%;">
+            <option value="received">Recibida (sin acción aún)</option>
+            <option value="in_review">En evaluación por la dirección</option>
+            <option value="scaled_proposal">Escalada a propuesta comunitaria</option>
+            <option value="not_viable">Desestimada (no viable)</option>
+          </select>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label for="manageAdminNotes" style="display:block; font-weight: 700; margin-bottom: 6px; font-size: 0.92rem;">Notas internas / Respuesta oficial:</label>
+          <textarea id="manageAdminNotes" rows="4" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit;" placeholder="Notas de seguimiento de la dirección o respuesta formal que se enviará al correo del egresado..."></textarea>
+        </div>
+
+        <div id="manageRejectionGroup" style="margin-bottom: 16px; display: none;">
+          <label for="manageRejectionReason" style="display:block; font-weight: 700; margin-bottom: 6px; font-size: 0.92rem; color: #b91c1c;">Motivo de desestimación (explicación de no viabilidad):</label>
+          <textarea id="manageRejectionReason" rows="3" style="width: 100%; padding: 10px 12px; border: 1px solid #fca5a5; border-radius: 8px; font-family: inherit;" placeholder="Explica con respeto y claridad por qué no es viable en este momento..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btnCancelManage">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btnSaveManage">Guardar Cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Nueva Consulta de Ayuda -->
+  <div id="modalNewQuestion" class="modal" hidden style="display:none;">
+    <div class="modal-content" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--primary);">Hacer Consulta Técnica</h3>
+        <button type="button" class="btn-close-modal" id="btnCloseNewQuestionModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom: 16px;">
+          <label for="newQuestionTitle" style="display:block; font-weight: 600; margin-bottom: 6px;">Título conciso de la consulta: *</label>
+          <input type="text" id="newQuestionTitle" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px;" placeholder="Ej. ¿Cómo desplegar Docker en un VPS con Nginx y certificados SSL?">
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label for="newQuestionCategory" style="display:block; font-weight: 600; margin-bottom: 6px;">Categoría:</label>
+          <select id="newQuestionCategory" class="community-select" style="width:100%;">
+            <option value="tecnico">Técnico / Programación</option>
+            <option value="academico">Académico / Materias</option>
+            <option value="laboral">Consejos Laborales / Entrevistas</option>
+            <option value="posgrado">Especializaciones / Posgrados</option>
+          </select>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label for="newQuestionDesc" style="display:block; font-weight: 600; margin-bottom: 6px;">Detalle de la consulta: *</label>
+          <textarea id="newQuestionDesc" rows="5" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-family: inherit;" placeholder="Describe el contexto, error o necesidad concreta para que otros egresados o docentes te puedan orientar..."></textarea>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label style="display:block; font-weight: 600; margin-bottom: 6px;">Tecnologías vinculadas (opcional):</label>
+          <div id="newQuestionTechsContainer" style="display:flex; flex-wrap:wrap; gap:6px; max-height:120px; overflow-y:auto; padding:6px; border:1px solid #e2e8f0; border-radius:8px;"></div>
+        </div>
+      </div>
+      <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="btn btn-secondary" id="btnCancelNewQuestion">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btnPublishQuestion">Publicar Consulta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Requiere Completar Perfil al 40% o Iniciar Sesión -->
+  <div id="modalEligibilityNotice" class="modal" hidden style="display:none;">
+    <div class="modal-content" style="max-width: 520px; text-align: center; padding: 28px;">
+      <div style="width: 54px; height: 54px; border-radius: 50%; background: #eff6ff; color: #1d4ed8; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 26px;">
+        🛡️
+      </div>
+      <h3 style="margin: 0 0 10px 0; font-size: 1.3rem; font-weight: 700; color: var(--primary);" id="eligibilityModalTitle">Participación en la Comunidad</h3>
+      <p style="color: #475569; font-size: 0.95rem; line-height: 1.5; margin: 0 0 20px 0;" id="eligibilityModalMessage">
+        Para mantener la confianza y calidad en la comunidad, solo los egresados con perfil al 40% (foto, resumen, año/mes de graduación, habilidades y correo verificado) pueden votar o publicar consultas.
+      </p>
+      <div style="display: flex; gap: 12px; justify-content: center;">
+        <button type="button" class="btn btn-secondary" id="btnCloseEligibilityModal">Cerrar</button>
+        <a id="btnEligibilityAction" href="/fichapersonal" class="btn btn-primary">Completar mi perfil</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/comunidad.js"></script>
+</body>
+</html>

@@ -20,6 +20,8 @@ export class Graduate {
     lastName,
     currentRole = null,
     graduationYear,
+    graduationMonth = null,
+    isFaculty = false,
     professionalSummary = null,
     photoUrl = null,
     phone = null,
@@ -35,6 +37,7 @@ export class Graduate {
     moderationObservations = null,
     moderationUpdatedAt = null,
     technologies = [],
+    softSkills = [],
   }) {
     if (!firstName || !lastName) {
       throw new AppError("El egresado debe tener nombre y apellido");
@@ -51,6 +54,8 @@ export class Graduate {
     this.lastName = lastName;
     this.currentRole = currentRole;
     this.graduationYear = graduationYear;
+    this.graduationMonth = graduationMonth ? Number(graduationMonth) : null;
+    this.isFaculty = Boolean(isFaculty);
     this.professionalSummary = professionalSummary;
     this.photoUrl = photoUrl;
     this.phone = phone;
@@ -66,6 +71,7 @@ export class Graduate {
     this.moderationObservations = moderationObservations;
     this.moderationUpdatedAt = moderationUpdatedAt;
     this.technologies = Array.isArray(technologies) ? technologies : [];
+    this.softSkills = Array.isArray(softSkills) ? softSkills : [];
   }
 
   isPublic() {
