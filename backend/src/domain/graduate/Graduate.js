@@ -15,6 +15,7 @@ export class Graduate {
     id,
     userId,
     registrationCode,
+    slug = null,
     firstName,
     lastName,
     currentRole = null,
@@ -45,6 +46,7 @@ export class Graduate {
     this.id = id;
     this.userId = userId;
     this.registrationCode = registrationCode;
+    this.slug = slug;
     this.firstName = firstName;
     this.lastName = lastName;
     this.currentRole = currentRole;

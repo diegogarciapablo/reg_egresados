@@ -18,8 +18,10 @@ import { PgAdminEntityRepository } from "./adapters/persistence/postgres/reposit
 import { PgCatalogRepository } from "./adapters/persistence/postgres/repositories/PgCatalogRepository.js";
 import { PgNotificationRepository } from "./adapters/persistence/postgres/repositories/PgNotificationRepository.js";
 import { PgAuditLogRepository } from "./adapters/persistence/postgres/repositories/PgAuditLogRepository.js";
+import { PgPostgraduateRepository } from "./adapters/persistence/postgres/repositories/PgPostgraduateRepository.js";
 import { ProfilePhotoStore } from "./adapters/persistence/filesystem/ProfilePhotoStore.js";
 import { CertificateFileStore } from "./adapters/persistence/filesystem/CertificateFileStore.js";
+import { PostgraduateImageStore } from "./adapters/persistence/filesystem/PostgraduateImageStore.js";
 
 // Casos de uso (aplicacion)
 import { makeRegisterUser } from "./application/auth/registerUser.js";
@@ -81,6 +83,7 @@ import { makeProfileController } from "./adapters/http/controllers/profileContro
 import { makeRecommendationController } from "./adapters/http/controllers/recommendationController.js";
 import { makeCoverLetterController } from "./adapters/http/controllers/coverLetterController.js";
 import { makeAdminController } from "./adapters/http/controllers/adminController.js";
+import { makePostgraduateController } from "./adapters/http/controllers/postgraduateController.js";
 
 import { authRoutes } from "./adapters/http/routes/authRoutes.js";
 import { publicRoutes } from "./adapters/http/routes/publicRoutes.js";
@@ -103,8 +106,10 @@ export function createApp() {
   const catalogRepository = new PgCatalogRepository(pool);
   const notificationRepository = new PgNotificationRepository(pool);
   const auditLogRepository = new PgAuditLogRepository(pool);
+  const postgraduateRepository = new PgPostgraduateRepository(pool, emailService);
   const profilePhotoStore = new ProfilePhotoStore();
   const certificateFileStore = new CertificateFileStore();
+  const postgraduateImageStore = new PostgraduateImageStore();
 
   // --- Casos de uso ---
   const registerUser = makeRegisterUser({ userRepository, graduateRepository, withTransaction });
@@ -213,6 +218,10 @@ export function createApp() {
     updateAdminEntity,
     setAdminEntityActive,
   });
+  const postgraduateController = makePostgraduateController({
+    postgraduateRepository,
+    postgraduateImageStore,
+  });
 
   // --- Middlewares globales ---
   app.set("trust proxy", 1);
@@ -271,13 +280,20 @@ export function createApp() {
 
   // --- Rutas API ---
   app.use("/api/auth", authRoutes(authController));
-  app.use("/api", publicRoutes({ directoryController, recommendationController }));
+  app.use("/api", publicRoutes({ directoryController, recommendationController, postgraduateController }));
   app.use("/api/me", meRoutes({ profileController, coverLetterController }));
   app.use("/api/notifications", notificationRoutes(notificationController));
-  app.use("/api/admin", adminRoutes(adminController, profileController));
+  app.use("/api/admin", adminRoutes(adminController, profileController, postgraduateController));
 
-  // --- Frontend estatico (con soporte para rutas limpias sin .html) ---
-  app.use(express.static(path.join(__dirname, "..", "..", "frontend"), { extensions: ["html"] }));
+  // --- Frontend estatico y rutas limpias SPA ---
+  const frontendDir = path.join(__dirname, "..", "..", "frontend");
+  app.get("/directorio", (req, res) => res.sendFile(path.join(frontendDir, "index.html")));
+  app.get("/fichapersonal", (req, res) => res.sendFile(path.join(frontendDir, "dashboard.html")));
+  app.get("/perfil/:slug", (req, res) => res.sendFile(path.join(frontendDir, "perfil.html")));
+  app.get("/posgrados", (req, res) => res.sendFile(path.join(frontendDir, "posgrados.html")));
+  app.get("/posgrados/:slug", (req, res) => res.sendFile(path.join(frontendDir, "posgrado-detalle.html")));
+
+  app.use(express.static(frontendDir, { extensions: ["html"] }));
 
   app.use("/api", notFoundHandler);
   app.use(errorHandler);

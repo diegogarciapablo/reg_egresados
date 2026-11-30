@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Detalle del Programa de Posgrado - Informática UAJMS</title>
+  <meta name="description" content="Información académica completa, objetivos, plan de estudios, requisitos y modalidades de inscripción para programas de posgrado en Ingeniería Informática UAJMS." />
+  <meta property="og:site_name" content="Posgrado Informática UAJMS" />
+  <meta property="og:type" content="article" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261129_posgrados" />
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+
+  <main class="container" style="padding-top: 24px;">
+    <nav class="posgrado-breadcrumb" aria-label="Navegación de migas de pan">
+      <a href="/">Directorio</a>
+      <span>/</span>
+      <a href="/posgrados">Posgrados</a>
+      <span>/</span>
+      <span id="breadcrumbCurrent" class="muted">Cargando programa...</span>
+    </nav>
+
+    <div id="posgradoDetailContainer">
+      <div class="card empty-state-loading" style="text-align: center; padding: 48px 24px;">
+        <span class="spinner-institutional" aria-hidden="true"></span>
+        <p class="muted" style="margin-top: 14px; font-weight: 500;">Cargando información del programa...</p>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/api.js?v=20261129_posgrados"></script>
+  <script src="/js/ui.js?v=20261129_posgrados"></script>
+  <script src="/js/posgrado-detalle.js?v=20261129_posgrados"></script>
+</body>
+</html>

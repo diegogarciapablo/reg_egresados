@@ -834,7 +834,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   const activeUser = await renderTopbar();
 
   const params = new URLSearchParams(window.location.search);
-  const code = params.get("codigo");
+  let code = params.get("codigo");
+  if (!code) {
+    const pathMatch = window.location.pathname.match(/\/perfil\/([^/?#]+)/);
+    if (pathMatch && pathMatch[1] && pathMatch[1] !== "perfil.html") {
+      code = decodeURIComponent(pathMatch[1]);
+    }
+  }
   const container = document.getElementById("profileContainer");
 
   if (!code) {
@@ -854,6 +860,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   try {
     const graduate = await api.directory.getByCode(code);
     buildProfileView(graduate, activeUser);
+
+    // Actualizar metadatos SEO y URL canónica amigable en navegador
+    document.title = `${graduate.firstName} ${graduate.lastName} | Red Alumni Informática UAJMS`;
+    let metaDesc = document.querySelector('meta[name="description"]');
+    if (!metaDesc) {
+      metaDesc = document.createElement("meta");
+      metaDesc.name = "description";
+      document.head.appendChild(metaDesc);
+    }
+    metaDesc.content = graduate.professionalSummary || `Ficha profesional de ${graduate.firstName} ${graduate.lastName}, titulado en Ingeniería Informática UAJMS.`;
+
+    const cleanSlug = graduate.slug || graduate.registrationCode;
+    if (cleanSlug && !window.location.search.includes("preview")) {
+      window.history.replaceState(null, "", `/perfil/${encodeURIComponent(cleanSlug)}`);
+    }
 
     if (activeUser && activeUser.role === "admin") {
       container.appendChild(buildAdminModerationSection(graduate));

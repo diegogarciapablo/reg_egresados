@@ -1,0 +1,24 @@
+User-agent: *
+Allow: /
+Allow: /directorio
+Allow: /posgrados
+Allow: /posgrados/*
+Allow: /perfil/*
+Allow: /css/
+Allow: /js/
+Allow: /assets/
+Allow: /multimedia/
+
+# Deshabilitar rastreo de rutas privadas y administrativas
+Disallow: /fichapersonal
+Disallow: /dashboard*
+Disallow: /admin*
+Disallow: /login*
+Disallow: /registro*
+Disallow: /recuperar-password*
+Disallow: /restablecer-password*
+Disallow: /verificar-correo*
+Disallow: /cartas*
+Disallow: /api/
+
+Sitemap: https://alumniinformaticayacuiba.duckdns.org/sitemap.xml

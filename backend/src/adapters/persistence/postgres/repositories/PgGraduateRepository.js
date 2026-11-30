@@ -19,6 +19,7 @@ function toGraduate(row) {
     id: row.id,
     userId: row.user_id,
     registrationCode: row.registration_code,
+    slug: row.slug || null,
     firstName: row.first_name,
     lastName: row.last_name,
     currentRole: row.current_role,
@@ -45,6 +46,7 @@ function toGraduate(row) {
 const UPDATABLE_FIELDS = {
   firstName: "first_name",
   lastName: "last_name",
+  slug: "slug",
   currentRole: "current_role",
   graduationYear: "graduation_year",
   professionalSummary: "professional_summary",
@@ -101,18 +103,25 @@ export class PgGraduateRepository extends GraduateRepository {
   async findByRegistrationCode(code) {
     const { rows } = await this.pool.query(
       `SELECT g.*, u.email_verified FROM graduates g JOIN users u ON u.id = g.user_id
-       WHERE g.registration_code = $1 AND g.is_active = TRUE AND u.is_active = TRUE`,
+       WHERE (g.registration_code = $1 OR g.slug = $1) AND g.is_active = TRUE AND u.is_active = TRUE`,
       [code]
     );
     return toGraduate(rows[0]);
   }
 
   async create({ userId, registrationCode, firstName, lastName, graduationYear, visibility }, client = this.pool) {
+    const rawSlug = `${firstName || ""}${lastName || ""}`
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+    const slug = rawSlug || registrationCode.toLowerCase().replace(/[^a-z0-9]/g, "");
+
     const { rows } = await client.query(
-      `INSERT INTO graduates (user_id, registration_code, first_name, last_name, graduation_year, visibility)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO graduates (user_id, registration_code, slug, first_name, last_name, graduation_year, visibility)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
-      [userId, registrationCode, firstName, lastName, graduationYear, visibility]
+      [userId, registrationCode, slug, firstName, lastName, graduationYear, visibility]
     );
     return toGraduate(rows[0]);
   }

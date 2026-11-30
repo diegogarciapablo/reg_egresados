@@ -74,8 +74,8 @@ backend/
     shared/        <- errores y validaciones (zod) compartidas
   migrations/      <- SQL versionado, se aplica con npm run migrate
   scripts/         <- start.js, migrate.js y seed.js
-frontend/          <- vistas HTML, estilos CSS y modulos JS del cliente
-docs/              <- documentacion tecnica, arquitectura y modelo E-R
+frontend/          <- vistas HTML, estilos en css/ y modulos JS del cliente
+documentacion/     <- documentacion tecnica oficial, arquitectura, modelo E-R, manual y despliegue
 ```
 
 ## 8. Despliegue con Docker
@@ -91,10 +91,10 @@ El proyecto cuenta con dos entornos listos para usar:
 - **Servidor VPS (Producción):** Usa [`docker-compose.vps.yml`](./docker-compose.vps.yml), optimizado con Nginx Alpine (`:8084`), Backend Node (`:3004`) y PostgreSQL Alpine con puertos aislados:
   ```bash
   cp .env.vps.example .env
-  DOCKER_BUILDKIT=0 docker compose -f docker-compose.vps.yml up -d --build
+  sudo docker compose -f docker-compose.vps.yml up -d --build
   ```
 
-Para ver la guía detallada de despliegue con solución de problemas y comandos de mantenimiento, consulta [**`docs/GUIA_DESPLIEGUE.md`**](./docs/GUIA_DESPLIEGUE.md).
+Para ver la guía detallada de despliegue con solución de problemas y comandos de mantenimiento, consulta [**`documentacion/ARQUITECTURA_TECNOLOGIAS_Y_DESPLIEGUE.md`**](./documentacion/ARQUITECTURA_TECNOLOGIAS_Y_DESPLIEGUE.md).
 
 ## Notas
 

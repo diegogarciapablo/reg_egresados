@@ -224,6 +224,39 @@ export const coverLetterSchema = z.object({
   valueProposition: z.string().max(2000).nullable().optional(),
 });
 
+export const postgraduateProgramSchema = z.object({
+  title: z.string().min(3, "El título del programa debe tener al menos 3 caracteres").max(255),
+  slug: z.string().max(255).optional(),
+  programType: z.enum(["diploma", "diplomado", "master", "maestria", "specialty", "especialidad", "course", "curso"]).default("diploma"),
+  modality: z.string().max(50).default("100% Virtual"),
+  description: z.string().min(5, "La descripción del programa es requerida"),
+  objective: z.string().nullable().optional(),
+  durationText: z.string().max(100).nullable().optional(),
+  academicHours: z.coerce.number().int().min(1).default(800),
+  credits: z.coerce.number().int().min(1).default(20),
+  scheduleInfo: z.string().max(255).nullable().optional(),
+  startDate: isoDateSchema.nullable().optional(),
+  enrollmentDeadline: isoDateSchema.nullable().optional(),
+  requirements: z.string().nullable().optional(),
+  whatsappNumber: z.string().max(50).nullable().optional(),
+  externalRegistrationUrl: httpUrlSchema.nullable().optional(),
+  contactEmail: z.string().email().max(120).nullable().optional(),
+  brochurePdfUrl: httpUrlSchema.nullable().optional(),
+  status: z.enum(["open", "abierto", "coming_soon", "proximo", "in_progress", "en_curso", "closed", "finalizado"]).default("open"),
+  isActive: z.boolean().default(true),
+  technologyIds: z.array(z.string().uuid()).optional().default([]),
+});
+
+export const postgraduateQuerySchema = z.object({
+  type: z.string().max(50).optional(),
+  status: z.string().max(50).optional(),
+  technology: z.string().max(100).optional(),
+  search: z.string().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(12),
+  includeInactive: z.coerce.boolean().optional(),
+});
+
 export const directoryQuerySchema = z
   .object({
     q: z.string().max(100).optional(),

@@ -353,9 +353,10 @@ function graduateCard(graduate) {
   footer.appendChild(socialsGroup);
 
   // Botón "Ver perfil" con efecto Framer de barrido institucional
+  const profileSlugOrCode = graduate.slug || graduate.registrationCode;
   const ctaBtn = el("a", {
     class: "btn-framer-profile",
-    href: `/perfil.html?codigo=${encodeURIComponent(graduate.registrationCode)}`,
+    href: `/perfil/${encodeURIComponent(profileSlugOrCode)}`,
   });
   ctaBtn.appendChild(el("span", { text: "Ver perfil" }));
   const arrowWrap = el("span", { class: "cta-arrow" });

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Programas de Posgrado - Ingeniería Informática UAJMS</title>
+  <meta name="description" content="Oferta de posgrados, diplomados y cursos de especialización tecnológica de la Carrera de Ingeniería Informática, Universidad Autónoma Juan Misael Saracho." />
+  <meta property="og:title" content="Posgrados y Formación Continua - Informática UAJMS" />
+  <meta property="og:description" content="Especialízate con los programas de posgrado y diplomados en redes, ciberseguridad, desarrollo y tecnologías de la información." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261129_posgrados" />
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+
+  <main class="container">
+    <header class="posgrados-header">
+      <span class="posgrados-header-eyebrow">Universidad Autónoma Juan Misael Saracho · Informática</span>
+      <h1 class="posgrados-header-title">Programas de Posgrado</h1>
+      <p class="posgrados-header-subtitle">
+        Diplomados, maestrías y programas de actualización y especialización profesional diseñados para graduados e interesados en áreas avanzadas de tecnología.
+      </p>
+    </header>
+
+    <section class="posgrados-filter-bar" aria-label="Filtros de búsqueda de posgrados">
+      <div>
+        <label for="posgradoSearch" class="form-label" style="font-size: 0.8rem; margin-bottom: 4px;">Buscar programa</label>
+        <input type="search" id="posgradoSearch" placeholder="Ej. Ciberseguridad, Redes, Cloud..." autocomplete="off" />
+      </div>
+      <div>
+        <label for="filterType" class="form-label" style="font-size: 0.8rem; margin-bottom: 4px;">Tipo de programa</label>
+        <select id="filterType">
+          <option value="">Todos los tipos</option>
+          <option value="diplomado">Diplomado</option>
+          <option value="maestria">Maestría</option>
+          <option value="especialidad">Especialidad</option>
+          <option value="doctorado">Doctorado</option>
+          <option value="curso">Curso de Actualización</option>
+        </select>
+      </div>
+      <div>
+        <label for="filterStatus" class="form-label" style="font-size: 0.8rem; margin-bottom: 4px;">Estado</label>
+        <select id="filterStatus">
+          <option value="">Todos los estados</option>
+          <option value="abierto">Inscripciones Abiertas</option>
+          <option value="proximo">Próximo a iniciar</option>
+          <option value="en_curso">En curso</option>
+          <option value="finalizado">Concluido</option>
+        </select>
+      </div>
+      <div>
+        <label for="filterTech" class="form-label" style="font-size: 0.8rem; margin-bottom: 4px;">Área o Tecnología</label>
+        <select id="filterTech">
+          <option value="">Todas las áreas</option>
+        </select>
+      </div>
+    </section>
+
+    <div id="posgradosContainer" class="posgrados-grid" aria-live="polite">
+      <div class="card empty-state-loading" style="grid-column: 1 / -1; text-align: center; padding: 48px 24px;">
+        <span class="spinner-institutional" aria-hidden="true"></span>
+        <p class="muted" style="margin-top: 14px; font-weight: 500;">Cargando programas de posgrado...</p>
+      </div>
+    </div>
+
+    <div id="posgradosPagination" class="pagination-container" style="margin-bottom: 40px;"></div>
+  </main>
+
+  <script src="/js/api.js?v=20261129_posgrados"></script>
+  <script src="/js/ui.js?v=20261129_posgrados"></script>
+  <script src="/js/posgrados.js?v=20261129_posgrados"></script>
+</body>
+</html>

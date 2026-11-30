@@ -64,7 +64,7 @@ function initRegistro() {
           password: document.getElementById("password").value,
           termsAccepted: true,
         });
-        window.location.href = "/dashboard.html";
+        window.location.href = "/fichapersonal";
       } catch (err) {
         showAlert(alertBox, err.message || "No se pudo crear la cuenta.");
       } finally {

@@ -345,6 +345,10 @@ function renderTable(rows) {
 
 async function loadEntityRows() {
   if (!activeDefinition) return;
+  if (activeDefinition.key === "posgrados") {
+    await loadPosgradosAdminRows(document.getElementById("entitySearch").value);
+    return;
+  }
   const version = ++requestVersion;
   const search = document.getElementById("entitySearch").value;
   const body = document.getElementById("entityTableBody");
@@ -438,6 +442,10 @@ function createEditControl(field, value) {
 
 function openCreateDialog() {
   if (!activeDefinition || !activeDefinition.creatable) return;
+  if (activeDefinition.key === "posgrados") {
+    openPosgradoFormModal(null);
+    return;
+  }
   dialogMode = "create";
   editingRow = null;
   const formFields = document.getElementById("editFields");
@@ -498,6 +506,701 @@ function closeEditDialog() {
   editingRow = null;
 }
 
+/* ==========================================================================
+   GESTIÓN DE PROGRAMAS DE POSGRADOS E INVESTIGACIÓN (PANEL ADMIN)
+   ========================================================================== */
+
+async function loadPosgradosAdminRows(search = "") {
+  const head = document.getElementById("entityTableHead");
+  const body = document.getElementById("entityTableBody");
+  const emptyState = document.getElementById("emptyState");
+
+  head.replaceChildren();
+  body.replaceChildren();
+
+  const columns = [
+    { key: "title", label: "Programa / Slug" },
+    { key: "programType", label: "Tipo" },
+    { key: "modality", label: "Modalidad" },
+    { key: "status", label: "Estado" },
+    { key: "startDate", label: "Fecha de Inicio" },
+    { key: "externalRegistrationUrl", label: "Pre-registro Ext." },
+    { key: "notificationSentAt", label: "Notificado" },
+  ];
+
+  for (const col of columns) {
+    head.appendChild(el("th", { scope: "col", text: col.label }));
+  }
+  head.appendChild(el("th", { scope: "col", class: "admin-actions-heading", text: "Estado / Acciones" }));
+
+  try {
+    const res = await api.postgraduate.list({ search, includeInactive: true, limit: 100 });
+    const items = res?.items || [];
+
+    emptyState.hidden = items.length > 0;
+    emptyState.textContent = items.length ? "" : "No se encontraron programas de posgrado.";
+
+    for (const prog of items) {
+      const tr = el("tr", { class: prog.isActive ? "" : "admin-inactive-row" });
+
+      // Título y link al slug
+      const titleTd = el("td", {}, [
+        el("div", { style: "font-weight: 700; color: var(--primary);" }, [
+          el("a", {
+            href: `/posgrados/${encodeURIComponent(prog.slug || prog.id)}`,
+            target: "_blank",
+            rel: "noopener noreferrer",
+            text: prog.title,
+            style: "text-decoration: underline; color: inherit;",
+            title: "Ver en vivo",
+          }),
+        ]),
+        el("div", { class: "muted", style: "font-size: 0.75rem;", text: `/posgrados/${prog.slug}` }),
+      ]);
+      tr.appendChild(titleTd);
+
+      // Tipo de programa
+      tr.appendChild(el("td", {}, [
+        el("span", { class: "badge badge-public", style: "text-transform: capitalize;", text: prog.programType || "Diplomado" })
+      ]));
+
+      // Modalidad
+      tr.appendChild(el("td", { text: prog.modality || "Virtual" }));
+
+      // Estado
+      const statusLabel = prog.status === "abierto" || prog.status === "open" ? "Abierto" :
+                          prog.status === "proximo" || prog.status === "coming_soon" ? "Próximo" :
+                          prog.status === "en_curso" || prog.status === "in_progress" ? "En Curso" : "Concluido";
+      tr.appendChild(el("td", {}, [
+        el("span", { class: `badge ${prog.status === "abierto" || prog.status === "open" ? "badge-public" : "badge-private"}`, text: statusLabel })
+      ]));
+
+      // Fecha de inicio
+      tr.appendChild(el("td", { text: prog.startDate ? String(prog.startDate).slice(0, 10) : "Por definir" }));
+
+      // Pre-registro externo
+      if (prog.externalRegistrationUrl) {
+        tr.appendChild(el("td", {}, [
+          el("a", {
+            href: prog.externalRegistrationUrl,
+            target: "_blank",
+            rel: "noopener noreferrer",
+            class: "certificate-file-link",
+            text: "Ver enlace ↗",
+          }),
+        ]));
+      } else {
+        tr.appendChild(el("td", { class: "muted", text: "No asignado" }));
+      }
+
+      // Notificado a egresados
+      tr.appendChild(el("td", {
+        class: prog.notificationSentAt ? "" : "muted",
+        style: "font-size: 0.82rem;",
+        text: prog.notificationSentAt ? new Date(prog.notificationSentAt).toLocaleDateString() : "Pendiente",
+      }));
+
+      // Acciones
+      const actionCell = el("td", { class: "admin-actions-cell" });
+      const actions = el("div", { class: "admin-row-actions", style: "flex-wrap: wrap; gap: 6px;" });
+
+      // Switch activo
+      const switchBtn = el("button", {
+        type: "button",
+        class: "admin-status-switch",
+        role: "switch",
+        "aria-checked": String(Boolean(prog.isActive)),
+        title: prog.isActive ? "Activo (clic para ocultar)" : "Inactivo (clic para publicar)",
+      });
+      switchBtn.appendChild(el("span", { class: "admin-switch-thumb" }));
+      switchBtn.addEventListener("click", async () => {
+        switchBtn.disabled = true;
+        try {
+          await api.postgraduate.update(prog.id, { isActive: !prog.isActive });
+          showAlert(document.getElementById("adminAlert"), "Estado actualizado.", "success");
+          if (typeof showToast === "function") showToast("Estado del programa actualizado.", "success");
+          await loadEntityRows();
+        } catch (err) {
+          showAlert(document.getElementById("adminAlert"), err.message || "Error al actualizar estado.");
+        } finally {
+          switchBtn.disabled = false;
+        }
+      });
+      actions.appendChild(switchBtn);
+
+      // Botón Editar
+      const editBtn = el("button", {
+        type: "button",
+        class: "btn btn-secondary admin-edit-button",
+        text: "Editar",
+        onclick: () => openPosgradoFormModal(prog),
+      });
+      actions.appendChild(editBtn);
+
+      // Botón Imágenes
+      const imgCount = (prog.images && prog.images.length) || 0;
+      const imagesBtn = el("button", {
+        type: "button",
+        class: "btn btn-secondary admin-edit-button",
+        text: `🖼️ Imágenes (${imgCount})`,
+        onclick: () => openPosgradoImagesModal(prog),
+      });
+      actions.appendChild(imagesBtn);
+
+      // Botón Notificar Masivamente a Graduados
+      const notifyBtn = el("button", {
+        type: "button",
+        class: "btn btn-primary admin-edit-button",
+        style: "background: var(--primary); color: #fff;",
+        text: "📢 Notificar",
+        title: "Enviar notificación interna y correo a todos los graduados",
+        onclick: async () => {
+          if (!confirm(`¿Deseas enviar una notificación interna y por correo a todos los graduados sobre el programa "${prog.title}"?`)) return;
+          notifyBtn.disabled = true;
+          try {
+            const result = await api.postgraduate.notify(prog.id);
+            const msg = `Se notificó exitosamente a ${result.notifiedCount} egresados registrados.`;
+            showAlert(document.getElementById("adminAlert"), msg, "success");
+            if (typeof showToast === "function") showToast(msg, "success");
+            await loadEntityRows();
+          } catch (err) {
+            showAlert(document.getElementById("adminAlert"), err.message || "Error al notificar a graduados.");
+          } finally {
+            notifyBtn.disabled = false;
+          }
+        },
+      });
+      actions.appendChild(notifyBtn);
+
+      actionCell.appendChild(actions);
+      tr.appendChild(actionCell);
+      body.appendChild(tr);
+    }
+  } catch (err) {
+    showAlert(document.getElementById("adminAlert"), err.message || "No se pudieron cargar los programas de posgrado.");
+  }
+
+  updateAdminScrollHint();
+}
+
+async function openPosgradoFormModal(program = null) {
+  const existing = document.getElementById("posgradoModal");
+  if (existing) existing.remove();
+
+  const isEdit = Boolean(program && program.id);
+  let allTechs = [];
+  try {
+    allTechs = (await api.catalogs.technologies()) || [];
+  } catch {}
+
+  const currentTechIds = new Set((program?.technologies || []).map((t) => t.id));
+
+  const modal = el("div", { id: "posgradoModal", class: "admin-dialog" });
+  const panel = el("section", {
+    class: "admin-dialog-panel",
+    style: "width: min(100%, 780px); max-height: min(92vh, 880px);",
+    role: "dialog",
+    "aria-modal": "true",
+  });
+
+  const heading = el("div", { class: "flex-between admin-dialog-heading" }, [
+    el("h2", { text: isEdit ? `Editar Programa de Posgrado: ${program.title}` : "Agregar Programa de Posgrado" }),
+    el("button", {
+      class: "admin-icon-button",
+      type: "button",
+      text: "✕",
+      onclick: () => modal.remove(),
+    }),
+  ]);
+  panel.appendChild(heading);
+
+  const form = el("form", { id: "posgradoForm" });
+  const grid = el("div", {
+    style: "display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px;",
+  });
+
+  // Título
+  const titleField = el("div", { style: "grid-column: span 2;" }, [
+    el("label", { class: "form-label", text: "Título del programa *" }),
+    el("input", {
+      id: "pg-title",
+      type: "text",
+      required: true,
+      value: program?.title || "",
+      placeholder: "Ej. Diplomado en Redes y Ciberseguridad de Datos 2026",
+    }),
+  ]);
+  grid.appendChild(titleField);
+
+  // Tipo de programa
+  const typeField = el("div", {}, [
+    el("label", { class: "form-label", text: "Tipo de programa *" }),
+    el("select", { id: "pg-programType", required: true }, [
+      el("option", { value: "diploma", text: "Diplomado", selected: program?.programType === "diploma" || program?.programType === "diplomado" }),
+      el("option", { value: "master", text: "Maestría", selected: program?.programType === "master" || program?.programType === "maestria" }),
+      el("option", { value: "specialty", text: "Especialidad", selected: program?.programType === "specialty" || program?.programType === "especialidad" }),
+      el("option", { value: "course", text: "Curso de Actualización", selected: program?.programType === "course" || program?.programType === "curso" }),
+    ]),
+  ]);
+  grid.appendChild(typeField);
+
+  // Modalidad
+  const modalityField = el("div", {}, [
+    el("label", { class: "form-label", text: "Modalidad *" }),
+    el("input", {
+      id: "pg-modality",
+      type: "text",
+      required: true,
+      value: program?.modality || "100% Virtual",
+      placeholder: "Ej. 100% Virtual, Presencial, Semipresencial",
+    }),
+  ]);
+  grid.appendChild(modalityField);
+
+  // Estado
+  const statusField = el("div", {}, [
+    el("label", { class: "form-label", text: "Estado de la convocatoria *" }),
+    el("select", { id: "pg-status", required: true }, [
+      el("option", { value: "open", text: "Inscripciones Abiertas", selected: program?.status === "open" || program?.status === "abierto" }),
+      el("option", { value: "coming_soon", text: "Próximo a iniciar", selected: program?.status === "coming_soon" || program?.status === "proximo" }),
+      el("option", { value: "in_progress", text: "En curso", selected: program?.status === "in_progress" || program?.status === "en_curso" }),
+      el("option", { value: "closed", text: "Concluido", selected: program?.status === "closed" || program?.status === "finalizado" }),
+    ]),
+  ]);
+  grid.appendChild(statusField);
+
+  // Duración texto
+  const durationField = el("div", {}, [
+    el("label", { class: "form-label", text: "Duración en texto" }),
+    el("input", {
+      id: "pg-durationText",
+      type: "text",
+      value: program?.durationText || "6 Meses",
+      placeholder: "Ej. 6 Meses, 1 Año",
+    }),
+  ]);
+  grid.appendChild(durationField);
+
+  // Horas académicas
+  const hoursField = el("div", {}, [
+    el("label", { class: "form-label", text: "Horas Académicas" }),
+    el("input", {
+      id: "pg-academicHours",
+      type: "number",
+      min: "1",
+      value: program?.academicHours ?? 800,
+    }),
+  ]);
+  grid.appendChild(hoursField);
+
+  // Créditos
+  const creditsField = el("div", {}, [
+    el("label", { class: "form-label", text: "Créditos" }),
+    el("input", {
+      id: "pg-credits",
+      type: "number",
+      min: "1",
+      value: program?.credits ?? 20,
+    }),
+  ]);
+  grid.appendChild(creditsField);
+
+  // Horarios de clases
+  const scheduleField = el("div", { style: "grid-column: span 2;" }, [
+    el("label", { class: "form-label", text: "Horarios de clases" }),
+    el("input", {
+      id: "pg-scheduleInfo",
+      type: "text",
+      value: program?.scheduleInfo || "",
+      placeholder: "Ej. Viernes de 19:00 a 22:00 y Sábados de 08:30 a 12:30",
+    }),
+  ]);
+  grid.appendChild(scheduleField);
+
+  // Fechas (Inicio y Límite)
+  const startField = el("div", {}, [
+    el("label", { class: "form-label", text: "Fecha de inicio" }),
+    el("input", {
+      id: "pg-startDate",
+      type: "date",
+      value: program?.startDate ? String(program.startDate).slice(0, 10) : "",
+    }),
+  ]);
+  grid.appendChild(startField);
+
+  const deadlineField = el("div", {}, [
+    el("label", { class: "form-label", text: "Cierre de inscripciones" }),
+    el("input", {
+      id: "pg-enrollmentDeadline",
+      type: "date",
+      value: program?.enrollmentDeadline ? String(program.enrollmentDeadline).slice(0, 10) : "",
+    }),
+  ]);
+  grid.appendChild(deadlineField);
+
+  // WhatsApp consultas
+  const waField = el("div", {}, [
+    el("label", { class: "form-label", text: "WhatsApp de consultas" }),
+    el("input", {
+      id: "pg-whatsappNumber",
+      type: "text",
+      value: program?.whatsappNumber || "+591",
+      placeholder: "Ej. +591 71234567",
+    }),
+  ]);
+  grid.appendChild(waField);
+
+  // Enlace externo de pre-registro
+  const extRegField = el("div", {}, [
+    el("label", { class: "form-label", text: "URL externa de pre-registro *" }),
+    el("input", {
+      id: "pg-externalRegistrationUrl",
+      type: "url",
+      value: program?.externalRegistrationUrl || "",
+      placeholder: "https://docs.google.com/forms/...",
+    }),
+  ]);
+  grid.appendChild(extRegField);
+
+  // Email de contacto y Brochure PDF
+  const emailField = el("div", {}, [
+    el("label", { class: "form-label", text: "Email de contacto" }),
+    el("input", {
+      id: "pg-contactEmail",
+      type: "email",
+      value: program?.contactEmail || "",
+      placeholder: "posgrado.informatica@uajms.edu.bo",
+    }),
+  ]);
+  grid.appendChild(emailField);
+
+  const brochureField = el("div", {}, [
+    el("label", { class: "form-label", text: "URL del Brochure PDF" }),
+    el("input", {
+      id: "pg-brochurePdfUrl",
+      type: "url",
+      value: program?.brochurePdfUrl || "",
+      placeholder: "https://...",
+    }),
+  ]);
+  grid.appendChild(brochureField);
+
+  // Objetivo
+  const objField = el("div", { style: "grid-column: span 2;" }, [
+    el("label", { class: "form-label", text: "Objetivo del programa" }),
+    el("textarea", {
+      id: "pg-objective",
+      rows: "2",
+      placeholder: "Formar profesionales altamente capacitados en...",
+      text: program?.objective || "",
+    }),
+  ]);
+  grid.appendChild(objField);
+
+  // Descripción
+  const descField = el("div", { style: "grid-column: span 2;" }, [
+    el("label", { class: "form-label", text: "Descripción general *" }),
+    el("textarea", {
+      id: "pg-description",
+      rows: "3",
+      required: true,
+      placeholder: "Detalla la propuesta académica y justificación del programa...",
+      text: program?.description || "",
+    }),
+  ]);
+  grid.appendChild(descField);
+
+  // Requisitos
+  const reqField = el("div", { style: "grid-column: span 2;" }, [
+    el("label", { class: "form-label", text: "Requisitos de admisión" }),
+    el("textarea", {
+      id: "pg-requirements",
+      rows: "2",
+      placeholder: "- Fotocopia legalizada de Título en Provisión Nacional\n- Currículum Vitae\n- Cédula de Identidad",
+      text: program?.requirements || "",
+    }),
+  ]);
+  grid.appendChild(reqField);
+
+  // Tags / Tecnologías vinculadas
+  const tagsContainer = el("div", { style: "grid-column: span 2; border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: var(--panel-soft);" });
+  tagsContainer.appendChild(el("div", { style: "font-weight: 700; font-size: 0.88rem; margin-bottom: 8px;", text: "Áreas y Habilidades vinculadas (Tags del programa)" }));
+  const chipsGrid = el("div", { style: "display: flex; flex-wrap: wrap; gap: 8px; max-height: 140px; overflow-y: auto;" });
+
+  for (const t of allTechs) {
+    const isChecked = currentTechIds.has(t.id);
+    const labelChip = el("label", {
+      style: "display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; cursor: pointer;",
+    }, [
+      el("input", {
+        type: "checkbox",
+        name: "pg-tech",
+        value: t.id,
+        checked: isChecked,
+      }),
+      document.createTextNode(t.name),
+    ]);
+    chipsGrid.appendChild(labelChip);
+  }
+  tagsContainer.appendChild(chipsGrid);
+  grid.appendChild(tagsContainer);
+
+  form.appendChild(grid);
+
+  // Botones de acción
+  const actions = el("div", { class: "admin-dialog-actions" });
+  const cancelBtn = el("button", {
+    type: "button",
+    class: "btn btn-secondary",
+    text: "Cancelar",
+    onclick: () => modal.remove(),
+  });
+  const submitBtn = el("button", {
+    type: "submit",
+    class: "btn btn-primary",
+    text: isEdit ? "Guardar Cambios" : "Crear Programa",
+  });
+  actions.appendChild(cancelBtn);
+  actions.appendChild(submitBtn);
+  form.appendChild(actions);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    submitBtn.disabled = true;
+
+    const checkedTechs = Array.from(form.querySelectorAll("input[name='pg-tech']:checked")).map((cb) => cb.value);
+
+    const payload = {
+      title: document.getElementById("pg-title").value.trim(),
+      programType: document.getElementById("pg-programType").value,
+      modality: document.getElementById("pg-modality").value.trim(),
+      status: document.getElementById("pg-status").value,
+      description: document.getElementById("pg-description").value.trim(),
+      objective: document.getElementById("pg-objective").value.trim() || null,
+      durationText: document.getElementById("pg-durationText").value.trim() || null,
+      academicHours: Number(document.getElementById("pg-academicHours").value) || 800,
+      credits: Number(document.getElementById("pg-credits").value) || 20,
+      scheduleInfo: document.getElementById("pg-scheduleInfo").value.trim() || null,
+      startDate: document.getElementById("pg-startDate").value || null,
+      enrollmentDeadline: document.getElementById("pg-enrollmentDeadline").value || null,
+      requirements: document.getElementById("pg-requirements").value.trim() || null,
+      whatsappNumber: document.getElementById("pg-whatsappNumber").value.trim() || null,
+      externalRegistrationUrl: document.getElementById("pg-externalRegistrationUrl").value.trim() || null,
+      contactEmail: document.getElementById("pg-contactEmail").value.trim() || null,
+      brochurePdfUrl: document.getElementById("pg-brochurePdfUrl").value.trim() || null,
+      technologyIds: checkedTechs,
+    };
+
+    try {
+      if (isEdit) {
+        await api.postgraduate.update(program.id, payload);
+        showAlert(document.getElementById("adminAlert"), "Programa de posgrado actualizado correctamente.", "success");
+        if (typeof showToast === "function") showToast("Programa actualizado correctamente.", "success");
+      } else {
+        await api.postgraduate.create(payload);
+        showAlert(document.getElementById("adminAlert"), "Programa de posgrado creado correctamente.", "success");
+        if (typeof showToast === "function") showToast("Programa de posgrado creado correctamente.", "success");
+      }
+      modal.remove();
+      await loadEntityRows();
+    } catch (err) {
+      alert(err.message || "Error al guardar el programa de posgrado.");
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  panel.appendChild(form);
+  modal.appendChild(panel);
+  document.body.appendChild(modal);
+}
+
+async function openPosgradoImagesModal(program) {
+  const existing = document.getElementById("posgradoImagesModal");
+  if (existing) existing.remove();
+
+  let currentProg = await api.postgraduate.getBySlug(program.id || program.slug);
+
+  const modal = el("div", { id: "posgradoImagesModal", class: "admin-dialog" });
+  const panel = el("section", {
+    class: "admin-dialog-panel",
+    style: "width: min(100%, 750px); max-height: min(92vh, 850px);",
+    role: "dialog",
+    "aria-modal": "true",
+  });
+
+  const heading = el("div", { class: "flex-between admin-dialog-heading" }, [
+    el("div", {}, [
+      el("h2", { text: `Imágenes del Programa: ${currentProg.title}` }),
+      el("p", { class: "muted", style: "font-size: 0.85rem; margin: 4px 0 0 0;", text: "Sube imágenes separadas por categoría: Portada, Módulos, Docentes o Afiches." }),
+    ]),
+    el("button", {
+      class: "admin-icon-button",
+      type: "button",
+      text: "✕",
+      onclick: () => {
+        modal.remove();
+        loadEntityRows();
+      },
+    }),
+  ]);
+  panel.appendChild(heading);
+
+  // Formulario para subir nueva imagen
+  const uploadCard = el("div", {
+    style: "background: var(--panel-soft); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 24px;",
+  });
+  uploadCard.appendChild(el("h3", { style: "font-size: 0.95rem; margin: 0 0 12px 0; color: var(--primary);", text: "Subir nueva imagen al programa" }));
+
+  const form = el("form", { id: "uploadImageForm" });
+  const formGrid = el("div", { style: "display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;" });
+
+  // Tipo de imagen
+  const typeField = el("div", {}, [
+    el("label", { class: "form-label", text: "Categoría de imagen *" }),
+    el("select", { id: "img-type", required: true }, [
+      el("option", { value: "cover", text: "🖼️ Portada / Banner Principal" }),
+      el("option", { value: "module", text: "📚 Módulo formativo / Plan de estudios", selected: true }),
+      el("option", { value: "teacher", text: "👨‍🏫 Docente / Facilitador" }),
+      el("option", { value: "flyer", text: "📢 Afiche / Material promocional" }),
+    ]),
+  ]);
+  formGrid.appendChild(typeField);
+
+  // Orden
+  const orderField = el("div", {}, [
+    el("label", { class: "form-label", text: "Orden de visualización" }),
+    el("input", { id: "img-order", type: "number", value: "0" }),
+  ]);
+  formGrid.appendChild(orderField);
+
+  // Leyenda / Título
+  const captionField = el("div", { style: "grid-column: span 2;" }, [
+    el("label", { class: "form-label", text: "Título o Pie de foto (Caption)" }),
+    el("input", { id: "img-caption", type: "text", placeholder: "Ej. Módulo 1: Ciberseguridad Defensiva / Ing. Carlos Mendoza" }),
+  ]);
+  formGrid.appendChild(captionField);
+
+  // Archivo
+  const fileField = el("div", { style: "grid-column: span 2;" }, [
+    el("label", { class: "form-label", text: "Archivo de Imagen (JPEG, PNG, WebP máx. 8 MB) *" }),
+    el("input", { id: "img-file", type: "file", accept: "image/jpeg,image/png,image/webp", required: true }),
+  ]);
+  formGrid.appendChild(fileField);
+
+  form.appendChild(formGrid);
+
+  const uploadBtn = el("button", {
+    type: "submit",
+    class: "btn btn-primary",
+    style: "display: inline-flex; align-items: center; gap: 6px;",
+    text: "Subir Imagen",
+  });
+  form.appendChild(uploadBtn);
+  uploadCard.appendChild(form);
+  panel.appendChild(uploadCard);
+
+  // Lista de imágenes actuales
+  const listContainer = el("div", { id: "imagesGalleryContainer" });
+  panel.appendChild(listContainer);
+
+  const renderImagesList = () => {
+    listContainer.replaceChildren();
+    const images = currentProg.images || [];
+
+    if (images.length === 0) {
+      listContainer.appendChild(
+        el("div", { class: "empty-state-box", style: "text-align: center; padding: 24px;" }, [
+          el("p", { class: "muted", text: "Aún no se han cargado imágenes para este programa." }),
+        ])
+      );
+      return;
+    }
+
+    const grid = el("div", {
+      style: "display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px;",
+    });
+
+    for (const img of images) {
+      const typeLabel = img.imageType === "cover" ? "Portada" :
+                        img.imageType === "module" ? "Módulo" :
+                        img.imageType === "teacher" ? "Docente" : "Afiche";
+
+      const card = el("div", {
+        style: "border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--panel); position: relative; display: flex; flex-direction: column;",
+      }, [
+        el("div", { style: "height: 120px; background: #eee; overflow: hidden;" }, [
+          el("img", {
+            src: `/api/posgrados/images/${encodeURIComponent(img.filename)}`,
+            style: "width: 100%; height: 100%; object-fit: cover;",
+            alt: img.caption || "Imagen",
+          }),
+        ]),
+        el("div", { style: "padding: 8px; flex-grow: 1;" }, [
+          el("span", {
+            class: "badge badge-public",
+            style: "font-size: 0.7rem; margin-bottom: 4px; display: inline-block;",
+            text: typeLabel,
+          }),
+          el("div", { style: "font-size: 0.8rem; font-weight: 600; line-height: 1.3;", text: img.caption || "(Sin leyenda)" }),
+        ]),
+        el("button", {
+          type: "button",
+          class: "btn btn-secondary",
+          style: "margin: 6px; font-size: 0.75rem; color: #dc2626; border-color: #fee2e2;",
+          text: "🗑️ Eliminar",
+          onclick: async () => {
+            if (!confirm("¿Deseas eliminar esta imagen?")) return;
+            try {
+              await api.postgraduate.deleteImage(img.id);
+              currentProg = await api.postgraduate.getBySlug(program.id || program.slug);
+              renderImagesList();
+            } catch (err) {
+              alert(err.message || "Error al eliminar imagen.");
+            }
+          },
+        }),
+      ]);
+      grid.appendChild(card);
+    }
+
+    listContainer.appendChild(grid);
+  };
+
+  renderImagesList();
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fileInput = document.getElementById("img-file");
+    if (!fileInput.files || !fileInput.files[0]) {
+      alert("Selecciona un archivo de imagen.");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("image", fileInput.files[0]);
+    formData.append("imageType", document.getElementById("img-type").value);
+    formData.append("caption", document.getElementById("img-caption").value.trim());
+    formData.append("displayOrder", document.getElementById("img-order").value);
+
+    uploadBtn.disabled = true;
+    try {
+      await api.postgraduate.uploadImage(currentProg.id, formData);
+      form.reset();
+      currentProg = await api.postgraduate.getBySlug(program.id || program.slug);
+      renderImagesList();
+      if (typeof showToast === "function") showToast("Imagen subida con éxito.", "success");
+    } catch (err) {
+      alert(err.message || "Error al subir la imagen.");
+    } finally {
+      uploadBtn.disabled = false;
+    }
+  });
+
+  modal.appendChild(panel);
+  document.body.appendChild(modal);
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   const user = await requireSession();
   if (!user) return;
@@ -519,7 +1222,33 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
+  const hasPosgrados = entityDefinitions.some((def) => def.key === "posgrados");
+  if (!hasPosgrados) {
+    entityDefinitions.splice(4, 0, {
+      key: "posgrados",
+      label: "Programas de Posgrado",
+      singularLabel: "programa de posgrado",
+      creatable: true,
+      columns: [
+        { key: "title", label: "Programa / Slug", type: "text" },
+        { key: "programType", label: "Tipo", type: "text" },
+        { key: "modality", label: "Modalidad", type: "text" },
+        { key: "status", label: "Estado", type: "text" },
+        { key: "startDate", label: "Inicio", type: "date" },
+        { key: "externalRegistrationUrl", label: "Pre-registro", type: "url" },
+      ],
+      fields: [],
+    });
+  }
+
   selectEntity(entityFromUrl());
+
+  const editId = new URLSearchParams(window.location.search).get("editId");
+  if (activeDefinition && activeDefinition.key === "posgrados" && editId) {
+    api.postgraduate.getBySlug(editId).then((prog) => {
+      if (prog) openPosgradoFormModal(prog);
+    }).catch(() => {});
+  }
   window.addEventListener("resize", updateAdminScrollHint);
   if (typeof ResizeObserver !== "undefined") {
     const scrollEl = document.querySelector(".admin-table-scroll");

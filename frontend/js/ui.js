@@ -4,7 +4,9 @@
 (function cleanBrowserUrl() {
   try {
     const { pathname, search, hash } = window.location;
-    if (pathname.endsWith("/index.html")) {
+    if (pathname === "/dashboard.html" || pathname === "/dashboard") {
+      window.history.replaceState(null, "", "/fichapersonal" + search + hash);
+    } else if (pathname.endsWith("/index.html")) {
       const base = pathname.slice(0, -10) || "/";
       window.history.replaceState(null, "", base + search + hash);
     } else if (pathname.endsWith(".html")) {
@@ -20,6 +22,16 @@ function normalizeInternalUrl(rawUrl) {
   if (!rawUrl) return rawUrl;
   const str = String(rawUrl);
   if (/^https?:\/\//i.test(str) || str.startsWith("/api/") || str.startsWith("#")) return str;
+  if (
+    str === "/fichapersonal" ||
+    str.startsWith("/fichapersonal?") ||
+    str === "/directorio" ||
+    str.startsWith("/directorio?") ||
+    str.startsWith("/perfil/") ||
+    str.startsWith("/posgrados")
+  ) {
+    return str;
+  }
   const [pathPart, queryPart] = str.split("?");
   if (pathPart === "/" || pathPart === "") {
     return queryPart ? `/index.html?${queryPart}` : "/index.html";
@@ -173,7 +185,7 @@ async function renderTopbar(activeUser) {
   // 1. Contenedor principal de la barra (marca a la izquierda, acciones a la derecha)
   const topbarMain = el("div", { class: "topbar-main" });
 
-  const brandLink = el("a", { class: "brand-container", href: "/index.html" }, [
+  const brandLink = el("a", { class: "brand-container", href: "/" }, [
     el("div", { class: "brand-icon-wrap" }, [
       el("img", {
         class: "brand-career-logo",
@@ -274,10 +286,11 @@ async function renderTopbar(activeUser) {
 
   // 4. Navegación (inline en escritorio, cajón colapsable en móvil)
   const nav = el("nav", { id: "topbarNav", class: "topbar-nav", "aria-label": "Navegación principal" });
-  nav.appendChild(el("a", { class: "topbar-nav-link", href: "/index.html", text: "Directorio" }));
+  nav.appendChild(el("a", { class: "topbar-nav-link", href: "/directorio", text: "Directorio" }));
+  nav.appendChild(el("a", { class: "topbar-nav-link", href: "/posgrados", text: "Posgrados" }));
 
   if (user) {
-    nav.appendChild(el("a", { class: "topbar-nav-link", href: "/dashboard.html", text: "Mi ficha" }));
+    nav.appendChild(el("a", { class: "topbar-nav-link", href: "/fichapersonal", text: "Mi ficha" }));
     nav.appendChild(el("a", { class: "topbar-nav-link", href: "/cartas.html", text: "Cartas de presentación" }));
     if (user.role === "admin") {
       const adminLinks = [
@@ -285,6 +298,7 @@ async function renderTopbar(activeUser) {
         ["technologies", "Habilidades técnicas"],
         ["soft_skills", "Habilidades Personales"],
         ["graduates", "Perfiles"],
+        ["posgrados", "Posgrados e Investigación"],
         ["projects", "Proyectos"],
         ["experiences", "Experiencias"],
         ["certificates", "Certificados"],
@@ -322,7 +336,7 @@ async function renderTopbar(activeUser) {
     const logoutBtn = el("button", { class: "btn btn-logout-topbar", text: "Cerrar sesión" });
     logoutBtn.addEventListener("click", async () => {
       await api.auth.logout();
-      window.location.href = "/index.html";
+      window.location.href = "/";
     });
     nav.appendChild(logoutBtn);
   } else {

@@ -1,7 +1,13 @@
 import { Router } from "express";
-import { validateBody, validateQuery, directoryQuerySchema, recommendationSchema } from "../../../shared/validation/schemas.js";
+import {
+  validateBody,
+  validateQuery,
+  directoryQuerySchema,
+  recommendationSchema,
+  postgraduateQuerySchema,
+} from "../../../shared/validation/schemas.js";
 
-export function publicRoutes({ directoryController, recommendationController }) {
+export function publicRoutes({ directoryController, recommendationController, postgraduateController }) {
   const router = Router();
 
   router.get("/health", directoryController.health);
@@ -17,6 +23,13 @@ export function publicRoutes({ directoryController, recommendationController }) 
     validateBody(recommendationSchema),
     recommendationController.create
   );
+
+  // --- Módulo de Posgrados (Público) ---
+  if (postgraduateController) {
+    router.get("/posgrados", validateQuery(postgraduateQuerySchema), postgraduateController.list);
+    router.get("/posgrados/images/:filename", postgraduateController.serveImage);
+    router.get("/posgrados/:slugOrId", postgraduateController.getBySlug);
+  }
 
   return router;
 }

@@ -1,0 +1,248 @@
+/* ===================================================================
+ * ESTILOS DEL MÓDULO DE CARTAS DE PRESENTACIÓN
+ * Red Alumni e Inserción Laboral — Ingeniería Informática UAJMS
+ * =================================================================== */
+
+.letter-editor-container {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: start;
+  gap: 20px;
+  margin-top: 24px;
+}
+
+.letter-form-panel {
+  min-width: 0;
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.letter-preview-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+  position: sticky;
+  top: 16px;
+}
+
+@media (max-width: 860px) {
+  .letter-editor-container {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .letter-form-panel {
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+
+  .letter-preview-panel {
+    max-height: none;
+    overflow-y: visible;
+    position: static;
+    margin-top: 10px;
+  }
+}
+
+.letter-preview {
+  font-family: "Georgia", "Times New Roman", serif;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  line-height: 1.6;
+  color: var(--text);
+  font-size: 0.95rem;
+  min-height: 400px;
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.saved-letters-title {
+  margin-top: 32px;
+  font-size: 1.05rem;
+}
+
+.preview-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.form-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.form-columns .form-group {
+  margin-bottom: 0;
+}
+
+.form-columns.full {
+  grid-template-columns: 1fr;
+}
+
+@media (max-width: 560px) {
+  .form-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.section-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-top: 20px;
+  margin-bottom: 14px;
+  color: var(--primary-dark);
+  border-bottom: 2px solid var(--secondary);
+  padding-bottom: 8px;
+}
+
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.chip {
+  background: var(--panel-soft);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.2s;
+  font-weight: 500;
+}
+
+.chip:hover {
+  border-color: var(--secondary);
+  background: var(--secondary);
+  color: white;
+}
+
+.chip.selected {
+  background: var(--secondary);
+  color: white;
+  border-color: var(--secondary);
+}
+
+.counter {
+  display: inline-block;
+  background: var(--warning);
+  color: white;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-left: 8px;
+}
+
+.hint {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-overlay.hidden {
+  display: none;
+}
+
+.modal-content {
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 28px;
+  max-width: 500px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.modal-content h3 {
+  margin-top: 0;
+}
+
+.modal-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.btn-cancel {
+  background: var(--panel-soft);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 10px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.btn-cancel:hover {
+  background: var(--border);
+}
+
+@page {
+  size: A4;
+  margin: 25mm;
+}
+
+@media print {
+  body {
+    background: white;
+  }
+  .container {
+    padding: 0;
+    max-width: none;
+  }
+  .page-header, .saved-letters-title, #lettersList, #alertBox, header, .letter-form-panel,
+  .preview-actions, .modal-overlay {
+    display: none !important;
+  }
+  .letter-editor-container {
+    display: block;
+    margin: 0;
+  }
+  .letter-preview-panel {
+    position: static;
+    padding: 0;
+    max-height: none;
+    overflow: visible;
+    border: none;
+    background: white;
+    box-shadow: none;
+  }
+  .letter-preview {
+    border: none;
+    padding: 0;
+    margin: 0;
+    min-height: 0;
+    box-shadow: none;
+    color: #000;
+  }
+  .letter-preview-panel > h2 {
+    display: none;
+  }
+}

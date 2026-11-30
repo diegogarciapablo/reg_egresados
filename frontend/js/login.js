@@ -47,13 +47,13 @@ function initLogin() {
             user,
             canClose: false,
             onAccepted: () => {
-              window.location.href = "/dashboard.html";
+              window.location.href = "/fichapersonal";
             },
           });
           return;
         }
 
-        window.location.href = "/dashboard.html";
+        window.location.href = "/fichapersonal";
       } catch (err) {
         showAlert(alertBox, err.message || "No se pudo iniciar sesion.");
       } finally {

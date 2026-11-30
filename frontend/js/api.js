@@ -118,4 +118,13 @@ const api = {
     setEntityActive: (entity, id, isActive) => request(`/admin/entities/${encodeURIComponent(entity)}/${encodeURIComponent(id)}/active`, { method: "PATCH", body: { isActive } }),
     moderateGraduate: (id, payload) => request(`/admin/graduates/${id}/moderate`, { method: "POST", body: payload }),
   },
+  postgraduate: {
+    list: (params) => request("/posgrados", { params }),
+    getBySlug: (slugOrId) => request(`/posgrados/${encodeURIComponent(slugOrId)}`),
+    create: (payload) => request("/admin/posgrados", { method: "POST", body: payload }),
+    update: (id, payload) => request(`/admin/posgrados/${encodeURIComponent(id)}`, { method: "PUT", body: payload }),
+    uploadImage: (id, formData) => request(`/admin/posgrados/${encodeURIComponent(id)}/images`, { method: "POST", body: formData }),
+    deleteImage: (imageId) => request(`/admin/posgrados/images/${encodeURIComponent(imageId)}`, { method: "DELETE" }),
+    notify: (id) => request(`/admin/posgrados/${encodeURIComponent(id)}/notify`, { method: "POST" }),
+  },
 };

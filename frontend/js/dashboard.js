@@ -1757,7 +1757,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (previewProfileBtn) {
     previewProfileBtn.addEventListener("click", () => {
       if (graduate && graduate.registrationCode) {
-        window.location.href = `/perfil.html?codigo=${encodeURIComponent(graduate.registrationCode)}&preview=true`;
+        const slugOrCode = graduate.slug || graduate.registrationCode;
+        window.location.href = `/perfil/${encodeURIComponent(slugOrCode)}?preview=true`;
       } else {
         showAlert(generalAlert, "Aún no tienes código de graduado para previsualizar.");
       }
