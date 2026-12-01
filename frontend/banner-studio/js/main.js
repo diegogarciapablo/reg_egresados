@@ -1,5 +1,17 @@
 import { getPublicData } from "./banners.repository.js";
 import { Carousel } from "./carousel.js?v=20261201_limpieza";
+
+const mountTopbar = () => {
+  if (typeof window.renderTopbar === "function") {
+    window.renderTopbar();
+  }
+};
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", mountTopbar, { once: true });
+} else {
+  mountTopbar();
+}
+
 async function init(){
  const {banners,settings}=await getPublicData();
  const root=document.querySelector("#portada"),backdrops=document.querySelector("#portada-fondos");

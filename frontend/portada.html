@@ -7,32 +7,36 @@
   <meta name="description" content="Red Alumni e Inserción Laboral de Ingeniería Informática UAJMS, sede Yacuiba. Una plataforma para graduados y empleadores.">
   <title>Red Alumni e Inserción Laboral · UAJMS Yacuiba</title>
   <link rel="icon" href="/assets/logo-informatica.png">
+  <link rel="stylesheet" href="/css/styles.css?v=20261201_nav">
   <link rel="stylesheet" href="/banner-studio/css/variables.css">
   <link rel="stylesheet" href="/banner-studio/css/styles.css?v=20261201_limpieza">
   <link rel="stylesheet" href="/banner-studio/css/animations.css">
   <link rel="stylesheet" href="/banner-studio/css/responsive.css">
-  <script type="module" src="/banner-studio/js/main.js?v=20261201_limpieza"></script>
+  <style>
+    body.portada-page .topbar,
+    body.portada-page .admin-nav-dropdown,
+    body.portada-page .notif-dropdown,
+    body.portada-page .credits-modal-backdrop,
+    body.portada-page .modal-backdrop {
+      --muted: #5F636C;
+      color-scheme: light;
+    }
+    body.portada-page .topbar {
+      width: 100%;
+    }
+    body.portada-page .action-button,
+    body.portada-page .action-button:hover {
+      text-decoration: none;
+    }
+  </style>
+  <script src="/js/api.js?v=20261201_nav" defer></script>
+  <script src="/js/ui.js?v=20261201_nav" defer></script>
+  <script type="module" src="/banner-studio/js/main.js?v=20261201_nav"></script>
 </head>
-<body>
+<body class="portada-page">
   <div class="cover">
     <div class="hero__backdrops" id="portada-fondos" aria-hidden="true"></div>
-    <header class="masthead">
-      <div class="masthead__inner">
-        <div class="identity">
-          <span class="identity__mark" aria-hidden="true"><img src="/assets/logo-informatica.png" alt="" /></span>
-          <span class="visually-hidden">Universidad Autónoma Juan Misael Saracho</span>
-          <div class="identity__details">
-            <span>Red Alumni<span class="identity__full-name"> e Inserción Laboral</span></span>
-            <span class="identity__campus">Ingeniería Informática · Sede Yacuiba</span>
-          </div>
-        </div>
-        <a class="masthead__access" href="/directorio">
-          <span class="masthead__access-icon" aria-hidden="true"></span>
-          <span class="masthead__access-label">Acceder</span>
-        </a>
-        <p class="masthead__feedback" role="status"></p>
-      </div>
-    </header>
+    <header class="topbar" id="topbar"></header>
 
     <main class="hero" id="portada" aria-label="Red Alumni e Inserción Laboral" aria-roledescription="carrusel" tabindex="0">
       <div class="hero__stage">

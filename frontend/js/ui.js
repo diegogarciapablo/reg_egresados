@@ -61,7 +61,7 @@ function normalizeInternalUrl(rawUrl) {
   }
   const [pathPart, queryPart] = str.split("?");
   if (pathPart === "/" || pathPart === "") {
-    return queryPart ? `/index.html?${queryPart}` : "/index.html";
+    return queryPart ? `/?${queryPart}` : "/";
   }
   const cleanBase = pathPart.endsWith(".html") ? pathPart : `${pathPart}.html`;
   return queryPart ? `${cleanBase}?${queryPart}` : cleanBase;
@@ -332,6 +332,7 @@ async function renderTopbar(activeUser) {
 
   // 4. Navegación (inline en escritorio, cajón colapsable en móvil)
   const nav = el("nav", { id: "topbarNav", class: "topbar-nav", "aria-label": "Navegación principal" });
+  nav.appendChild(el("a", { class: "topbar-nav-link", href: "/", text: "Inicio" }));
   nav.appendChild(el("a", { class: "topbar-nav-link", href: "/directorio", text: "Directorio" }));
   nav.appendChild(el("a", { class: "topbar-nav-link", href: "/posgrados", text: "Posgrados" }));
   nav.appendChild(el("a", { class: "topbar-nav-link", href: "/comunidad", text: "Comunidad" }));
@@ -341,6 +342,7 @@ async function renderTopbar(activeUser) {
     nav.appendChild(el("a", { class: "topbar-nav-link", href: "/cartas.html", text: "Cartas de presentación" }));
     if (user.role === "admin") {
       const adminLinks = [
+        ["banners", "Portada (Banner Studio)"],
         ["users", "Usuarios y roles"],
         ["technologies", "Habilidades técnicas"],
         ["soft_skills", "Habilidades Personales"],
@@ -417,7 +419,7 @@ async function renderTopbar(activeUser) {
   // Cerrar al pulsar un enlace de navegación
   nav.querySelectorAll("a, button").forEach((item) => {
     item.addEventListener("click", () => {
-      if (window.innerWidth <= 860) {
+      if (window.innerWidth <= 1080) {
         toggleMobileMenu(true);
       }
     });
@@ -440,7 +442,7 @@ async function renderTopbar(activeUser) {
 
   // Cerrar automáticamente si la ventana se amplía a modo escritorio
   window.addEventListener("resize", () => {
-    if (window.innerWidth > 860 && nav.classList.contains("is-open")) {
+    if (window.innerWidth > 1080 && nav.classList.contains("is-open")) {
       toggleMobileMenu(true);
     }
   });

@@ -443,15 +443,23 @@ p {
 }
 
 /* Modos de visualización de Topbar: Desktop vs Mobile */
-@media (min-width: 861px) {
+@media (min-width: 1081px) {
   .topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
   }
 
   .topbar-main {
     width: auto;
+    flex-shrink: 0;
+  }
+
+  .topbar-nav a,
+  .topbar-nav button,
+  .admin-nav-menu summary {
+    white-space: nowrap;
   }
 
   .topbar-hamburger-btn {
@@ -459,7 +467,23 @@ p {
   }
 }
 
-@media (max-width: 860px) {
+@media (min-width: 1081px) and (max-width: 1260px) {
+  .topbar {
+    padding: 8px 16px;
+  }
+
+  .topbar-nav {
+    gap: 4px;
+  }
+
+  .topbar-nav a,
+  .topbar-nav button {
+    font-size: 0.85rem;
+    padding: 6px 8px;
+  }
+}
+
+@media (max-width: 1080px) {
   .topbar {
     display: block;
     padding: 10px 16px;
@@ -3458,7 +3482,7 @@ select#technology option.tech-option-selected {
   flex-direction: column;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1080px) {
   .notif-container-mobile {
     display: inline-flex;
   }
@@ -6341,12 +6365,26 @@ select#technology option.tech-option-selected {
   }
 }
 
-/* Grilla de Posgrados */
+/* Grilla de Posgrados (3 columnas centradas en escritorio) */
 .posgrados-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 22px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
   margin-bottom: 40px;
+}
+
+@media (max-width: 940px) {
+  .posgrados-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+@media (max-width: 600px) {
+  .posgrados-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
 }
 
 /* Tarjeta de Programa */
@@ -7675,16 +7713,18 @@ select#technology option.tech-option-selected {
 }
 
 /* ==========================================================================
-   UNIFICACIÓN VISUAL, ANCHO DE PANTALLA Y CUADRÍCULA DE 4 COLUMNAS
+   UNIFICACIÓN VISUAL, ANCHO CENTRADO Y CUADRÍCULA DE 3 COLUMNAS
    ========================================================================== */
 main.container:has(#directoryGrid) {
-  max-width: min(1480px, 95vw);
+  max-width: 1140px;
+  margin-inline: auto;
   padding-top: 18px;
 }
 
 main.container:has(.posgrados-grid),
 main.container:has(.posgrado-detail-layout) {
-  max-width: min(1420px, 95vw);
+  max-width: 1140px;
+  margin-inline: auto;
   padding-top: 18px;
 }
 
@@ -7702,24 +7742,17 @@ main.container:has(#editorSection) {
   max-width: min(1280px, 95vw);
 }
 
-/* Directorio: 4 columnas en pantallas grandes conservando zoom y animaciones */
+/* Directorio: 3 columnas centradas en escritorio conservando zoom y animaciones */
 #directoryGrid.card-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
-}
-
-@media (max-width: 1260px) {
-  #directoryGrid.card-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px;
-  }
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
 }
 
 @media (max-width: 940px) {
   #directoryGrid.card-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: 18px;
   }
 }
 
