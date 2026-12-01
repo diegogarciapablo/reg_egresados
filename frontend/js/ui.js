@@ -7,7 +7,7 @@
     if (pathname === "/dashboard.html" || pathname === "/dashboard") {
       window.history.replaceState(null, "", "/fichapersonal" + search + hash);
     } else if (pathname.endsWith("/index.html")) {
-      const base = pathname.slice(0, -10) || "/";
+      const base = pathname === "/index.html" ? "/directorio" : pathname.slice(0, -10);
       window.history.replaceState(null, "", base + search + hash);
     } else if (pathname.endsWith(".html")) {
       const cleanPath = pathname.slice(0, -5) || "/";

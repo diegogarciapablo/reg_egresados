@@ -17,6 +17,10 @@ let cropState = {
   startY: 0,
 };
 
+function emitDashboardFormChanged() {
+  window.dispatchEvent(new CustomEvent("dashboard:form-changed"));
+}
+
 function populateDashboardYearSelect(selectedYear) {
   const select = document.getElementById("graduationYear");
   if (!select) return;
@@ -60,7 +64,10 @@ function socialLinkRow(link = {}) {
     text: "Eliminar",
     style: "padding: 6px 12px;",
   });
-  removeBtn.addEventListener("click", () => row.remove());
+  removeBtn.addEventListener("click", () => {
+    row.remove();
+    emitDashboardFormChanged();
+  });
 
   const flexBox = el("div", { style: "display: flex; gap: 10px; align-items: center; flex-wrap: wrap;" }, [
     typeSelect,
@@ -107,7 +114,10 @@ function languageRow(item = {}) {
     text: "Eliminar",
     style: "padding: 6px 12px;",
   });
-  removeBtn.addEventListener("click", () => row.remove());
+  removeBtn.addEventListener("click", () => {
+    row.remove();
+    emitDashboardFormChanged();
+  });
 
   const flexBox = el("div", { style: "display: flex; gap: 10px; align-items: center; flex-wrap: wrap;" }, [
     langSelect,
@@ -554,6 +564,7 @@ function renderSpecializedTechChips(container, items, selectedSet) {
         selectedSet.add(select.value);
         clearAlert(document.getElementById("generalAlert"));
         renderSpecializedTechChips(container, items, selectedSet);
+        emitDashboardFormChanged();
       }
     });
 
@@ -586,6 +597,7 @@ function renderSpecializedTechChips(container, items, selectedSet) {
           selectedSet.delete(item.id);
           clearAlert(document.getElementById("generalAlert"));
           renderSpecializedTechChips(container, items, selectedSet);
+          emitDashboardFormChanged();
         });
         chipsWrap.appendChild(chip);
       }
@@ -621,6 +633,7 @@ function renderChips(container, items, selectedSet) {
       selectedSet.add(select.value);
       clearAlert(document.getElementById("generalAlert"));
       renderChips(container, items, selectedSet);
+      emitDashboardFormChanged();
     }
   });
 
@@ -653,6 +666,7 @@ function renderChips(container, items, selectedSet) {
         selectedSet.delete(item.id);
         clearAlert(document.getElementById("generalAlert"));
         renderChips(container, items, selectedSet);
+        emitDashboardFormChanged();
       });
       chipsWrap.appendChild(chip);
     }
@@ -880,30 +894,41 @@ function experienceRow(exp = {}, defaultCategory = "work") {
   });
 
   const removeBtn = el("button", { type: "button", class: "btn btn-danger", text: "Eliminar" });
-  removeBtn.addEventListener("click", () => row.remove());
+  removeBtn.addEventListener("click", () => {
+    row.remove();
+    emitDashboardFormChanged();
+  });
 
-  row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Tipo de experiencia" }), categorySelect]));
-  row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Área de desempeño profesional" }), itRelationSelect]));
-  row.appendChild(reasonGroup);
-  row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Puesto o Rol" }), positionInput]));
-  row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Organización o Empresa" }), orgInput]));
-  row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Formato de fecha" }), formatSelect]));
   row.appendChild(
-    el("div", { class: "form-group" }, [
-      el("label", { text: "Inicio" }),
-      startDateInput,
-      startMonthYear.wrapper,
+    el("div", { class: "form-columns" }, [
+      el("div", { class: "form-group" }, [el("label", { text: "Tipo de experiencia" }), categorySelect]),
+      el("div", { class: "form-group" }, [el("label", { text: "Área de desempeño profesional" }), itRelationSelect]),
+    ])
+  );
+  row.appendChild(reasonGroup);
+  row.appendChild(
+    el("div", { class: "form-columns" }, [
+      el("div", { class: "form-group" }, [el("label", { text: "Puesto o Rol *" }), positionInput]),
+      el("div", { class: "form-group" }, [el("label", { text: "Organización o Empresa *" }), orgInput]),
     ])
   );
   row.appendChild(
-    el("div", { class: "form-group" }, [
-      el("label", { text: "Fin (vacio si es actual)" }),
-      endDateInput,
-      endMonthYear.wrapper,
+    el("div", { class: "experience-dates-grid" }, [
+      el("div", { class: "form-group" }, [el("label", { text: "Formato de fecha" }), formatSelect]),
+      el("div", { class: "form-group" }, [
+        el("label", { text: "Inicio" }),
+        startDateInput,
+        startMonthYear.wrapper,
+      ]),
+      el("div", { class: "form-group" }, [
+        el("label", { text: "Fin (vacío si es actual)" }),
+        endDateInput,
+        endMonthYear.wrapper,
+      ]),
     ])
   );
   row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Descripción" }), descInput]));
-  row.appendChild(removeBtn);
+  row.appendChild(el("div", { class: "dashboard-row-footer" }, [removeBtn]));
 
   row._getData = () => {
     const mode = formatSelect.value === "month" ? "month" : "day";
@@ -948,10 +973,17 @@ function projectRow(project = {}) {
   });
 
   const removeBtn = el("button", { type: "button", class: "btn btn-danger", text: "Eliminar" });
-  removeBtn.addEventListener("click", () => row.remove());
+  removeBtn.addEventListener("click", () => {
+    row.remove();
+    emitDashboardFormChanged();
+  });
 
-  row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Título *" }), titleInput]));
-  row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Descripción" }), descInput]));
+  row.appendChild(
+    el("div", { class: "form-columns" }, [
+      el("div", { class: "form-group" }, [el("label", { text: "Título *" }), titleInput]),
+      el("div", { class: "form-group" }, [el("label", { text: "Repositorio de código" }), repoInput]),
+    ])
+  );
   row.appendChild(el("div", { class: "form-group" }, [
     el("label", { text: "URL del proyecto (demo / sitio web)" }),
     urlInput,
@@ -961,8 +993,8 @@ function projectRow(project = {}) {
       text: "ℹ️ Admite enlaces con http:// (sin certificado SSL), https:// o dominios directos.",
     }),
   ]));
-  row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Repositorio de código" }), repoInput]));
-  row.appendChild(removeBtn);
+  row.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Descripción" }), descInput]));
+  row.appendChild(el("div", { class: "dashboard-row-footer" }, [removeBtn]));
 
   row._getData = () => ({
     title: titleInput.value.trim(),
@@ -1041,6 +1073,7 @@ function certificateRow(cert = {}, generalAlert) {
         currentFileUrl = null;
         currentFileName = null;
         renderFileStatus();
+        emitDashboardFormChanged();
       });
       fileStatus.appendChild(badge);
       fileStatus.appendChild(clearFileBtn);
@@ -1082,6 +1115,7 @@ function certificateRow(cert = {}, generalAlert) {
         titleInput.value = currentFileName.replace(/\.[^/.]+$/, "");
       }
       renderFileStatus();
+      emitDashboardFormChanged();
       if (generalAlert) {
         showAlert(
           generalAlert,
@@ -1099,7 +1133,10 @@ function certificateRow(cert = {}, generalAlert) {
   });
 
   const removeBtn = el("button", { type: "button", class: "btn btn-danger", text: "Eliminar" });
-  removeBtn.addEventListener("click", () => row.remove());
+  removeBtn.addEventListener("click", () => {
+    row.remove();
+    emitDashboardFormChanged();
+  });
 
   row.appendChild(
     el("div", { class: "certificate-row-grid" }, [
@@ -1268,7 +1305,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const addSocialBottomBtn = document.getElementById("addSocialLinkBottomBtn");
   const socialList = document.getElementById("socialLinksList");
   const appendSocialRow = () => {
-    if (socialList) socialList.appendChild(socialLinkRow({ type: "linkedin", url: "" }));
+    if (socialList) {
+      socialList.appendChild(socialLinkRow({ type: "linkedin", url: "" }));
+      emitDashboardFormChanged();
+    }
   };
   addSocialBtn?.addEventListener("click", appendSocialRow);
   addSocialBottomBtn?.addEventListener("click", appendSocialRow);
@@ -1278,21 +1318,32 @@ document.addEventListener("DOMContentLoaded", async () => {
     e.preventDefault();
     clearAlert(generalAlert);
 
+    const firstName = document.getElementById("firstName").value.trim();
+    const lastName = document.getElementById("lastName").value.trim();
     const phone = document.getElementById("contactPhone").value.trim() || null;
     const personalEmail = document.getElementById("personalEmail").value.trim();
     const institutionalEmail = document.getElementById("institutionalEmail").value.trim() || null;
 
+    if (!firstName || !lastName) {
+      notifySaveError(new Error("Campo con error: Nombres y apellidos son obligatorios."));
+      (!firstName ? document.getElementById("firstName") : document.getElementById("lastName"))?.focus();
+      return;
+    }
+
     if (!personalEmail) {
       notifySaveError(new Error("Campo con error: Correo personal: El correo personal / profesional es obligatorio."));
+      document.getElementById("personalEmail")?.focus();
       return;
     }
 
     const socialRows = [...socialList.children].map((row) => row._getData && row._getData()).filter(Boolean);
+    const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
 
     try {
       await api.profile.update({
-        firstName: document.getElementById("firstName").value,
-        lastName: document.getElementById("lastName").value,
+        firstName,
+        lastName,
         graduationYear: Number(document.getElementById("graduationYear").value) || undefined,
         graduationMonth: document.getElementById("graduationMonth")?.value ? Number(document.getElementById("graduationMonth").value) : null,
         currentRole: document.getElementById("currentRole").value || null,
@@ -1305,9 +1356,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         softSkillIds: [...selectedSoftSkills],
       });
       markProfileAsDraft();
+      markStepSaved(0);
       notifySaveSuccess("Información general y canales de contacto guardados.");
     } catch (err) {
       notifySaveError(err, "No se pudo guardar la información.");
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 
@@ -1316,6 +1370,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       await api.profile.setTechnologies([...selectedTechnologies]);
       markProfileAsDraft();
+      markStepSaved("tech");
       notifySaveSuccess("Habilidades técnicas guardadas.");
     } catch (err) {
       notifySaveError(err, "No se pudieron guardar las habilidades técnicas.");
@@ -1326,6 +1381,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       await api.profile.setSoftSkills([...selectedSoftSkills]);
       markProfileAsDraft();
+      markStepSaved("soft");
       notifySaveSuccess("Habilidades personales guardadas.");
     } catch (err) {
       notifySaveError(err, "No se pudieron guardar las habilidades personales.");
@@ -1349,6 +1405,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const appendLangRow = () => {
       languagesList.appendChild(languageRow({}));
+      emitDashboardFormChanged();
     };
     addLanguageBtn?.addEventListener("click", appendLangRow);
     document.getElementById("addLanguageBottomBtn")?.addEventListener("click", appendLangRow);
@@ -1368,6 +1425,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       try {
         await api.profile.setLanguages(rowsData);
         markProfileAsDraft();
+        markStepSaved(2);
         notifySaveSuccess("Idiomas guardados exitosamente.");
       } catch (err) {
         notifySaveError(err, "No se pudieron guardar los idiomas.");
@@ -1379,6 +1437,35 @@ document.addEventListener("DOMContentLoaded", async () => {
   const workList = document.getElementById("experiencesWorkList");
   const academicList = document.getElementById("experiencesAcademicList");
   const preGraduateList = document.getElementById("experiencesPreGraduateList");
+  const expTabButtons = [...document.querySelectorAll(".dashboard-exp-tab")];
+  const expTabPanels = [...document.querySelectorAll("[data-exp-panel]")];
+
+  function activateExperienceTab(tabName) {
+    expTabButtons.forEach((btn) => {
+      const isTarget = btn.dataset.expTab === tabName;
+      btn.classList.toggle("is-active", isTarget);
+      btn.setAttribute("aria-selected", isTarget ? "true" : "false");
+    });
+    expTabPanels.forEach((panel) => {
+      panel.hidden = panel.dataset.expPanel !== tabName;
+    });
+  }
+
+  function updateExperienceTabCounts() {
+    const counts = {
+      work: workList ? workList.children.length : 0,
+      academic: academicList ? academicList.children.length : 0,
+      pre_graduate: preGraduateList ? preGraduateList.children.length : 0,
+    };
+    Object.entries(counts).forEach(([key, count]) => {
+      const elCount = document.getElementById(`expTabCount-${key}`);
+      if (elCount) elCount.textContent = String(count);
+    });
+  }
+
+  expTabButtons.forEach((btn) => {
+    btn.addEventListener("click", () => activateExperienceTab(btn.dataset.expTab));
+  });
 
   for (const exp of graduate.experiences || []) {
     const cat = exp.category || "work";
@@ -1390,10 +1477,23 @@ document.addEventListener("DOMContentLoaded", async () => {
       workList.appendChild(experienceRow(exp, "work"));
     }
   }
+  updateExperienceTabCounts();
 
-  const addWorkExp = () => workList.appendChild(experienceRow({}, "work"));
-  const addAcademicExp = () => academicList.appendChild(experienceRow({}, "academic"));
-  const addPreGraduateExp = () => preGraduateList.appendChild(experienceRow({}, "pre_graduate"));
+  const addWorkExp = () => {
+    activateExperienceTab("work");
+    workList.appendChild(experienceRow({}, "work"));
+    emitDashboardFormChanged();
+  };
+  const addAcademicExp = () => {
+    activateExperienceTab("academic");
+    academicList.appendChild(experienceRow({}, "academic"));
+    emitDashboardFormChanged();
+  };
+  const addPreGraduateExp = () => {
+    activateExperienceTab("pre_graduate");
+    preGraduateList.appendChild(experienceRow({}, "pre_graduate"));
+    emitDashboardFormChanged();
+  };
 
   document.getElementById("addWorkExpBtn")?.addEventListener("click", addWorkExp);
   document.getElementById("addWorkExpBottomBtn")?.addEventListener("click", addWorkExp);
@@ -1409,32 +1509,39 @@ document.addEventListener("DOMContentLoaded", async () => {
       ...academicList.children,
       ...preGraduateList.children,
     ];
-    const rawRows = allRows.map((row) => row._getData());
+    const rawRows = allRows.map((row) => ({
+      tab: row.closest("[data-exp-panel]")?.dataset.expPanel || "work",
+      data: row._getData(),
+    }));
     const nonEmptyRows = rawRows.filter(
-      (exp) => exp.position || exp.organization || exp.startDate || exp.endDate || exp.description || exp._incompleteDate
+      ({ data: exp }) => exp.position || exp.organization || exp.startDate || exp.endDate || exp.description || exp._incompleteDate
     );
 
     for (let i = 0; i < nonEmptyRows.length; i++) {
-      const exp = nonEmptyRows[i];
+      const { tab, data: exp } = nonEmptyRows[i];
       const indexNum = i + 1;
       if (!exp.position || !exp.organization) {
+        activateExperienceTab(tab);
         notifySaveError(new Error(`Campo con error: Experiencia #${indexNum}: Debes indicar tanto el puesto o rol como la organización.`));
         return;
       }
       if (exp._incompleteDate) {
+        activateExperienceTab(tab);
         notifySaveError(new Error(`Campo con error: Experiencia #${indexNum}: Si usas el formato Mes / Año, debes seleccionar tanto el mes como el año.`));
         return;
       }
       if (exp.startDate && exp.endDate && exp.endDate < exp.startDate) {
+        activateExperienceTab(tab);
         notifySaveError(new Error(`Campo con error: Experiencia #${indexNum} (Fecha de fin): La fecha de fin no puede ser anterior a la fecha de inicio.`));
         return;
       }
     }
 
-    const experiences = nonEmptyRows.map(({ _incompleteDate, ...rest }) => rest);
+    const experiences = nonEmptyRows.map(({ data: { _incompleteDate, ...rest } }) => rest);
     try {
       await api.profile.setExperiences(experiences);
       markProfileAsDraft();
+      markStepSaved(3);
       notifySaveSuccess("Experiencias guardadas correctamente.");
     } catch (err) {
       notifySaveError(err, "No se pudieron guardar las experiencias.");
@@ -1446,7 +1553,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   for (const project of graduate.projects || []) {
     projectsList.appendChild(projectRow(project));
   }
-  const appendProject = () => projectsList.appendChild(projectRow());
+  const appendProject = () => {
+    projectsList.appendChild(projectRow());
+    emitDashboardFormChanged();
+  };
   document.getElementById("addProjectBtn")?.addEventListener("click", appendProject);
   document.getElementById("addProjectBottomBtn")?.addEventListener("click", appendProject);
 
@@ -1463,6 +1573,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       await api.profile.setProjects(projects);
       markProfileAsDraft();
+      markStepSaved(4);
       notifySaveSuccess("Proyectos guardados.");
     } catch (err) {
       notifySaveError(err, "No se pudieron guardar los proyectos.");
@@ -1480,7 +1591,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     certificatesList.appendChild(certificateRow({}, generalAlert));
   }
 
-  const appendCertificate = () => certificatesList.appendChild(certificateRow({}, generalAlert));
+  const appendCertificate = () => {
+    certificatesList.appendChild(certificateRow({}, generalAlert));
+    emitDashboardFormChanged();
+  };
   document.getElementById("addCertificateBtn")?.addEventListener("click", appendCertificate);
   document.getElementById("addCertificateTopBtn")?.addEventListener("click", appendCertificate);
 
@@ -1501,6 +1615,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       await api.profile.setCertificates(nonEmptyRows);
       markProfileAsDraft();
+      markStepSaved(5);
       notifySaveSuccess("Formación académica guardada.");
     } catch (err) {
       notifySaveError(err, "No se pudo guardar la formación académica.");
@@ -1509,6 +1624,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // --- Modal y Guardado Global de Todas las Modificaciones ---
   const saveAllSectionsBtn = document.getElementById("saveAllSectionsBtn");
+  const saveAllSectionsBtnLabel = document.getElementById("saveAllSectionsBtnLabel");
   const saveOptionsModal = document.getElementById("saveOptionsModal");
   const closeSaveOptionsModalBtn = document.getElementById("closeSaveOptionsModalBtn");
   const cancelSaveOptionsBtn = document.getElementById("cancelSaveOptionsBtn");
@@ -1534,28 +1650,36 @@ document.addEventListener("DOMContentLoaded", async () => {
     closeSaveModal();
     clearAlert(generalAlert);
     if (saveAllSectionsBtn) saveAllSectionsBtn.disabled = true;
-    const originalText = saveAllSectionsBtn ? saveAllSectionsBtn.textContent : "";
-    if (saveAllSectionsBtn) {
-      saveAllSectionsBtn.textContent = requestReview
+    const originalText = saveAllSectionsBtnLabel ? saveAllSectionsBtnLabel.textContent : "";
+    if (saveAllSectionsBtnLabel) {
+      saveAllSectionsBtnLabel.textContent = requestReview
         ? "⏳ Guardando y solicitando revisión..."
         : "⏳ Guardando toda la ficha...";
     }
 
     try {
       // 1. Datos generales y canales de contacto
+      const firstNameVal = document.getElementById("firstName").value.trim();
+      const lastNameVal = document.getElementById("lastName").value.trim();
       const phone = document.getElementById("contactPhone").value.trim() || null;
       const personalEmail = document.getElementById("personalEmail").value.trim();
       const institutionalEmail = document.getElementById("institutionalEmail").value.trim() || null;
 
+      if (!firstNameVal || !lastNameVal) {
+        wizard?.goTo(0);
+        throw new Error("Campo con error: Nombres y apellidos son obligatorios en Información General.");
+      }
+
       if (!personalEmail) {
+        wizard?.goTo(0);
         throw new Error("Campo con error: Correo personal: El correo personal / profesional es obligatorio en Información General.");
       }
 
       const socialRows = [...socialList.children].map((row) => row._getData && row._getData()).filter(Boolean);
 
       await api.profile.update({
-        firstName: document.getElementById("firstName").value,
-        lastName: document.getElementById("lastName").value,
+        firstName: firstNameVal,
+        lastName: lastNameVal,
         graduationYear: Number(document.getElementById("graduationYear").value) || undefined,
         graduationMonth: document.getElementById("graduationMonth")?.value ? Number(document.getElementById("graduationMonth").value) : null,
         currentRole: document.getElementById("currentRole").value || null,
@@ -1580,6 +1704,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const uniqueLangs = new Set();
         for (const item of langRows) {
           if (uniqueLangs.has(item.languageId)) {
+            wizard?.goTo(2);
             throw new Error("Campo con error: Idiomas: No puedes agregar el mismo idioma más de una vez.");
           }
           uniqueLangs.add(item.languageId);
@@ -1593,30 +1718,40 @@ document.addEventListener("DOMContentLoaded", async () => {
         ...academicList.children,
         ...preGraduateList.children,
       ];
-      const rawExpRows = allExpRows.map((row) => row._getData && row._getData()).filter(Boolean);
+      const rawExpRows = allExpRows.map((row) => ({
+        tab: row.closest("[data-exp-panel]")?.dataset.expPanel || "work",
+        data: row._getData && row._getData(),
+      })).filter((entry) => Boolean(entry.data));
       const nonEmptyExpRows = rawExpRows.filter(
-        (exp) => exp.position || exp.organization || exp.startDate || exp.endDate || exp.description || exp._incompleteDate
+        ({ data: exp }) => exp.position || exp.organization || exp.startDate || exp.endDate || exp.description || exp._incompleteDate
       );
       for (let i = 0; i < nonEmptyExpRows.length; i++) {
-        const exp = nonEmptyExpRows[i];
+        const { tab, data: exp } = nonEmptyExpRows[i];
         const indexNum = i + 1;
         if (!exp.position || !exp.organization) {
+          wizard?.goTo(3);
+          activateExperienceTab(tab);
           throw new Error(`Campo con error: Experiencia #${indexNum}: Debes indicar tanto el puesto o rol como la organización.`);
         }
         if (exp._incompleteDate) {
+          wizard?.goTo(3);
+          activateExperienceTab(tab);
           throw new Error(`Campo con error: Experiencia #${indexNum}: Si usas el formato Mes / Año en experiencia, debes seleccionar tanto el mes como el año.`);
         }
         if (exp.startDate && exp.endDate && exp.endDate < exp.startDate) {
+          wizard?.goTo(3);
+          activateExperienceTab(tab);
           throw new Error(`Campo con error: Experiencia #${indexNum} (Fecha de fin): La fecha de fin no puede ser anterior a la fecha de inicio.`);
         }
       }
-      const experiencesToSave = nonEmptyExpRows.map(({ _incompleteDate, ...rest }) => rest);
+      const experiencesToSave = nonEmptyExpRows.map(({ data: { _incompleteDate, ...rest } }) => rest);
       await api.profile.setExperiences(experiencesToSave);
 
       // 5. Proyectos
       const projectRows = [...projectsList.children].map((row) => row._getData && row._getData()).filter(Boolean);
       for (let i = 0; i < projectRows.length; i++) {
         if (!projectRows[i].title) {
+          wizard?.goTo(4);
           throw new Error(`Campo con error: Proyectos #${i + 1} (Título): El título del proyecto es obligatorio.`);
         }
       }
@@ -1629,10 +1764,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       );
       for (let i = 0; i < nonEmptyCertRows.length; i++) {
         if (!nonEmptyCertRows[i].title) {
+          wizard?.goTo(5);
           throw new Error(`Campo con error: Formación académica #${i + 1} (Título): Cada certificado de Formación Académica debe tener un título o nombre.`);
         }
       }
       await api.profile.setCertificates(nonEmptyCertRows);
+
+      markAllStepsSaved();
 
       // 7. Si eligió solicitar revisión para publicar, disparar requestPublish()
       if (requestReview) {
@@ -1656,15 +1794,356 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (err) {
       notifySaveError(err, "Error al guardar todas las secciones.");
     } finally {
-      if (saveAllSectionsBtn) {
-        saveAllSectionsBtn.disabled = false;
-        saveAllSectionsBtn.textContent = originalText;
-      }
+      if (saveAllSectionsBtn) saveAllSectionsBtn.disabled = false;
+      if (saveAllSectionsBtnLabel) saveAllSectionsBtnLabel.textContent = originalText;
     }
   }
 
   confirmSaveAndPublishBtn?.addEventListener("click", () => executeGlobalSave({ requestReview: true }));
   confirmSavePrivateBtn?.addEventListener("click", () => executeGlobalSave({ requestReview: false }));
+
+  // --- Asistente Multipaso (Stepper + Estado Guardado / Pendiente + Revisión) ---
+  function getSnapshot(key) {
+    if (key === 0) {
+      const socialRows = [...socialList.children].map((row) => row._getData && row._getData()).filter(Boolean);
+      return JSON.stringify({
+        firstName: document.getElementById("firstName")?.value.trim() || "",
+        lastName: document.getElementById("lastName")?.value.trim() || "",
+        graduationYear: document.getElementById("graduationYear")?.value || "",
+        graduationMonth: document.getElementById("graduationMonth")?.value || "",
+        currentRole: document.getElementById("currentRole")?.value.trim() || "",
+        professionalSummary: document.getElementById("professionalSummary")?.value.trim() || "",
+        personalEmail: document.getElementById("personalEmail")?.value.trim() || "",
+        contactPhone: document.getElementById("contactPhone")?.value.trim() || "",
+        institutionalEmail: document.getElementById("institutionalEmail")?.value.trim() || "",
+        socialRows,
+      });
+    }
+    if (key === "tech") {
+      return JSON.stringify([...selectedTechnologies].sort());
+    }
+    if (key === "soft") {
+      return JSON.stringify([...selectedSoftSkills].sort());
+    }
+    if (key === 2) {
+      const langRows = languagesList ? [...languagesList.children].map((row) => row._getData && row._getData()).filter(Boolean) : [];
+      return JSON.stringify(langRows);
+    }
+    if (key === 3) {
+      const expRows = [
+        ...(workList ? workList.children : []),
+        ...(academicList ? academicList.children : []),
+        ...(preGraduateList ? preGraduateList.children : []),
+      ]
+        .map((row) => row._getData && row._getData())
+        .filter((exp) => exp && (exp.position || exp.organization || exp.startDate || exp.endDate || exp.description || exp._incompleteDate));
+      return JSON.stringify(expRows);
+    }
+    if (key === 4) {
+      const projRows = projectsList ? [...projectsList.children].map((row) => row._getData && row._getData()).filter(Boolean) : [];
+      return JSON.stringify(projRows);
+    }
+    if (key === 5) {
+      const certRows = certificatesList
+        ? [...certificatesList.children]
+            .map((row) => row._getData && row._getData())
+            .filter((c) => c && (c.title || c.issuer || c.issueDate || c.credentialUrl || c.fileUrl))
+        : [];
+      return JSON.stringify(certRows);
+    }
+    return "";
+  }
+
+  const savedSnapshots = {
+    0: getSnapshot(0),
+    tech: getSnapshot("tech"),
+    soft: getSnapshot("soft"),
+    2: getSnapshot(2),
+    3: getSnapshot(3),
+    4: getSnapshot(4),
+    5: getSnapshot(5),
+  };
+
+  function markStepSaved(key) {
+    savedSnapshots[key] = getSnapshot(key);
+    refreshWizardState();
+  }
+
+  function markAllStepsSaved() {
+    Object.keys(savedSnapshots).forEach((k) => {
+      const parsedKey = /^\d+$/.test(k) ? Number(k) : k;
+      savedSnapshots[parsedKey] = getSnapshot(parsedKey);
+    });
+    refreshWizardState();
+  }
+
+  function getStepMetadata(index) {
+    if (index === 0) {
+      const firstName = document.getElementById("firstName")?.value.trim() || "";
+      const lastName = document.getElementById("lastName")?.value.trim() || "";
+      const personalEmail = document.getElementById("personalEmail")?.value.trim() || "";
+      const socialCount = [...socialList.children].map((r) => r._getData && r._getData()).filter(Boolean).length;
+      const invalid = !firstName || !lastName || !personalEmail;
+      const dirty = getSnapshot(0) !== savedSnapshots[0];
+      const fullName = [firstName, lastName].filter(Boolean).join(" ") || "Sin nombre completo";
+      const summary = `${fullName} · ${socialCount} enlace${socialCount === 1 ? "" : "s"}`;
+      return { completed: !invalid, dirty, invalid, summary };
+    }
+    if (index === 1) {
+      const techDirty = getSnapshot("tech") !== savedSnapshots.tech;
+      const softDirty = getSnapshot("soft") !== savedSnapshots.soft;
+      const dirty = techDirty || softDirty;
+      const count = selectedTechnologies.size + selectedSoftSkills.size;
+      const summary = `${selectedTechnologies.size} técnicas · ${selectedSoftSkills.size} personales`;
+      return { completed: count > 0, dirty, invalid: false, summary, techDirty, softDirty };
+    }
+    if (index === 2) {
+      const dirty = getSnapshot(2) !== savedSnapshots[2];
+      const langCount = languagesList ? [...languagesList.children].map((r) => r._getData && r._getData()).filter(Boolean).length : 0;
+      const summary = langCount > 0 ? `${langCount} idioma${langCount === 1 ? "" : "s"} registrado${langCount === 1 ? "" : "s"}` : "Sin idiomas registrados";
+      return { completed: langCount > 0, dirty, invalid: false, summary };
+    }
+    if (index === 3) {
+      const dirty = getSnapshot(3) !== savedSnapshots[3];
+      const w = workList ? workList.children.length : 0;
+      const a = academicList ? academicList.children.length : 0;
+      const p = preGraduateList ? preGraduateList.children.length : 0;
+      const total = w + a + p;
+      const summary = total > 0 ? `${w} laboral · ${a} académica · ${p} pre-grad.` : "Sin experiencias registradas";
+      return { completed: total > 0, dirty, invalid: false, summary };
+    }
+    if (index === 4) {
+      const dirty = getSnapshot(4) !== savedSnapshots[4];
+      const count = projectsList ? projectsList.children.length : 0;
+      const summary = count > 0 ? `${count} proyecto${count === 1 ? "" : "s"}` : "Sin proyectos registrados";
+      return { completed: count > 0, dirty, invalid: false, summary };
+    }
+    if (index === 5) {
+      const dirty = getSnapshot(5) !== savedSnapshots[5];
+      const count = certificatesList
+        ? [...certificatesList.children]
+            .map((r) => r._getData && r._getData())
+            .filter((c) => c && (c.title || c.issuer || c.issueDate || c.credentialUrl || c.fileUrl)).length
+        : 0;
+      const summary = count > 0 ? `${count} registro${count === 1 ? "" : "s"} de formación` : "Sin certificaciones registradas";
+      return { completed: count > 0, dirty, invalid: false, summary };
+    }
+    return { completed: false, dirty: false, invalid: false, summary: "" };
+  }
+
+  function applyStepBadge(badgeEl, meta, optional = true) {
+    if (!badgeEl) return;
+    if (meta.dirty) {
+      badgeEl.className = "wizard-step-badge is-dirty";
+      badgeEl.textContent = "Cambios sin guardar";
+    } else if (meta.invalid) {
+      badgeEl.className = "wizard-step-badge is-invalid";
+      badgeEl.textContent = "Faltan datos obligatorios";
+    } else if (meta.completed) {
+      badgeEl.className = "wizard-step-badge is-saved";
+      badgeEl.textContent = "Guardado";
+    } else {
+      badgeEl.className = "wizard-step-badge is-optional";
+      badgeEl.textContent = optional ? "Opcional · Sin datos" : "Pendiente";
+    }
+  }
+
+  const wizardStepDefinitions = [
+    { id: "general", shortLabel: "General", label: "Información general, fotografía, contacto y redes", optional: false },
+    { id: "skills", shortLabel: "Habilidades", label: "Habilidades técnicas y personales", optional: true },
+    { id: "languages", shortLabel: "Idiomas", label: "Idiomas", optional: true },
+    { id: "experiences", shortLabel: "Experiencias", label: "Experiencia laboral, académica y pre-graduación", optional: true },
+    { id: "projects", shortLabel: "Proyectos", label: "Proyectos realizados", optional: true },
+    { id: "certificates", shortLabel: "Formación", label: "Formación académica y certificaciones", optional: true },
+    { id: "review", shortLabel: "Revisión", label: "Revisión y guardado completo", optional: false },
+  ];
+
+  const wizard = window.createWizardStepper
+    ? window.createWizardStepper({
+        navContainer: document.getElementById("dashboardStepperNav"),
+        progressContainer: document.getElementById("dashboardWizardProgress"),
+        panels: document.querySelectorAll("#dashboardWizardPanels > .wizard-step-panel"),
+        steps: wizardStepDefinitions,
+        prevBtn: document.getElementById("wizardPrevBtn"),
+        nextBtn: document.getElementById("wizardNextBtn"),
+        skipToReviewBtn: document.getElementById("wizardSkipToReviewBtn"),
+        reviewStepIndex: 6,
+        allowFreeNavigation: true,
+        scrollTarget: document.getElementById("dashboardWizardShell"),
+        onStepChange: () => {
+          refreshWizardState();
+        },
+      })
+    : null;
+
+  function renderReviewSummaryGrid(metas, dirtyCount) {
+    const grid = document.getElementById("reviewSummaryGrid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    const stepLabels = [
+      "1. Información general y contacto",
+      "2. Habilidades técnicas y personales",
+      "3. Idiomas",
+      "4. Experiencias",
+      "5. Proyectos",
+      "6. Formación y certificaciones",
+    ];
+
+    metas.forEach((meta, idx) => {
+      const statusText = meta.dirty
+        ? "Cambios sin guardar"
+        : meta.invalid
+        ? "Faltan obligatorios"
+        : meta.completed
+        ? "Guardado"
+        : "Opcional sin datos";
+      const statusClass = meta.dirty
+        ? "is-dirty"
+        : meta.invalid
+        ? "is-invalid"
+        : meta.completed
+        ? "is-saved"
+        : "is-optional";
+
+      const editBtn = el("button", {
+        type: "button",
+        class: "btn btn-secondary dashboard-review-edit-btn",
+        text: "Editar",
+      });
+      editBtn.addEventListener("click", () => wizard?.goTo(idx, { scroll: true }));
+
+      const card = el("div", { class: `dashboard-review-card ${statusClass}` }, [
+        el("div", { class: "dashboard-review-card-top" }, [
+          el("strong", { class: "dashboard-review-title", text: stepLabels[idx] }),
+          el("span", { class: `wizard-step-badge ${statusClass}`, text: statusText }),
+        ]),
+        el("p", { class: "dashboard-review-summary", text: meta.summary }),
+        el("div", { class: "dashboard-review-actions" }, [editBtn]),
+      ]);
+      grid.appendChild(card);
+    });
+
+    const step7Badge = document.getElementById("stepBadge7");
+    if (step7Badge) {
+      if (dirtyCount > 0) {
+        step7Badge.className = "wizard-step-badge is-dirty";
+        step7Badge.textContent = `${dirtyCount} sección(es) sin guardar`;
+      } else {
+        step7Badge.className = "wizard-step-badge is-saved";
+        step7Badge.textContent = "Todo guardado";
+      }
+    }
+  }
+
+  function updateEmptyListHints() {
+    const pairs = [
+      [socialList, "socialEmptyHint"],
+      [languagesList, "languagesEmptyHint"],
+      [workList, "expWorkEmptyHint"],
+      [academicList, "expAcademicEmptyHint"],
+      [preGraduateList, "expPreGraduateEmptyHint"],
+      [projectsList, "projectsEmptyHint"],
+      [certificatesList, "certificatesEmptyHint"],
+    ];
+    pairs.forEach(([listEl, hintId]) => {
+      const hint = document.getElementById(hintId);
+      if (hint && listEl) {
+        hint.hidden = listEl.children.length > 0;
+      }
+    });
+  }
+
+  function refreshWizardState() {
+    updateExperienceTabCounts();
+    updateEmptyListHints();
+    const metas = [0, 1, 2, 3, 4, 5].map((i) => getStepMetadata(i));
+    let completedCount = 0;
+    let dirtyCount = 0;
+
+    metas.forEach((meta, idx) => {
+      if (meta.completed) completedCount += 1;
+      if (meta.dirty) dirtyCount += 1;
+
+      const badgeEl = document.getElementById(`stepBadge${idx + 1}`);
+      applyStepBadge(badgeEl, meta, wizardStepDefinitions[idx].optional);
+
+      if (wizard) {
+        let statusText = wizardStepDefinitions[idx].optional ? "Opcional" : "Pendiente";
+        if (meta.dirty) statusText = "Sin guardar";
+        else if (meta.invalid) statusText = "Faltan datos";
+        else if (meta.completed) statusText = "Guardado";
+
+        wizard.setStepState(idx, {
+          completed: meta.completed,
+          dirty: meta.dirty,
+          invalid: meta.invalid,
+          statusText,
+        });
+      }
+    });
+
+    const techDirtyBadge = document.getElementById("techDirtyBadge");
+    if (techDirtyBadge && metas[1]) {
+      techDirtyBadge.className = `wizard-mini-badge ${metas[1].techDirty ? "is-dirty" : "is-saved"}`;
+      techDirtyBadge.textContent = metas[1].techDirty ? "Sin guardar" : "Guardado";
+    }
+    const softDirtyBadge = document.getElementById("softDirtyBadge");
+    if (softDirtyBadge && metas[1]) {
+      softDirtyBadge.className = `wizard-mini-badge ${metas[1].softDirty ? "is-dirty" : "is-saved"}`;
+      softDirtyBadge.textContent = metas[1].softDirty ? "Sin guardar" : "Guardado";
+    }
+
+    if (wizard) {
+      wizard.setStepState(6, {
+        completed: dirtyCount === 0 && !metas[0].invalid,
+        dirty: dirtyCount > 0,
+        invalid: metas[0].invalid,
+        statusText: dirtyCount > 0 ? `${dirtyCount} pendiente(s)` : "Listo",
+      });
+      wizard.updateProgress({
+        completedCount,
+        totalDataSteps: 6,
+        dirtyCount,
+      });
+
+      const currentIdx = wizard.getCurrentIndex();
+      const hintEl = document.getElementById("wizardStepStatusHint");
+      if (hintEl) {
+        if (currentIdx === 6) {
+          hintEl.textContent =
+            dirtyCount > 0
+              ? `Tienes ${dirtyCount} sección(es) con cambios sin guardar. Pulsa el botón de guardado completo para consolidarlos.`
+              : "Toda tu información está guardada en el servidor.";
+        } else {
+          const curMeta = metas[currentIdx];
+          if (curMeta?.dirty) {
+            hintEl.textContent = "Tienes cambios sin guardar en esta etapa. Puedes guardar aquí o continuar.";
+          } else if (wizardStepDefinitions[currentIdx]?.optional) {
+            hintEl.textContent = "Etapa opcional: puedes avanzar o saltar a revisión sin completar.";
+          } else {
+            hintEl.textContent = "Los campos con * son obligatorios para guardar tu ficha.";
+          }
+        }
+      }
+    }
+
+    renderReviewSummaryGrid(metas, dirtyCount);
+  }
+
+  const wizardPanelsRoot = document.getElementById("dashboardWizardPanels");
+  let wizardRefreshQueued = false;
+  const scheduleWizardRefresh = () => {
+    if (wizardRefreshQueued) return;
+    wizardRefreshQueued = true;
+    requestAnimationFrame(() => {
+      wizardRefreshQueued = false;
+      refreshWizardState();
+    });
+  };
+  wizardPanelsRoot?.addEventListener("input", scheduleWizardRefresh);
+  wizardPanelsRoot?.addEventListener("change", scheduleWizardRefresh);
+  window.addEventListener("dashboard:form-changed", scheduleWizardRefresh);
+  refreshWizardState();
 
   // --- Modal de Cambio de Contraseña ---
   const changePasswordModal = document.getElementById("changePasswordModal");

@@ -852,7 +852,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="empty-state-icon-wrap">${typeof getSvgIcon === 'function' ? getSvgIcon('user') : ''}</div>
         <h3 class="empty-state-title">No se especificó ningún graduado</h3>
         <p class="empty-state-desc muted">Selecciona un profesional desde el directorio público para consultar su perfil académico y trayectoria.</p>
-        <a href="/" class="btn btn-primary" style="margin-top: 14px; display: inline-flex; align-items: center; gap: 6px;">
+        <a href="/directorio" class="btn btn-primary" style="margin-top: 14px; display: inline-flex; align-items: center; gap: 6px;">
           ${typeof getSvgIcon === 'function' ? getSvgIcon('search') : ''} Explorar Directorio
         </a>
       </div>
@@ -888,7 +888,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="empty-state-icon-wrap">${typeof getSvgIcon === 'function' ? getSvgIcon('info') : ''}</div>
         <h3 class="empty-state-title">Ficha no disponible</h3>
         <p class="empty-state-desc muted">${escapeHtml(err.message || "No se encontró la ficha solicitada o actualmente no se encuentra pública.")}</p>
-        <a href="/" class="btn btn-primary" style="margin-top: 14px; display: inline-flex; align-items: center; gap: 6px;">
+        <a href="/directorio" class="btn btn-primary" style="margin-top: 14px; display: inline-flex; align-items: center; gap: 6px;">
           ${typeof getSvgIcon === 'function' ? getSvgIcon('search') : ''} Volver al Directorio
         </a>
       </div>

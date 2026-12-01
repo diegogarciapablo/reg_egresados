@@ -1,9 +1,61 @@
-// Lógica de cliente para Comunidad Alumni & Voz del Egresado
+// Lógica de cliente para Comunidad Alumni & Voz del Graduado
 
 let currentUser = null;
 let currentGraduate = null;
 let activeQuestionId = null;
 let catalogTechnologies = [];
+let buzonWizard = null;
+
+function notifyCommunity(message, type = "info") {
+  if (typeof showToast === "function") {
+    showToast(message, type);
+  } else {
+    alert(message);
+  }
+}
+
+function communityIcon(name, size = 16) {
+  const common = `viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`;
+  switch (name) {
+    case "building":
+      return `<svg ${common}><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 9h1"/><path d="M14 9h1"/><path d="M9 13h1"/><path d="M14 13h1"/><path d="M10 21v-4h4v4"/></svg>`;
+    case "chart":
+      return `<svg ${common}><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/></svg>`;
+    case "briefcase":
+      return `<svg ${common}><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`;
+    case "tool":
+      return `<svg ${common}><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`;
+    case "user":
+      return `<svg ${common}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+    case "mail":
+      return `<svg ${common}><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>`;
+    case "check":
+      return `<svg ${common}><polyline points="20 6 9 17 4 12"/></svg>`;
+    case "lightbulb":
+      return `<svg ${common}><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>`;
+    case "rocket":
+      return `<svg ${common}><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
+    case "message":
+      return `<svg ${common}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`;
+    case "clock":
+      return `<svg ${common}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+    case "inbox":
+      return `<svg ${common}><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>`;
+    default:
+      return `<svg ${common}><circle cx="12" cy="12" r="9"/></svg>`;
+  }
+}
+
+function renderEmptyState(iconName, title, description, actionHtml = "") {
+  return `
+    <div class="community-empty-state">
+      <div class="community-empty-icon">${communityIcon(iconName, 24)}</div>
+      <h3>${escapeHtml(title)}</h3>
+      <p>${escapeHtml(description)}</p>
+      ${actionHtml}
+    </div>
+  `;
+}
 
 document.addEventListener("DOMContentLoaded", async () => {
   // 1. Inicializar cabecera con navegación
@@ -15,8 +67,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     currentUser = meRes.user;
     if (currentUser) {
       try {
-        const profRes = await api.profile.get();
-        currentGraduate = profRes.graduate;
+        currentGraduate = await api.profile.get();
       } catch {
         currentGraduate = null;
       }
@@ -29,14 +80,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   // 3. Inicializar navegación de pestañas
   initTabs();
 
-  // Si es administrador, mostrar la pestaña de gestión
+  // Si es administrador, mostrar la pestaña separada de gestión
   if (currentUser && currentUser.role === "admin") {
     const adminTabBtn = document.getElementById("tabBtnAdminGestion");
-    if (adminTabBtn) adminTabBtn.style.display = "inline-flex";
+    if (adminTabBtn) adminTabBtn.style.display = "flex";
   }
 
-  // 4. Inicializar selectores de estrellas del pulso
+  // 4. Inicializar selectores de estrellas y asistente del buzón
   initStarRatings();
+  initBuzonWizard();
 
   // 5. Cargar catálogo de tecnologías para el modal de consulta
   loadCatalogTechnologies();
@@ -124,12 +176,11 @@ async function loadProposals() {
     const proposals = res.proposals || [];
 
     if (proposals.length === 0) {
-      container.innerHTML = `
-        <div class="empty-state">
-          <p style="font-size: 1.1rem; font-weight: 600; color: #475569; margin-bottom: 6px;">No hay propuestas en esta categoría</p>
-          <p style="color: #94a3b8; font-size: 0.9rem;">Las propuestas nacen del buzón tras ser revisadas y reformuladas por la dirección de la carrera.</p>
-        </div>
-      `;
+      container.innerHTML = renderEmptyState(
+        "lightbulb",
+        "No hay propuestas en esta categoría",
+        "Las propuestas comunitarias nacen del buzón tras ser evaluadas y formuladas por la dirección de carrera."
+      );
       return;
     }
 
@@ -189,7 +240,8 @@ function renderProposalCard(proposal) {
       ${proposal.official_response ? `
         <div class="proposal-official-box">
           <div class="proposal-official-header">
-            🏛️ Respuesta oficial de la Dirección
+            ${communityIcon("building", 15)}
+            <span>Respuesta oficial de la Dirección</span>
           </div>
           <p class="proposal-official-text">${escapeHtml(proposal.official_response)}</p>
         </div>
@@ -212,7 +264,7 @@ async function handleVoteProposal(proposalId, buttonEl) {
   if (!currentUser) {
     showEligibilityModal({
       title: "Iniciar sesión requerido",
-      message: "Para apoyar iniciativas debes iniciar sesión con tu cuenta de egresado.",
+      message: "Para apoyar iniciativas debes iniciar sesión con tu cuenta de graduado.",
       buttonText: "Iniciar sesión",
       buttonHref: `/login.html?returnUrl=/comunidad?tab=propuestas`,
     });
@@ -228,6 +280,7 @@ async function handleVoteProposal(proposalId, buttonEl) {
     buttonEl.textContent = "✓ Apoyaste";
     const countEl = document.getElementById(`votesCount-${proposalId}`);
     if (countEl) countEl.textContent = res.votesCount;
+    notifyCommunity("Tu apoyo semanal fue registrado.", "success");
   } catch (err) {
     buttonEl.disabled = false;
     buttonEl.textContent = "▲ Apoyar";
@@ -240,7 +293,7 @@ async function handleVoteProposal(proposalId, buttonEl) {
         buttonHref: "/fichapersonal",
       });
     } else {
-      alert(err.message || "No se pudo registrar tu apoyo.");
+      notifyCommunity(err.message || "No se pudo registrar tu apoyo.", "error");
     }
   }
 }
@@ -265,12 +318,11 @@ async function loadQuestions() {
     const requests = res.requests || [];
 
     if (requests.length === 0) {
-      container.innerHTML = `
-        <div class="empty-state">
-          <p style="font-size: 1.1rem; font-weight: 600; color: #475569; margin-bottom: 6px;">No se encontraron consultas</p>
-          <p style="color: #94a3b8; font-size: 0.9rem;">Sé el primero en plantear una duda técnica o necesidad de orientación.</p>
-        </div>
-      `;
+      container.innerHTML = renderEmptyState(
+        "message",
+        "No se encontraron consultas",
+        "Sé el primero en plantear una duda técnica o solicitar orientación a la comunidad."
+      );
       return;
     }
 
@@ -283,6 +335,22 @@ async function loadQuestions() {
   }
 }
 
+function prependCommunityAvatar(badge, photoUrl) {
+  const placeholder = el("span", {
+    class: "qa-author-avatar-placeholder",
+    "aria-hidden": "true",
+    html: communityIcon("user"),
+  });
+  if (!photoUrl) {
+    badge.prepend(placeholder);
+    return;
+  }
+  const image = el("img", { alt: "" });
+  image.addEventListener("error", () => image.replaceWith(placeholder), { once: true });
+  image.src = photoUrl;
+  badge.prepend(image);
+}
+
 function renderQuestionCard(req) {
   const card = document.createElement("div");
   card.className = "qa-card";
@@ -292,14 +360,13 @@ function renderQuestionCard(req) {
     ? req.technologies.map((t) => `<span class="qa-tech-chip">${escapeHtml(t.name)}</span>`).join("")
     : "";
 
-  const authorPhoto = req.photo_url || "/assets/default-avatar.png";
-  const authorName = `${req.first_name || ""} ${req.last_name || ""}`.trim() || "Egresado";
+  const authorName = `${req.first_name || ""} ${req.last_name || ""}`.trim() || "Graduado";
 
   card.innerHTML = `
     <div class="qa-stats-box">
       <div class="qa-badge-answers ${isResolved ? 'resolved' : ''}">
-        <span style="font-size: 1.15rem; line-height: 1;">${req.answers_count || 0}</span>
-        <span style="font-size: 0.72rem; text-transform: uppercase;">${isResolved ? '✓ Resuelta' : 'respuestas'}</span>
+        <span class="qa-badge-num">${req.answers_count || 0}</span>
+        <span class="qa-badge-sub">${isResolved ? '✓ Resuelta' : 'respuestas'}</span>
       </div>
       <div class="qa-views-stat">${req.views_count || 0} vistas</div>
     </div>
@@ -309,13 +376,13 @@ function renderQuestionCard(req) {
       <div class="qa-footer-meta">
         <div class="qa-tech-chips">${techChips}</div>
         <div class="qa-author-badge">
-          <img src="${escapeHtml(authorPhoto)}" alt="${escapeHtml(authorName)}" onerror="this.src='/assets/default-avatar.png'">
           <span>${escapeHtml(authorName)}</span>
           <span class="author-badges-inline" id="authorBadges-${req.id}"></span>
         </div>
       </div>
     </div>
   `;
+  prependCommunityAvatar(card.querySelector(".qa-author-badge"), req.photo_url);
 
   // Añadir insignias (verificado y docente) de forma segura
   const badgesInline = card.querySelector(`#authorBadges-${req.id}`);
@@ -367,7 +434,7 @@ async function openQuestionThread(requestId) {
     titleEl.textContent = req.title;
     bodyEl.textContent = req.description;
 
-    const authorName = `${req.first_name || ""} ${req.last_name || ""}`.trim() || "Egresado";
+    const authorName = `${req.first_name || ""} ${req.last_name || ""}`.trim() || "Graduado";
     const dateFormatted = new Date(req.created_at).toLocaleDateString("es-ES", {
       year: "numeric",
       month: "long",
@@ -399,11 +466,11 @@ async function openQuestionThread(requestId) {
     answersCountText.textContent = `${answers.length} ${answers.length === 1 ? 'Respuesta' : 'Respuestas'}`;
 
     if (answers.length === 0) {
-      answersListEl.innerHTML = `
-        <div class="empty-state" style="padding: 24px;">
-          <p style="color: #64748b; margin: 0;">Todavía no hay respuestas a esta consulta. ¡Sé el primero en colaborar!</p>
-        </div>
-      `;
+      answersListEl.innerHTML = renderEmptyState(
+        "message",
+        "Todavía no hay respuestas",
+        "Sé el primero en compartir orientación o experiencia técnica para esta consulta."
+      );
     } else {
       answersListEl.innerHTML = "";
       const isQuestionAuthor = currentGraduate && currentGraduate.id === req.graduate_id;
@@ -421,8 +488,7 @@ function renderAnswerCard(answer, request, isQuestionAuthor) {
   const card = document.createElement("div");
   card.className = `answer-card ${answer.is_accepted ? 'accepted-solution' : ''}`;
 
-  const authorPhoto = answer.photo_url || "/assets/default-avatar.png";
-  const authorName = `${answer.first_name || ""} ${answer.last_name || ""}`.trim() || "Egresado";
+  const authorName = `${answer.first_name || ""} ${answer.last_name || ""}`.trim() || "Graduado";
   const dateFormatted = new Date(answer.created_at).toLocaleDateString("es-ES", {
     year: "numeric",
     month: "short",
@@ -438,11 +504,10 @@ function renderAnswerCard(answer, request, isQuestionAuthor) {
     ` : ""}
     <div class="answer-author-header">
       <div class="qa-author-badge">
-        <img src="${escapeHtml(authorPhoto)}" alt="${escapeHtml(authorName)}" onerror="this.src='/assets/default-avatar.png'">
         <div>
-          <span style="font-weight: 700; color: var(--primary);">${escapeHtml(authorName)}</span>
+          <span style="font-weight: 700; color: var(--comm-navy);">${escapeHtml(authorName)}</span>
           <span id="answerAuthorBadges-${answer.id}"></span>
-          <div style="font-size: 0.78rem; color: #94a3b8;">${dateFormatted}</div>
+          <div class="qa-answer-date">${dateFormatted}</div>
         </div>
       </div>
       <div>
@@ -455,6 +520,7 @@ function renderAnswerCard(answer, request, isQuestionAuthor) {
     </div>
     <div class="answer-content">${escapeHtml(answer.content)}</div>
   `;
+  prependCommunityAvatar(card.querySelector(".qa-author-badge"), answer.photo_url);
 
   // Insignias del autor de la respuesta
   const badgeWrap = card.querySelector(`#answerAuthorBadges-${answer.id}`);
@@ -479,9 +545,10 @@ async function handleAcceptAnswer(requestId, answerId) {
 
   try {
     await api.communityHelp.acceptAnswer(requestId, answerId);
+    notifyCommunity("Respuesta marcada como solución útil.", "success");
     await openQuestionThread(requestId);
   } catch (err) {
-    alert(err.message || "No se pudo marcar la solución.");
+    notifyCommunity(err.message || "No se pudo marcar la solución.", "error");
   }
 }
 
@@ -518,8 +585,90 @@ function initStarRatings() {
           const lVal = Number(l.getAttribute("data-val"));
           l.classList.toggle("active", lVal <= val);
         });
+
+        updateBuzonWizardState();
       });
     });
+  });
+}
+
+function initBuzonWizard() {
+  if (typeof window.createWizardStepper !== "function") return;
+  const form = document.getElementById("suggestionForm");
+  const navContainer = document.getElementById("buzonWizardNav");
+  const progressContainer = document.getElementById("buzonWizardProgress");
+  if (!form || !navContainer) return;
+
+  const panels = form.querySelectorAll(".buzon-wizard-panel");
+  const prevBtn = document.getElementById("btnBuzonPrev");
+  const nextBtn = document.getElementById("btnBuzonNext");
+  const submitBtn = document.getElementById("btnSubmitSuggestion");
+
+  const syncSubmitVisibility = (stepIdx) => {
+    if (submitBtn) submitBtn.hidden = stepIdx !== panels.length - 1;
+  };
+
+  buzonWizard = window.createWizardStepper({
+    navContainer,
+    progressContainer,
+    panels,
+    prevBtn,
+    nextBtn,
+    allowFreeNavigation: true,
+    compact: true,
+    hideDirtyPill: true,
+    scrollEnabled: false,
+    steps: [
+      { id: "pulso", label: "Pulso de la carrera", shortLabel: "1. Pulso (opcional)", optional: true },
+      { id: "opinion", label: "Opinión y envío", shortLabel: "2. Opinión y envío", optional: false },
+    ],
+    onStepChange: (nextIdx) => {
+      syncSubmitVisibility(nextIdx);
+      updateBuzonWizardState();
+    },
+  });
+
+  syncSubmitVisibility(buzonWizard.getCurrentIndex());
+  updateBuzonWizardState();
+
+  ["whatToKeep", "whatToChange", "suggestionCategory", "suggestionIsAnonymous", "suggestionWantsResponse"].forEach((id) => {
+    const field = document.getElementById(id);
+    if (field) {
+      field.addEventListener("input", updateBuzonWizardState);
+      field.addEventListener("change", updateBuzonWizardState);
+    }
+  });
+}
+
+function updateBuzonWizardState() {
+  if (!buzonWizard) return;
+
+  const ratingIds = ["ratingCurriculum", "ratingFaculty", "ratingInternships", "ratingFacilities", "ratingAdmin"];
+  const hasAnyRating = ratingIds.some((id) => Boolean(document.getElementById(id)?.value));
+  const categoryVal = document.getElementById("suggestionCategory")?.value || "general";
+  const step0Ready = hasAnyRating || categoryVal !== "general";
+
+  const keepVal = document.getElementById("whatToKeep")?.value?.trim() || "";
+  const changeVal = document.getElementById("whatToChange")?.value?.trim() || "";
+  const step1Complete = Boolean(keepVal && changeVal);
+
+  buzonWizard.setStepState(0, {
+    completed: step0Ready,
+    invalid: false,
+    statusText: step0Ready ? "Calificación lista" : "Opcional",
+  });
+
+  buzonWizard.setStepState(1, {
+    completed: step1Complete,
+    invalid: false,
+    statusText: step1Complete ? "Listo para enviar" : "Requerido",
+  });
+
+  const completedCount = (step0Ready ? 1 : 0) + (step1Complete ? 1 : 0);
+  buzonWizard.updateProgress({
+    completedCount,
+    totalDataSteps: 2,
+    completionText: step1Complete ? "Listo para enviar" : `${completedCount} de 2 etapas con datos`,
   });
 }
 
@@ -535,6 +684,11 @@ function restoreBuzonDraft() {
     if (draft.wantsResponse) document.getElementById("suggestionWantsResponse").checked = true;
 
     sessionStorage.removeItem("buzon_draft");
+
+    if (buzonWizard) {
+      updateBuzonWizardState();
+      buzonWizard.goTo(1, { scroll: false, bypassValidation: true });
+    }
   } catch {
     // Ignorar error al parsear borrador
   }
@@ -553,18 +707,12 @@ async function loadRadiography() {
     const data = await api.voice.getRadiography();
 
     if (data.insufficientData) {
-      container.innerHTML = `
-        <div class="empty-state" style="padding: 40px 20px;">
-          <div style="font-size: 2.2rem; margin-bottom: 12px;">📊</div>
-          <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--primary); margin: 0 0 8px 0;">
-            Datos en fase de consolidación
-          </h3>
-          <p style="color: #64748b; max-width: 520px; margin: 0 auto 16px; line-height: 1.5;">
-            Por respeto al principio de k-anonimato, las métricas de inserción y trayectoria laboral requieren al menos 5 perfiles con experiencia laboral registrada (actualmente hay ${data.graduatesWithExperiences || 0} de 5 requeridos).
-          </p>
-          <a href="/fichapersonal" class="btn btn-primary" style="display: inline-flex;">Registrar mi experiencia en la ficha</a>
-        </div>
-      `;
+      container.innerHTML = renderEmptyState(
+        "chart",
+        "Datos en fase de consolidación",
+        `Por respeto al principio de k-anonimato, las métricas de inserción y trayectoria laboral requieren al menos 5 perfiles con experiencia laboral registrada (actualmente hay ${data.graduatesWithExperiences || 0} de 5 requeridos).`,
+        `<a href="/fichapersonal" class="btn btn-primary community-empty-action">Registrar mi experiencia en la ficha</a>`
+      );
       return;
     }
 
@@ -582,40 +730,45 @@ async function loadRadiography() {
 
     // Listado de top roles y tecnologías
     const rolesList = (data.topRoles || [])
-      .map((r) => `<li style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f1f5f9;"><span>${escapeHtml(r.role)}</span><strong>${r.count}</strong></li>`)
-      .join("") || "<li style=\"color:#94a3b8;\">Sin datos suficientes</li>";
+      .map((r) => `<li class="radiography-rank-item"><span>${escapeHtml(r.role)}</span><strong class="radiography-rank-count">${r.count}</strong></li>`)
+      .join("") || '<li class="radiography-rank-empty">Sin datos suficientes</li>';
 
     const techList = (data.topTechnologies || [])
-      .map((t) => `<li style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f1f5f9;"><span>${escapeHtml(t.name)}</span><strong>${t.count}</strong></li>`)
-      .join("") || "<li style=\"color:#94a3b8;\">Sin datos suficientes</li>";
+      .map((t) => `<li class="radiography-rank-item"><span>${escapeHtml(t.name)}</span><strong class="radiography-rank-count">${t.count}</strong></li>`)
+      .join("") || '<li class="radiography-rank-empty">Sin datos suficientes</li>';
+
+    const pctBefore = calcTimePct(jobTimes.before_graduation || 0);
+    const pctUnder3 = calcTimePct(jobTimes.under_3_months || 0);
+    const pct3to6 = calcTimePct(jobTimes['3_to_6_months'] || 0);
+    const pctOver6 = calcTimePct((jobTimes['6_to_12_months'] || 0) + (jobTimes.over_12_months || 0));
 
     container.innerHTML = `
       <div class="radiography-overview-grid">
         <div class="kpi-card">
           <div class="kpi-card-title">Cobertura de la Muestra</div>
           <div class="kpi-card-number">${data.coveragePercentage}%</div>
-          <div class="kpi-card-sub">${data.graduatesWithExperiences} de ${data.totalGraduates} egresados con trayectoria declarada</div>
+          <div class="kpi-card-sub">${data.graduatesWithExperiences} de ${data.totalGraduates} graduados con trayectoria declarada</div>
         </div>
 
         <div class="kpi-card">
           <div class="kpi-card-title">Inserción en Informática / TI</div>
-          <div class="kpi-card-number" style="color: #10b981;">${itPercent}%</div>
+          <div class="kpi-card-number is-emerald">${itPercent}%</div>
           <div class="kpi-card-sub">${data.itRelation.software_it} perfiles en desarrollo de software o TI pura</div>
           <div class="metrics-progress-bar">
             <div class="metrics-progress-fill-it" style="width: ${itPercent}%;" title="Software / TI: ${itPercent}%"></div>
             <div class="metrics-progress-fill-rel" style="width: ${relPercent}%;" title="Rol Relacionado: ${relPercent}%"></div>
             <div class="metrics-progress-fill-oth" style="width: ${othPercent}%;" title="Otro rubro: ${othPercent}%"></div>
           </div>
-          <div style="display: flex; gap: 12px; margin-top: 8px; font-size: 0.76rem; color: #64748b;">
-            <span>■ TI (${itPercent}%)</span>
-            <span>■ Relacionado (${relPercent}%)</span>
-            <span>■ Otro (${othPercent}%)</span>
+          <div class="radiography-legend">
+            <span class="legend-swatch"><i class="legend-dot is-it"></i> TI (${itPercent}%)</span>
+            <span class="legend-swatch"><i class="legend-dot is-rel"></i> Relacionado (${relPercent}%)</span>
+            <span class="legend-swatch"><i class="legend-dot is-oth"></i> Otro (${othPercent}%)</span>
           </div>
         </div>
 
         <div class="kpi-card">
           <div class="kpi-card-title">Inserción Temprana</div>
-          <div class="kpi-card-number" style="color: #3b82f6;">
+          <div class="kpi-card-number is-burgundy">
             ${calcTimePct((jobTimes.before_graduation || 0) + (jobTimes.under_3_months || 0))}%
           </div>
           <div class="kpi-card-sub">Primer empleo antes o dentro de los 3 meses de graduación</div>
@@ -623,65 +776,68 @@ async function loadRadiography() {
       </div>
 
       <!-- Desglose de Tiempo hasta el Primer Empleo -->
-      <div style="background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 24px; margin-bottom: 24px;">
-        <h4 style="font-size: 1.15rem; font-weight: 700; color: var(--primary); margin: 0 0 16px 0;">
-          Tiempo transcurrido hasta el primer empleo
+      <div class="radiography-panel">
+        <h4 class="radiography-panel-title">
+          ${communityIcon("clock", 18)}
+          <span>Tiempo transcurrido hasta el primer empleo</span>
         </h4>
-        <div style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="radiography-bars-stack">
           <div>
-            <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom:4px;">
-              <span>Antes de graduarse (experiencia previa):</span>
-              <strong>${calcTimePct(jobTimes.before_graduation || 0)}% (${jobTimes.before_graduation || 0})</strong>
+            <div class="radiography-bar-head">
+              <span>Antes de graduarse (experiencia previa)</span>
+              <strong>${pctBefore}% (${jobTimes.before_graduation || 0})</strong>
             </div>
-            <div style="height:8px; background:#f1f5f9; border-radius:4px; overflow:hidden;">
-              <div style="width:${calcTimePct(jobTimes.before_graduation || 0)}%; background:#10b981; height:100%;"></div>
+            <div class="radiography-bar-track">
+              <div class="radiography-bar-fill is-before" style="width:${pctBefore}%;"></div>
             </div>
           </div>
           <div>
-            <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom:4px;">
-              <span>Menos de 3 meses tras graduarse:</span>
-              <strong>${calcTimePct(jobTimes.under_3_months || 0)}% (${jobTimes.under_3_months || 0})</strong>
+            <div class="radiography-bar-head">
+              <span>Menos de 3 meses tras graduarse</span>
+              <strong>${pctUnder3}% (${jobTimes.under_3_months || 0})</strong>
             </div>
-            <div style="height:8px; background:#f1f5f9; border-radius:4px; overflow:hidden;">
-              <div style="width:${calcTimePct(jobTimes.under_3_months || 0)}%; background:#3b82f6; height:100%;"></div>
-            </div>
-          </div>
-          <div>
-            <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom:4px;">
-              <span>De 3 a 6 meses:</span>
-              <strong>${calcTimePct(jobTimes['3_to_6_months'] || 0)}% (${jobTimes['3_to_6_months'] || 0})</strong>
-            </div>
-            <div style="height:8px; background:#f1f5f9; border-radius:4px; overflow:hidden;">
-              <div style="width:${calcTimePct(jobTimes['3_to_6_months'] || 0)}%; background:#f59e0b; height:100%;"></div>
+            <div class="radiography-bar-track">
+              <div class="radiography-bar-fill is-fast" style="width:${pctUnder3}%;"></div>
             </div>
           </div>
           <div>
-            <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom:4px;">
-              <span>Más de 6 meses:</span>
-              <strong>${calcTimePct((jobTimes['6_to_12_months'] || 0) + (jobTimes.over_12_months || 0))}%</strong>
+            <div class="radiography-bar-head">
+              <span>De 3 a 6 meses</span>
+              <strong>${pct3to6}% (${jobTimes['3_to_6_months'] || 0})</strong>
             </div>
-            <div style="height:8px; background:#f1f5f9; border-radius:4px; overflow:hidden;">
-              <div style="width:${calcTimePct((jobTimes['6_to_12_months'] || 0) + (jobTimes.over_12_months || 0))}%; background:#94a3b8; height:100%;"></div>
+            <div class="radiography-bar-track">
+              <div class="radiography-bar-fill is-mid" style="width:${pct3to6}%;"></div>
+            </div>
+          </div>
+          <div>
+            <div class="radiography-bar-head">
+              <span>Más de 6 meses</span>
+              <strong>${pctOver6}%</strong>
+            </div>
+            <div class="radiography-bar-track">
+              <div class="radiography-bar-fill is-long" style="width:${pctOver6}%;"></div>
             </div>
           </div>
         </div>
       </div>
 
       <!-- Top Roles y Habilidades Más Demandadas -->
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
-        <div style="background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 22px;">
-          <h4 style="font-size: 1.05rem; font-weight: 700; color: var(--primary); margin: 0 0 12px 0;">
-            💼 Cargos más frecuentes declarados
+      <div class="radiography-columns-2">
+        <div class="radiography-panel radiography-panel-compact">
+          <h4 class="radiography-panel-title">
+            ${communityIcon("briefcase", 18)}
+            <span>Cargos más frecuentes declarados</span>
           </h4>
-          <ul style="list-style:none; padding:0; margin:0;">
+          <ul class="radiography-rank-list">
             ${rolesList}
           </ul>
         </div>
-        <div style="background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 22px;">
-          <h4 style="font-size: 1.05rem; font-weight: 700; color: var(--primary); margin: 0 0 12px 0;">
-            🛠️ Tecnologías más utilizadas en el trabajo
+        <div class="radiography-panel radiography-panel-compact">
+          <h4 class="radiography-panel-title">
+            ${communityIcon("tool", 18)}
+            <span>Tecnologías más utilizadas en el trabajo</span>
           </h4>
-          <ul style="list-style:none; padding:0; margin:0;">
+          <ul class="radiography-rank-list">
             ${techList}
           </ul>
         </div>
@@ -705,7 +861,7 @@ async function loadCatalogTechnologies() {
       container.innerHTML = catalogTechnologies
         .map(
           (t) => `
-          <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.82rem; background:#f1f5f9; padding:4px 8px; border-radius:6px; cursor:pointer;">
+          <label class="question-tech-option">
             <input type="checkbox" name="questionTech" value="${t.id}">
             <span>${escapeHtml(t.name)}</span>
           </label>
@@ -786,7 +942,7 @@ function initEventHandlers() {
     if (!currentUser) {
       showEligibilityModal({
         title: "Iniciar sesión requerido",
-        message: "Para responder a una consulta debes iniciar sesión con tu cuenta de egresado.",
+        message: "Para responder a una consulta debes iniciar sesión con tu cuenta de graduado.",
         buttonText: "Iniciar sesión",
         buttonHref: `/login.html?returnUrl=/comunidad?tab=ayuda&id=${activeQuestionId}`,
       });
@@ -796,7 +952,7 @@ function initEventHandlers() {
     const contentInput = document.getElementById("replyContent");
     const content = contentInput?.value?.trim();
     if (!content) {
-      alert("Debes escribir una respuesta antes de publicar.");
+      notifyCommunity("Debes escribir una respuesta antes de publicar.", "error");
       return;
     }
 
@@ -809,11 +965,12 @@ function initEventHandlers() {
       contentInput.value = "";
       btn.disabled = false;
       btn.textContent = "Publicar Respuesta";
+      notifyCommunity("Respuesta publicada correctamente.", "success");
       await openQuestionThread(activeQuestionId);
     } catch (err) {
       btn.disabled = false;
       btn.textContent = "Publicar Respuesta";
-      alert(err.message || "Error al publicar la respuesta.");
+      notifyCommunity(err.message || "Error al publicar la respuesta.", "error");
     }
   });
 
@@ -852,11 +1009,11 @@ function initEventHandlers() {
     const technologyIds = Array.from(techCheckboxes).map((cb) => cb.value);
 
     if (!title) {
-      alert("El título de la consulta es obligatorio.");
+      notifyCommunity("El título de la consulta es obligatorio.", "error");
       return;
     }
     if (!description) {
-      alert("Debes detallar la consulta.");
+      notifyCommunity("Debes detallar la consulta.", "error");
       return;
     }
 
@@ -879,6 +1036,7 @@ function initEventHandlers() {
 
       btn.disabled = false;
       btn.textContent = "Publicar Consulta";
+      notifyCommunity("Consulta publicada en el foro.", "success");
 
       await loadQuestions();
     } catch (err) {
@@ -894,7 +1052,7 @@ function initEventHandlers() {
           buttonHref: "/fichapersonal",
         });
       } else {
-        alert(err.message || "Error al publicar la consulta.");
+        notifyCommunity(err.message || "Error al publicar la consulta.", "error");
       }
     }
   });
@@ -908,8 +1066,21 @@ function initEventHandlers() {
     suggestionForm.addEventListener("submit", async (e) => {
       e.preventDefault();
 
-      const whatToKeep = document.getElementById("whatToKeep")?.value?.trim();
-      const whatToChange = document.getElementById("whatToChange")?.value?.trim();
+      const keepInput = document.getElementById("whatToKeep");
+      const changeInput = document.getElementById("whatToChange");
+      const whatToKeep = keepInput?.value?.trim() || "";
+      const whatToChange = changeInput?.value?.trim() || "";
+
+      if (!whatToKeep || !whatToChange) {
+        if (buzonWizard) {
+          buzonWizard.goTo(1, { scroll: false, bypassValidation: true });
+          buzonWizard.setStepState(1, { invalid: true, statusText: "Campos requeridos" });
+        }
+        notifyCommunity("Completa ambos campos de opinión antes de enviar al buzón.", "error");
+        (!whatToKeep ? keepInput : changeInput)?.focus();
+        return;
+      }
+
       const category = document.getElementById("suggestionCategory")?.value || "general";
       const isAnonymous = document.getElementById("suggestionIsAnonymous")?.checked || false;
       const wantsResponse = document.getElementById("suggestionWantsResponse")?.checked || false;
@@ -934,7 +1105,7 @@ function initEventHandlers() {
 
         showEligibilityModal({
           title: "Inicio de sesión requerido para respuesta",
-          message: "Para que la dirección de carrera pueda responderte formalmente, debes iniciar sesión con tu cuenta de egresado. Hemos guardado tu texto.",
+          message: "Para que la dirección de carrera pueda responderte formalmente, debes iniciar sesión con tu cuenta de graduado. Hemos guardado tu texto.",
           buttonText: "Iniciar sesión",
           buttonHref: "/login.html?returnUrl=/comunidad?tab=buzon",
         });
@@ -959,9 +1130,9 @@ function initEventHandlers() {
           wantsResponse,
         });
 
-        alert(res.message || "¡Tu aporte ha sido recibido en el buzón con éxito!");
+        notifyCommunity(res.message || "¡Tu aporte ha sido recibido en el buzón con éxito!", "success");
 
-        // Resetear formulario
+        // Resetear formulario y asistente
         suggestionForm.reset();
         document.querySelectorAll(".star-rating-selector input[type='hidden']").forEach((inp) => {
           inp.value = "";
@@ -969,6 +1140,10 @@ function initEventHandlers() {
         document.querySelectorAll(".star-rating-selector label").forEach((l) => {
           l.classList.remove("active");
         });
+        if (buzonWizard) {
+          buzonWizard.goTo(0, { scroll: false, bypassValidation: true });
+          updateBuzonWizardState();
+        }
 
         submitBtn.disabled = false;
         submitBtn.textContent = "Enviar al Buzón";
@@ -977,7 +1152,7 @@ function initEventHandlers() {
       } catch (err) {
         submitBtn.disabled = false;
         submitBtn.textContent = "Enviar al Buzón";
-        alert(err.message || "No se pudo enviar la sugerencia. Verifica los límites diarios.");
+        notifyCommunity(err.message || "No se pudo enviar la sugerencia. Verifica los límites diarios.", "error");
       }
     });
   }
@@ -1006,11 +1181,11 @@ function initEventHandlers() {
     const viabilityTag = document.getElementById("promoteViability")?.value || "carrera";
 
     if (!title) {
-      alert("El título de la propuesta es obligatorio.");
+      notifyCommunity("El título de la propuesta es obligatorio.", "error");
       return;
     }
     if (!description) {
-      alert("La descripción de la propuesta es obligatoria.");
+      notifyCommunity("La descripción de la propuesta es obligatoria.", "error");
       return;
     }
 
@@ -1028,7 +1203,7 @@ function initEventHandlers() {
         status: "open",
       });
 
-      alert("¡La sugerencia ha sido promovida a propuesta comunitaria abierta a votación exitosamente!");
+      notifyCommunity("Sugerencia promovida a propuesta comunitaria abierta a votación.", "success");
       closePromoteModal();
       btn.disabled = false;
       btn.textContent = "Publicar Propuesta para Votación";
@@ -1038,7 +1213,7 @@ function initEventHandlers() {
     } catch (err) {
       btn.disabled = false;
       btn.textContent = "Publicar Propuesta para Votación";
-      alert(err.message || "Error al promover la propuesta.");
+      notifyCommunity(err.message || "Error al promover la propuesta.", "error");
     }
   });
 
@@ -1078,7 +1253,7 @@ function initEventHandlers() {
         rejectionReason,
       });
 
-      alert("Sugerencia actualizada correctamente.");
+      notifyCommunity("Sugerencia actualizada correctamente.", "success");
       closeManageModal();
       btn.disabled = false;
       btn.textContent = "Guardar Cambios";
@@ -1087,7 +1262,7 @@ function initEventHandlers() {
     } catch (err) {
       btn.disabled = false;
       btn.textContent = "Guardar Cambios";
-      alert(err.message || "Error al actualizar la sugerencia.");
+      notifyCommunity(err.message || "Error al actualizar la sugerencia.", "error");
     }
   });
 }
@@ -1108,12 +1283,11 @@ async function loadAdminSuggestions() {
     const suggestions = res.suggestions || [];
 
     if (suggestions.length === 0) {
-      container.innerHTML = `
-        <div class="empty-state">
-          <p style="font-size: 1.1rem; font-weight: 600; color: #475569; margin-bottom: 6px;">No hay sugerencias en este estado</p>
-          <p style="color: #94a3b8; font-size: 0.9rem;">Las opiniones recibidas desde el buzón aparecerán aquí para su triaje institucional.</p>
-        </div>
-      `;
+      container.innerHTML = renderEmptyState(
+        "inbox",
+        "No hay sugerencias en este estado",
+        "Las opiniones recibidas desde el buzón aparecerán aquí para su triaje institucional."
+      );
       return;
     }
 
@@ -1141,24 +1315,24 @@ function renderAdminSuggestionCard(s) {
   const statusMap = {
     received: "Recibida",
     in_review: "En evaluación",
-    scaled_proposal: "✓ Escalada a propuesta",
+    scaled_proposal: "Escalada a propuesta",
     not_viable: "Desestimada",
   };
   const statusLabel = statusMap[s.status] || s.status;
 
   const authorName = s.is_anonymous
-    ? "👤 Anónimo (autor no identificado)"
-    : `👤 ${s.first_name || ""} ${s.last_name || ""} (${s.user_email || "Registrado"})`.trim();
+    ? "Anónimo (autor no identificado)"
+    : `${s.first_name || ""} ${s.last_name || ""} (${s.user_email || "Registrado"})`.trim();
 
   card.innerHTML = `
     <div class="admin-sugg-header">
       <div class="admin-sugg-user">
-        <span>${escapeHtml(authorName)}</span>
-        ${s.wants_response ? `<span style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.78rem; font-weight:700; padding:2px 8px; border-radius:9999px;">📩 Solicita respuesta: ${escapeHtml(s.contact_email || "correo del perfil")}</span>` : ""}
+        <span class="admin-sugg-author">${communityIcon("user", 15)} ${escapeHtml(authorName)}</span>
+        ${s.wants_response ? `<span class="admin-sugg-response-pill">${communityIcon("mail", 13)} Solicita respuesta: ${escapeHtml(s.contact_email || "correo del perfil")}</span>` : ""}
       </div>
       <div class="admin-sugg-badges">
-        <span style="font-size:0.82rem; color:#64748b;">${dateFormatted}</span>
-        <span class="status-${s.status}">${escapeHtml(statusLabel)}</span>
+        <span class="admin-sugg-date">${dateFormatted}</span>
+        <span class="admin-sugg-status-pill status-${s.status}">${escapeHtml(statusLabel)}</span>
       </div>
     </div>
 
@@ -1169,29 +1343,29 @@ function renderAdminSuggestionCard(s) {
       <span><strong>Prácticas:</strong> ${s.aspect_internships ? s.aspect_internships + "★" : "-"}</span>
       <span><strong>Infraestructura:</strong> ${s.aspect_facilities ? s.aspect_facilities + "★" : "-"}</span>
       <span><strong>Trámites:</strong> ${s.aspect_admin_processes ? s.aspect_admin_processes + "★" : "-"}</span>
-      <span style="margin-left:auto; text-transform:uppercase; font-size:0.75rem; font-weight:700; color:#1e293b;">Cat: ${escapeHtml(s.category)}</span>
+      <span class="admin-sugg-cat-badge">Cat: ${escapeHtml(s.category)}</span>
     </div>
 
     <!-- Contenido -->
     <div class="admin-sugg-qa-block">
-      <span class="label-keep">✓ ¿Qué mantendría de la carrera?</span>
+      <span class="label-keep">${communityIcon("check", 14)} ¿Qué mantendría de la carrera?</span>
       <div class="admin-sugg-text-box">${escapeHtml(s.what_to_keep)}</div>
 
-      <span class="label-change">💡 ¿Qué propone cambiar o mejorar?</span>
+      <span class="label-change">${communityIcon("lightbulb", 14)} ¿Qué propone cambiar o mejorar?</span>
       <div class="admin-sugg-text-box">${escapeHtml(s.what_to_change)}</div>
     </div>
 
     ${s.admin_notes ? `
-      <div style="background:#f1f5f9; border-left:3px solid #64748b; padding:10px 14px; border-radius:0 8px 8px 0; margin-bottom:12px; font-size:0.9rem;">
+      <div class="admin-sugg-note-box">
         <strong>Notas administrativas / Respuesta registrada:</strong>
-        <p style="margin:4px 0 0 0; color:#334155;">${escapeHtml(s.admin_notes)}</p>
+        <p>${escapeHtml(s.admin_notes)}</p>
       </div>
     ` : ""}
 
     ${s.rejection_reason ? `
-      <div style="background:#fef2f2; border-left:3px solid #ef4444; padding:10px 14px; border-radius:0 8px 8px 0; margin-bottom:12px; font-size:0.9rem; color:#991b1b;">
+      <div class="admin-sugg-reject-box">
         <strong>Motivo de no viabilidad:</strong>
-        <p style="margin:4px 0 0 0;">${escapeHtml(s.rejection_reason)}</p>
+        <p>${escapeHtml(s.rejection_reason)}</p>
       </div>
     ` : ""}
 
@@ -1199,11 +1373,13 @@ function renderAdminSuggestionCard(s) {
     <div class="admin-sugg-actions">
       ${s.status !== "scaled_proposal" ? `
         <button type="button" class="btn-promote btn-promote-sugg" data-id="${s.id}">
-          🚀 Promover a Propuesta Votable
+          ${communityIcon("rocket", 15)}
+          <span>Promover a Propuesta Votable</span>
         </button>
       ` : ""}
       <button type="button" class="btn-manage-notes btn-manage-sugg" data-id="${s.id}">
-        💬 Gestionar / Responder
+        ${communityIcon("message", 15)}
+        <span>Gestionar / Responder</span>
       </button>
     </div>
   `;

@@ -4,6 +4,24 @@ let editingRow = null;
 let dialogMode = "edit"; // "edit" | "create"
 let searchTimer = null;
 let requestVersion = 0;
+let editWizard = null;
+
+const ADMIN_WIZARD_GROUPS = {
+  graduates: [
+    { id: "identity", shortLabel: "Identidad", label: "Identidad, promoción y estado", optional: false, keys: ["visibility", "is_faculty", "registration_code", "first_name", "last_name", "graduation_year"] },
+    { id: "profile", shortLabel: "Contacto", label: "Perfil profesional y contacto", optional: true, keys: ["current_role", "personal_email", "institutional_email", "phone", "professional_summary"] },
+    { id: "links", shortLabel: "Enlaces", label: "Redes y portafolio", optional: true, keys: ["linkedin_url", "github_url", "portfolio_url"] },
+  ],
+  experiences: [
+    { id: "role", shortLabel: "Puesto", label: "Categoría, puesto y organización", optional: false, keys: ["category", "position", "organization", "display_order"] },
+    { id: "dates", shortLabel: "Fechas", label: "Periodo y descripción", optional: true, keys: ["date_format", "start_date", "end_date", "is_current", "description"] },
+  ],
+  cover_letters: [
+    { id: "sender", shortLabel: "Postulante", label: "Datos del postulante y envío", optional: false, keys: ["full_name", "email", "phone", "city_country", "sending_city", "sending_date"] },
+    { id: "target", shortLabel: "Empresa", label: "Empresa, vacante y estado", optional: false, keys: ["company_name", "target_position", "recruiter_name", "recruiter_role", "job_source", "status"] },
+    { id: "narrative", shortLabel: "Contenido", label: "Formación y narrativa", optional: true, keys: ["career", "university", "specialty", "relevant_experience", "motivation", "value_proposition"] },
+  ],
+};
 
 function slugifyClient(text) {
   return String(text || "")
@@ -265,6 +283,15 @@ function renderEntityTabs() {
 }
 
 function selectEntity(entity) {
+  const studio = document.getElementById("bannerStudioSection");
+  const frame = studio?.querySelector("iframe");
+  if (activeDefinition?.key === "banners" && entity !== "banners" && frame) {
+    if (frame.contentWindow?.studioCanLeave && !frame.contentWindow.studioCanLeave()) {
+      renderEntityTabs();
+      return;
+    }
+    studio.replaceChildren();
+  }
   const definition = entityDefinitions.find((item) => item.key === entity);
   activeDefinition = definition || entityDefinitions[0];
   if (!activeDefinition) return;
@@ -276,6 +303,66 @@ function selectEntity(entity) {
   document.getElementById("tableTitle").textContent = fixLabel(activeDefinition.label);
   document.getElementById("entitySearch").value = "";
 
+  const isStudio = activeDefinition.key === "banners";
+  document.querySelector(".admin-table-card").hidden = isStudio;
+  document.querySelector(".admin-page").classList.toggle("admin-page--studio", isStudio);
+  studio.hidden = !isStudio;
+  if (isStudio) {
+    clearTimeout(searchTimer);
+    if (!studio.querySelector("iframe")) {
+      const iframe = document.createElement("iframe");
+      iframe.src = "/banner-studio/studio.html?v=20261201_fase4";
+      iframe.title = "Banner Studio — Gestión de publicaciones";
+      iframe.className = "banner-studio-frame";
+      iframe.scrolling = "no";
+      iframe.allowFullscreen = true;
+
+      const syncFrameHeight = () => {
+        try {
+          const doc = iframe.contentDocument;
+          if (!doc?.body) return;
+          const isFullscreen = Boolean(doc.querySelector(".visual-editor-card.is-fullscreen"));
+          // El alto de la raíz cambia con el iframe y no refleja el alto del contenido.
+          const frameBorder = iframe.offsetHeight - iframe.clientHeight;
+          const contentHeight = Math.ceil(doc.body.getBoundingClientRect().height) + frameBorder;
+          const targetHeight = isFullscreen ? window.innerHeight - 104 : contentHeight;
+          const height = `${Math.max(640, targetHeight)}px`;
+          if (iframe.style.height !== height) iframe.style.height = height;
+        } catch {
+          // Ignorar si el documento aún está cargando
+        }
+      };
+
+      iframe.addEventListener("load", () => {
+        syncFrameHeight();
+        try {
+          const doc = iframe.contentDocument;
+          if (!doc) return;
+          if (typeof ResizeObserver !== "undefined" && doc.body) {
+            const ro = new ResizeObserver(syncFrameHeight);
+            ro.observe(doc.body);
+          }
+          if (typeof MutationObserver !== "undefined" && doc.body) {
+            const mo = new MutationObserver(syncFrameHeight);
+            mo.observe(doc.body, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ["hidden", "class", "style"],
+            });
+          }
+          iframe.contentWindow?.addEventListener("resize", syncFrameHeight);
+        } catch {
+          // Ignorar errores de observadores
+        }
+      });
+
+      window.addEventListener("resize", syncFrameHeight);
+      studio.append(iframe);
+    }
+    renderEntityTabs();
+    return;
+  }
   const createBtn = document.getElementById("createEntityBtn");
   if (activeDefinition.creatable) {
     createBtn.hidden = false;
@@ -406,7 +493,7 @@ function renderTable(rows) {
 }
 
 async function loadEntityRows() {
-  if (!activeDefinition) return;
+  if (!activeDefinition || activeDefinition.key === "banners") return;
   if (activeDefinition.key === "posgrados") {
     await loadPosgradosAdminRows(document.getElementById("entitySearch").value);
     return;
@@ -502,6 +589,131 @@ function createEditControl(field, value) {
   return control;
 }
 
+function renderEntityDialogFields(fields, rowData = null) {
+  const formFields = document.getElementById("editFields");
+  const wizardShell = document.getElementById("editWizardShell");
+  const wizardNavBtns = document.getElementById("editWizardNavBtns");
+  const prevBtn = document.getElementById("editPrevBtn");
+  const nextBtn = document.getElementById("editNextBtn");
+  const navContainer = document.getElementById("editStepperNav");
+  const progressContainer = document.getElementById("editWizardProgress");
+
+  formFields.replaceChildren();
+  editWizard = null;
+
+  const groups = activeDefinition ? ADMIN_WIZARD_GROUPS[activeDefinition.key] : null;
+  if (!groups || typeof window.createWizardStepper !== "function") {
+    if (wizardShell) wizardShell.hidden = true;
+    if (wizardNavBtns) wizardNavBtns.hidden = true;
+    formFields.classList.remove("is-wizard-mode");
+
+    for (const field of fields) {
+      const value = rowData ? rowData[field.key] : "";
+      const control = createEditControl(field, value);
+      const label = el("label", { class: "admin-form-field", for: control.id }, [
+        el("span", { text: field.label }),
+        control,
+      ]);
+      formFields.appendChild(label);
+    }
+    return;
+  }
+
+  if (wizardShell) wizardShell.hidden = false;
+  if (wizardNavBtns) wizardNavBtns.hidden = false;
+  formFields.classList.add("is-wizard-mode");
+
+  // Clonar botones para evitar listeners acumulados entre aperturas
+  const freshPrev = prevBtn.cloneNode(true);
+  const freshNext = nextBtn.cloneNode(true);
+  prevBtn.replaceWith(freshPrev);
+  nextBtn.replaceWith(freshNext);
+
+  const usedKeys = new Set();
+  const stepPanels = [];
+  const stepDefs = groups.map((g, idx) => {
+    const panel = el("div", {
+      class: `wizard-step-panel admin-form-fields ${idx === 0 ? "is-active" : ""}`,
+      "data-wizard-step": String(idx),
+      hidden: idx !== 0,
+    });
+    for (const key of g.keys) {
+      const field = fields.find((f) => f.key === key);
+      if (!field) continue;
+      usedKeys.add(key);
+      const value = rowData ? rowData[field.key] : "";
+      const control = createEditControl(field, value);
+      panel.appendChild(
+        el("label", { class: "admin-form-field", for: control.id }, [
+          el("span", { text: field.label }),
+          control,
+        ])
+      );
+    }
+    formFields.appendChild(panel);
+    stepPanels.push(panel);
+    return { id: g.id, shortLabel: g.shortLabel, label: g.label, optional: Boolean(g.optional) };
+  });
+
+  // Campos extra no listados explícitamente se añaden al último paso
+  const extraFields = fields.filter((f) => !usedKeys.has(f.key));
+  if (extraFields.length && stepPanels.length) {
+    const lastPanel = stepPanels[stepPanels.length - 1];
+    for (const field of extraFields) {
+      const value = rowData ? rowData[field.key] : "";
+      const control = createEditControl(field, value);
+      lastPanel.appendChild(
+        el("label", { class: "admin-form-field", for: control.id }, [
+          el("span", { text: field.label }),
+          control,
+        ])
+      );
+    }
+  }
+
+  editWizard = window.createWizardStepper({
+    navContainer,
+    progressContainer,
+    panels: stepPanels,
+    steps: stepDefs,
+    prevBtn: freshPrev,
+    nextBtn: freshNext,
+    allowFreeNavigation: true,
+    compact: true,
+    hideDirtyPill: true,
+    scrollEnabled: false,
+    onStepChange: () => syncEntityWizardProgress(),
+  });
+
+  function syncEntityWizardProgress() {
+    if (!editWizard) return;
+    let readyCount = 0;
+    stepPanels.forEach((panel, idx) => {
+      const inputs = [...panel.querySelectorAll("input, select, textarea")];
+      const missingReq = inputs.some((inp) => inp.required && !String(inp.value || "").trim());
+      const hasValue = inputs.some((inp) => (inp.type === "checkbox" ? inp.checked : String(inp.value || "").trim() !== ""));
+      const completed = !missingReq && (hasValue || !stepDefs[idx].optional);
+      if (completed) readyCount += 1;
+      editWizard.setStepState(idx, {
+        completed,
+        invalid: missingReq,
+        statusText: missingReq ? "Obligatorio" : (completed ? "Listo" : "Opcional"),
+      });
+    });
+    editWizard.updateProgress({
+      completedCount: readyCount,
+      totalDataSteps: stepPanels.length,
+      completionText: `${readyCount} de ${stepPanels.length} etapas listas`,
+      statusText: "Navegación libre",
+      statusClass: "is-neutral",
+    });
+  }
+
+  formFields.addEventListener("input", syncEntityWizardProgress);
+  formFields.addEventListener("change", syncEntityWizardProgress);
+  syncEntityWizardProgress();
+}
+
 function openCreateDialog() {
   if (!activeDefinition || !activeDefinition.creatable) return;
   if (activeDefinition.key === "posgrados") {
@@ -510,19 +722,10 @@ function openCreateDialog() {
   }
   dialogMode = "create";
   editingRow = null;
-  const formFields = document.getElementById("editFields");
-  formFields.replaceChildren();
   document.getElementById("editDialogTitle").textContent = `Agregar ${activeDefinition.singularLabel || activeDefinition.label.toLowerCase()}`;
   document.getElementById("saveEdit").textContent = "Crear registro";
 
-  for (const field of activeDefinition.fields) {
-    const control = createEditControl(field, "");
-    const label = el("label", { class: "admin-form-field", for: control.id }, [
-      el("span", { text: field.label }),
-      control,
-    ]);
-    formFields.appendChild(label);
-  }
+  renderEntityDialogFields(activeDefinition.fields, null);
 
   const nameInput = document.getElementById("edit-name");
   const slugInput = document.getElementById("edit-slug");
@@ -545,19 +748,10 @@ function openCreateDialog() {
 function openEditDialog(row) {
   dialogMode = "edit";
   editingRow = row;
-  const formFields = document.getElementById("editFields");
-  formFields.replaceChildren();
   document.getElementById("editDialogTitle").textContent = `Editar ${activeDefinition.singularLabel || activeDefinition.label.toLowerCase()}`;
   document.getElementById("saveEdit").textContent = "Guardar cambios";
 
-  for (const field of activeDefinition.fields) {
-    const control = createEditControl(field, row[field.key]);
-    const label = el("label", { class: "admin-form-field", for: control.id }, [
-      el("span", { text: field.label }),
-      control,
-    ]);
-    formFields.appendChild(label);
-  }
+  renderEntityDialogFields(activeDefinition.fields, row);
 
   document.getElementById("editDialog").hidden = false;
   document.getElementById("editFields").querySelector("input, select, textarea")?.focus();
@@ -566,6 +760,7 @@ function openEditDialog(row) {
 function closeEditDialog() {
   document.getElementById("editDialog").hidden = true;
   editingRow = null;
+  editWizard = null;
 }
 
 /* ==========================================================================
@@ -804,10 +999,24 @@ async function openPosgradoFormModal(program = null) {
   ]);
   panel.appendChild(heading);
 
-  const form = el("form", { id: "posgradoForm" });
-  const grid = el("div", {
-    style: "display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px;",
-  });
+  const form = el("form", { id: "posgradoForm", novalidate: true });
+  const pgWizardShell = el("div", { class: "wizard-shell wizard-shell--modal", id: "posgradoWizardShell" });
+  const pgProgress = el("div", { id: "posgradoWizardProgress" });
+  const pgStepperNav = el("nav", { id: "posgradoStepperNav", "aria-label": "Pasos de programa de posgrado" });
+  pgWizardShell.append(pgProgress, pgStepperNav);
+
+  const pgStep1Grid = el("div", { class: "posgrado-wizard-grid" });
+  const pgStep2Grid = el("div", { class: "posgrado-wizard-grid" });
+  const pgStep3Grid = el("div", { class: "posgrado-wizard-grid" });
+
+  const pgStep1 = el("div", { class: "wizard-step-panel is-active", "data-wizard-step": "0" }, [pgStep1Grid]);
+  const pgStep2 = el("div", { class: "wizard-step-panel", "data-wizard-step": "1", hidden: true }, [pgStep2Grid]);
+  const pgStep3 = el("div", { class: "wizard-step-panel", "data-wizard-step": "2", hidden: true }, [pgStep3Grid]);
+  const pgStep4 = el("div", { class: "wizard-step-panel", "data-wizard-step": "3", hidden: true });
+  const pgSummaryBox = el("div", { id: "pg-summary-box", class: "posgrado-summary-box" });
+  pgStep4.appendChild(pgSummaryBox);
+
+  let grid = pgStep1Grid;
 
   // Título
   const titleField = el("div", { style: "grid-column: span 2;" }, [
@@ -896,7 +1105,8 @@ async function openPosgradoFormModal(program = null) {
   ]);
   grid.appendChild(creditsField);
 
-  // Horarios de clases
+  // Horarios de clases (Etapa 2: Fechas y contacto)
+  grid = pgStep2Grid;
   const scheduleField = el("div", { style: "grid-column: span 2;" }, [
     el("label", { class: "form-label", text: "Horarios de clases" }),
     el("input", {
@@ -976,7 +1186,8 @@ async function openPosgradoFormModal(program = null) {
   ]);
   grid.appendChild(brochureField);
 
-  // Objetivo
+  // Objetivo (Etapa 3: Contenido y áreas)
+  grid = pgStep3Grid;
   const objField = el("div", { style: "grid-column: span 2;" }, [
     el("label", { class: "form-label", text: "Objetivo del programa" }),
     el("textarea", {
@@ -1343,7 +1554,7 @@ async function openPosgradoFormModal(program = null) {
       }
     });
 
-    grid.appendChild(imagesSection);
+    pgStep4.appendChild(imagesSection);
   } else {
     // Modo creación: información explicativa destacada
     const newImagesNotice = el("div", {
@@ -1359,13 +1570,18 @@ async function openPosgradoFormModal(program = null) {
       }),
       el("span", { class: "badge badge-private", text: "Disponible inmediatamente tras Crear Programa" }),
     ]);
-    grid.appendChild(newImagesNotice);
+    pgStep4.appendChild(newImagesNotice);
   }
 
-  form.appendChild(grid);
+  pgWizardShell.append(pgStep1, pgStep2, pgStep3, pgStep4);
+  form.appendChild(pgWizardShell);
 
-  // Botones de acción
-  const actions = el("div", { class: "admin-dialog-actions" });
+  // Botones de acción + navegación del asistente
+  const actions = el("div", { class: "admin-dialog-actions admin-dialog-actions--wizard" });
+  const pgPrevBtn = el("button", { type: "button", class: "btn btn-secondary", text: "← Anterior" });
+  const pgNextBtn = el("button", { type: "button", class: "btn btn-secondary", text: "Continuar →" });
+  const navBtnsWrap = el("div", { class: "admin-wizard-nav-btns" }, [pgPrevBtn, pgNextBtn]);
+
   const cancelBtn = el("button", {
     type: "button",
     class: "btn btn-secondary",
@@ -1377,20 +1593,136 @@ async function openPosgradoFormModal(program = null) {
     class: "btn btn-primary",
     text: isEdit ? "Guardar Cambios" : "Crear Programa",
   });
-  actions.appendChild(cancelBtn);
-  actions.appendChild(submitBtn);
+  const submitBtnsWrap = el("div", { class: "admin-dialog-submit-btns" }, [cancelBtn, submitBtn]);
+  actions.append(navBtnsWrap, submitBtnsWrap);
   form.appendChild(actions);
 
+  let pgWizard = null;
+  function syncPosgradoWizardState() {
+    const titleVal = document.getElementById("pg-title")?.value.trim() || "";
+    const modalityVal = document.getElementById("pg-modality")?.value.trim() || "";
+    const descVal = document.getElementById("pg-description")?.value.trim() || "";
+    const typeSelect = document.getElementById("pg-programType");
+    const statusSelect = document.getElementById("pg-status");
+    const hoursVal = document.getElementById("pg-academicHours")?.value || "800";
+    const creditsVal = document.getElementById("pg-credits")?.value || "20";
+    const imgCount = (currentProg?.images || []).length;
+
+    pgSummaryBox.replaceChildren(
+      el("div", { class: "posgrado-summary-row" }, [
+        el("strong", { text: titleVal || "Programa sin título aún" }),
+        el("span", {
+          class: "badge badge-public",
+          text: statusSelect?.selectedOptions?.[0]?.textContent || "Estado",
+        }),
+      ]),
+      el("div", { class: "muted", style: "font-size: 0.84rem;" }, [
+        `${typeSelect?.selectedOptions?.[0]?.textContent || ""} · ${modalityVal || "Sin modalidad"} · ${hoursVal} h / ${creditsVal} créditos · ${selectedTechIds.size} tecnología(s) · ${imgCount} imagen(es)`,
+      ])
+    );
+
+    if (!pgWizard) return;
+    const step0Ok = Boolean(titleVal && modalityVal);
+    const step1HasData = Boolean(
+      document.getElementById("pg-scheduleInfo")?.value.trim() ||
+      document.getElementById("pg-startDate")?.value ||
+      document.getElementById("pg-externalRegistrationUrl")?.value.trim() ||
+      document.getElementById("pg-contactEmail")?.value.trim()
+    );
+    const step2Ok = Boolean(descVal);
+    const step3Ok = isEdit ? imgCount > 0 : true;
+
+    pgWizard.setStepState(0, { completed: step0Ok, invalid: !step0Ok, statusText: step0Ok ? "Listo" : "Obligatorio" });
+    pgWizard.setStepState(1, { completed: step1HasData, statusText: step1HasData ? "Con datos" : "Opcional" });
+    pgWizard.setStepState(2, { completed: step2Ok, invalid: !step2Ok, statusText: step2Ok ? "Listo" : "Obligatorio" });
+    pgWizard.setStepState(3, { completed: step3Ok, statusText: isEdit ? `${imgCount} img` : "Guardar" });
+
+    const doneCount = [step0Ok, step1HasData, step2Ok, step3Ok].filter(Boolean).length;
+    pgWizard.updateProgress({
+      completedCount: doneCount,
+      totalDataSteps: 4,
+      completionText: `${doneCount} de 4 etapas listas`,
+      statusText: isEdit ? "Edición de programa" : "Nuevo programa",
+      statusClass: "is-neutral",
+    });
+  }
+
+  if (typeof window.createWizardStepper === "function") {
+    pgWizard = window.createWizardStepper({
+      navContainer: pgStepperNav,
+      progressContainer: pgProgress,
+      panels: [pgStep1, pgStep2, pgStep3, pgStep4],
+      steps: [
+        { id: "identity", shortLabel: "Identidad", label: "Identidad y carga académica", optional: false },
+        { id: "dates", shortLabel: "Fechas y contacto", label: "Horarios, fechas y contacto", optional: true },
+        { id: "content", shortLabel: "Contenido", label: "Objetivos, descripción y áreas", optional: false },
+        { id: "media", shortLabel: "Imágenes", label: isEdit ? "Galería de imágenes y guardado" : "Revisión y creación", optional: true },
+      ],
+      prevBtn: pgPrevBtn,
+      nextBtn: pgNextBtn,
+      allowFreeNavigation: true,
+      compact: true,
+      hideDirtyPill: true,
+      scrollEnabled: false,
+      onStepChange: () => syncPosgradoWizardState(),
+    });
+  }
+  form.addEventListener("input", syncPosgradoWizardState);
+  form.addEventListener("change", syncPosgradoWizardState);
+  syncPosgradoWizardState();
+
+  let submittingPg = false;
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (submittingPg) return;
+
+    const titleEl = document.getElementById("pg-title");
+    const modalityEl = document.getElementById("pg-modality");
+    const descEl = document.getElementById("pg-description");
+    const extUrlEl = document.getElementById("pg-externalRegistrationUrl");
+    const emailEl = document.getElementById("pg-contactEmail");
+    const brochureEl = document.getElementById("pg-brochurePdfUrl");
+
+    if (!titleEl.value.trim()) {
+      pgWizard?.goTo(0);
+      titleEl.focus();
+      if (typeof showToast === "function") showToast("El título del programa es obligatorio.", "error");
+      return;
+    }
+    if (!modalityEl.value.trim()) {
+      pgWizard?.goTo(0);
+      modalityEl.focus();
+      if (typeof showToast === "function") showToast("La modalidad es obligatoria.", "error");
+      return;
+    }
+    for (const [elField, msg] of [
+      [extUrlEl, "La URL externa de pre-registro debe ser una URL válida (https://...)."],
+      [emailEl, "El correo de contacto no tiene un formato válido."],
+      [brochureEl, "La URL del Brochure PDF debe ser una URL válida."],
+    ]) {
+      if (elField && elField.value.trim() && !elField.checkValidity()) {
+        pgWizard?.goTo(1);
+        elField.focus();
+        if (typeof showToast === "function") showToast(msg, "error");
+        return;
+      }
+    }
+    if (!descEl.value.trim()) {
+      pgWizard?.goTo(2);
+      descEl.focus();
+      if (typeof showToast === "function") showToast("La descripción general del programa es obligatoria.", "error");
+      return;
+    }
+
+    submittingPg = true;
     submitBtn.disabled = true;
 
     const payload = {
-      title: document.getElementById("pg-title").value.trim(),
+      title: titleEl.value.trim(),
       programType: document.getElementById("pg-programType").value,
-      modality: document.getElementById("pg-modality").value.trim(),
+      modality: modalityEl.value.trim(),
       status: document.getElementById("pg-status").value,
-      description: document.getElementById("pg-description").value.trim(),
+      description: descEl.value.trim(),
       objective: document.getElementById("pg-objective").value.trim() || null,
       durationText: document.getElementById("pg-durationText").value.trim() || null,
       academicHours: Number(document.getElementById("pg-academicHours").value) || 800,
@@ -1400,9 +1732,9 @@ async function openPosgradoFormModal(program = null) {
       enrollmentDeadline: document.getElementById("pg-enrollmentDeadline").value || null,
       requirements: document.getElementById("pg-requirements").value.trim() || null,
       whatsappNumber: document.getElementById("pg-whatsappNumber").value.trim() || null,
-      externalRegistrationUrl: document.getElementById("pg-externalRegistrationUrl").value.trim() || null,
-      contactEmail: document.getElementById("pg-contactEmail").value.trim() || null,
-      brochurePdfUrl: document.getElementById("pg-brochurePdfUrl").value.trim() || null,
+      externalRegistrationUrl: extUrlEl.value.trim() || null,
+      contactEmail: emailEl.value.trim() || null,
+      brochurePdfUrl: brochureEl.value.trim() || null,
       technologyIds: Array.from(selectedTechIds),
     };
 
@@ -1425,8 +1757,11 @@ async function openPosgradoFormModal(program = null) {
         }
       }
     } catch (err) {
-      alert(err.message || "Error al guardar el programa de posgrado.");
+      const msg = err.message || "Error al guardar el programa de posgrado.";
+      if (typeof showToast === "function") showToast(msg, "error");
+      else alert(msg);
     } finally {
+      submittingPg = false;
       submitBtn.disabled = false;
     }
   });
@@ -1662,6 +1997,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  entityDefinitions.push({key: "banners", label: "Banner Studio", columns: [], fields: [], creatable: false});
+
   const gradDef = entityDefinitions.find((def) => def.key === "graduates");
   if (gradDef && !gradDef.columns.some((c) => c.key === "visibility")) {
     const previewIdx = gradDef.columns.findIndex((c) => c.key === "preview_link");
@@ -1708,6 +2045,26 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("editForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (dialogMode === "edit" && !editingRow) return;
+
+    for (const field of activeDefinition.fields) {
+      const control = document.getElementById(`edit-${field.key}`);
+      if (!control) continue;
+      const isInvalidReq = field.required && field.type !== "boolean" && !String(control.value || "").trim();
+      const isInvalidFormat = !isInvalidReq && !control.checkValidity();
+      if (isInvalidReq || isInvalidFormat) {
+        const panel = control.closest("[data-wizard-step]");
+        if (panel && editWizard) {
+          editWizard.goTo(Number(panel.dataset.wizardStep), { scroll: false });
+        }
+        control.focus();
+        const msg = isInvalidReq
+          ? `El campo "${field.label}" es obligatorio.`
+          : `Revisa el formato del campo "${field.label}".`;
+        showAlert(document.getElementById("adminAlert"), msg);
+        if (typeof showToast === "function") showToast(msg, "error");
+        return;
+      }
+    }
 
     const payload = {};
     for (const field of activeDefinition.fields) {

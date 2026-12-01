@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es-BO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14213D">
+  <meta name="description" content="Red Alumni e Inserción Laboral de Ingeniería Informática UAJMS, sede Yacuiba. Una plataforma para graduados y empleadores.">
+  <title>Red Alumni e Inserción Laboral · UAJMS Yacuiba</title>
+  <link rel="icon" href="/assets/logo-informatica.png">
+  <link rel="stylesheet" href="/banner-studio/css/variables.css">
+  <link rel="stylesheet" href="/banner-studio/css/styles.css?v=20261201_limpieza">
+  <link rel="stylesheet" href="/banner-studio/css/animations.css">
+  <link rel="stylesheet" href="/banner-studio/css/responsive.css">
+  <script type="module" src="/banner-studio/js/main.js?v=20261201_limpieza"></script>
+</head>
+<body>
+  <div class="cover">
+    <div class="hero__backdrops" id="portada-fondos" aria-hidden="true"></div>
+    <header class="masthead">
+      <div class="masthead__inner">
+        <div class="identity">
+          <span class="identity__mark" aria-hidden="true"><img src="/assets/logo-informatica.png" alt="" /></span>
+          <span class="visually-hidden">Universidad Autónoma Juan Misael Saracho</span>
+          <div class="identity__details">
+            <span>Red Alumni<span class="identity__full-name"> e Inserción Laboral</span></span>
+            <span class="identity__campus">Ingeniería Informática · Sede Yacuiba</span>
+          </div>
+        </div>
+        <a class="masthead__access" href="/directorio">
+          <span class="masthead__access-icon" aria-hidden="true"></span>
+          <span class="masthead__access-label">Acceder</span>
+        </a>
+        <p class="masthead__feedback" role="status"></p>
+      </div>
+    </header>
+
+    <main class="hero" id="portada" aria-label="Red Alumni e Inserción Laboral" aria-roledescription="carrusel" tabindex="0">
+      <div class="hero__stage">
+        <div class="hero__slides" aria-live="off">
+          <section class="slide hero__fallback">
+            <div class="slide__content">
+              <p class="slide__subtitle">Ingeniería Informática · UAJMS Yacuiba</p>
+              <h1 class="slide__title">Red Alumni e Inserción Laboral</h1>
+              <p class="slide__description">Una plataforma para graduados y empleadores.</p>
+              <noscript><p>Activa JavaScript para explorar los banners de la portada.</p></noscript>
+            </div>
+          </section>
+        </div>
+
+        <div class="hero__arrows" role="group" aria-label="Navegación entre banners" hidden>
+          <button class="icon-button hero__previous" type="button" aria-label="Banner anterior">
+            <span class="chevron chevron--previous" aria-hidden="true"></span>
+          </button>
+          <button class="icon-button hero__next" type="button" aria-label="Banner siguiente">
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hero__controls" hidden>
+        <p class="hero__counter" aria-hidden="true"></p>
+        <div class="hero__indicators" role="group" aria-label="Elegir un banner"></div>
+      </div>
+
+      <p class="hero__media-error" role="status" data-media-status hidden></p>
+      <p class="visually-hidden" role="status" data-carousel-status></p>
+    </main>
+  </div>
+
+  <template id="slide-template">
+    <section class="slide" hidden inert>
+      <div class="slide__content">
+        <p class="slide__subtitle" data-enter></p>
+        <h1 class="slide__title" data-enter></h1>
+        <p class="slide__description" data-enter></p>
+        <div class="slide__action" data-enter>
+          <div class="slide__buttons"></div>
+          <p class="slide__feedback" role="status"></p>
+        </div>
+      </div>
+    </section>
+  </template>
+
+  <template id="backdrop-template">
+    <div class="backdrop">
+      <div class="backdrop__scene">
+        <div class="backdrop__fallback">
+          <div class="backdrop__grid"></div>
+          <div class="backdrop__art">
+            <span class="backdrop__orbit"></span>
+            <span class="backdrop__orbit backdrop__orbit--inner"></span>
+            <span class="backdrop__plane"></span>
+          </div>
+        </div>
+      </div>
+      <div class="backdrop__shade"></div>
+    </div>
+  </template>
+</body>
+</html>

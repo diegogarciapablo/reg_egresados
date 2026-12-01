@@ -6,7 +6,7 @@
   <title>Gestión - Registro de Graduados UAJMS</title>
   <link rel="icon" type="image/png" href="/assets/logo-informatica.png" />
   <link rel="apple-touch-icon" href="/assets/logo-informatica.png" />
-  <link rel="stylesheet" href="/css/styles.css?v=20261129_clean" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261201_fase4" />
 </head>
 <body>
   <header class="topbar" id="topbar"></header>
@@ -26,6 +26,7 @@
 
     <div id="adminAlert"></div>
 
+    <section id="bannerStudioSection" hidden aria-label="Banner Studio"></section>
     <section class="card admin-table-card">
       <div class="admin-table-toolbar">
         <div class="admin-toolbar-heading">
@@ -57,11 +58,21 @@
         <h2 id="editDialogTitle">Editar registro</h2>
         <button id="closeEditDialog" class="admin-icon-button" type="button" aria-label="Cerrar">✕</button>
       </div>
-      <form id="editForm">
+      <form id="editForm" novalidate>
+        <div id="editWizardShell" class="wizard-shell wizard-shell--modal" hidden>
+          <div id="editWizardProgress"></div>
+          <nav id="editStepperNav" aria-label="Etapas del registro"></nav>
+        </div>
         <div id="editFields" class="admin-form-fields"></div>
-        <div class="admin-dialog-actions">
-          <button id="cancelEdit" class="btn btn-secondary" type="button">Cancelar</button>
-          <button id="saveEdit" class="btn btn-primary" type="submit">Guardar cambios</button>
+        <div class="admin-dialog-actions admin-dialog-actions--wizard">
+          <div id="editWizardNavBtns" class="admin-wizard-nav-btns" hidden>
+            <button id="editPrevBtn" class="btn btn-secondary" type="button">← Anterior</button>
+            <button id="editNextBtn" class="btn btn-secondary" type="button">Continuar →</button>
+          </div>
+          <div class="admin-dialog-submit-btns">
+            <button id="cancelEdit" class="btn btn-secondary" type="button">Cancelar</button>
+            <button id="saveEdit" class="btn btn-primary" type="submit">Guardar cambios</button>
+          </div>
         </div>
       </form>
     </section>
@@ -69,6 +80,7 @@
 
   <script src="/js/api.js?v=20261117c"></script>
   <script src="/js/ui.js?v=20261117c"></script>
-  <script src="/js/admin.js?v=20261124_colores"></script>
+  <script src="/js/wizard-stepper.js?v=20261201_fase2"></script>
+  <script src="/js/admin.js?v=20261201_fase4"></script>
 </body>
 </html>

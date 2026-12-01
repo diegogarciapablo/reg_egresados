@@ -171,15 +171,21 @@ export class PgGraduateRepository extends GraduateRepository {
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "");
-    const slug = rawSlug || registrationCode.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const slug = rawSlug.slice(0, 150) || registrationCode.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const insert = `INSERT INTO graduates (user_id, registration_code, slug, first_name, last_name, graduation_year, visibility)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`;
+    const params = [userId, registrationCode, slug, firstName, lastName, graduationYear, visibility];
 
     const { rows } = await client.query(
-      `INSERT INTO graduates (user_id, registration_code, slug, first_name, last_name, graduation_year, visibility)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING *`,
-      [userId, registrationCode, slug, firstName, lastName, graduationYear, visibility]
+      `${insert} ON CONFLICT (slug) DO NOTHING RETURNING *`,
+      params
     );
-    return toGraduate(rows[0]);
+    if (rows.length > 0) return toGraduate(rows[0]);
+
+    const suffix = `-${registrationCode.toLowerCase()}`;
+    params[2] = `${slug.slice(0, 150 - suffix.length)}${suffix}`;
+    const result = await client.query(`${insert} RETURNING *`, params);
+    return toGraduate(result.rows[0]);
   }
 
   async update(id, changes, isUserEdit = false) {
@@ -292,6 +298,7 @@ export class PgGraduateRepository extends GraduateRepository {
       conditions.push(`(
         g.first_name ILIKE $${index} ESCAPE '\\' OR
         g.last_name ILIKE $${index} ESCAPE '\\' OR
+        concat_ws(' ', g.first_name, g.last_name) ILIKE $${index} ESCAPE '\\' OR
         g.current_role ILIKE $${index} ESCAPE '\\' OR
         g.professional_summary ILIKE $${index} ESCAPE '\\' OR
         EXISTS (

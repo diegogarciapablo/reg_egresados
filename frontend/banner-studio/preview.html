@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es-BO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14213D">
+  <title>Vista Previa de Banner · Red Alumni UAJMS</title>
+  <link rel="icon" href="/assets/logo-informatica.png">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <style>
+    html, body { margin: 0; background: var(--ink); }
+    .preview-watermark { display:none !important; }
+    .preview-controls, .hero__arrows { pointer-events:none; }
+    html[data-static-editor] .masthead__access { pointer-events:none; }
+    /* Estilos sutiles de marca de agua para el visor de prueba */
+    .preview-watermark {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+      z-index: 10;
+      padding: 0.25rem 0.65rem;
+      background: rgb(10 19 38 / 75%);
+      border: 1px solid rgb(245 243 239 / 20%);
+      border-radius: 999px;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--rose);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="cover">
+    <div class="preview-watermark" aria-hidden="true">Vista previa en tiempo real</div>
+    <div class="hero__backdrops" id="preview-fondos" aria-hidden="true"></div>
+
+    <header class="masthead">
+      <div class="masthead__inner">
+        <div class="identity">
+          <span class="identity__mark" aria-hidden="true"><img src="/assets/logo-informatica.png" alt="" /></span>
+          <span class="visually-hidden">Universidad Autónoma Juan Misael Saracho</span>
+          <div class="identity__details">
+            <span>Red Alumni<span class="identity__full-name"> e Inserción Laboral</span></span>
+            <span class="identity__campus">Ingeniería Informática · Sede Yacuiba</span>
+          </div>
+        </div>
+        <button class="masthead__access" type="button" data-destination="#acceder">
+          <span class="masthead__access-icon" aria-hidden="true"></span>
+          <span class="masthead__access-label">Acceder</span>
+        </button>
+        <p class="masthead__feedback" role="status"></p>
+      </div>
+    </header>
+
+    <main class="hero" id="preview-hero" aria-label="Vista previa de banner" aria-roledescription="carrusel" tabindex="0">
+      <div class="hero__stage">
+        <div class="hero__slides" aria-live="off">
+          <section class="slide hero__fallback">
+            <div class="slide__content">
+              <p class="slide__subtitle">Ingeniería Informática · UAJMS Yacuiba</p>
+              <h1 class="slide__title">Vista previa de banner</h1>
+              <p class="slide__description">Complete los datos en el formulario para observar la vista previa.</p>
+            </div>
+          </section>
+        </div>
+
+        <div class="hero__arrows" aria-hidden="true" inert>
+          <button class="icon-button hero__previous" type="button" aria-label="Banner anterior">
+            <span class="chevron chevron--previous" aria-hidden="true"></span>
+          </button>
+          <button class="icon-button hero__next" type="button" aria-label="Banner siguiente">
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hero__controls preview-controls" aria-hidden="true">
+        <p class="hero__counter">01 <span> / 06</span></p>
+        <div class="hero__indicators"><div class="indicator"><progress max="1" value="0.5"></progress></div><div class="indicator"><progress max="1" value="0"></progress></div></div>
+      </div>
+
+      <p class="hero__media-error" role="status" data-media-status hidden></p>
+      <p class="visually-hidden" role="status" data-carousel-status></p>
+    </main>
+  </div>
+
+  <template id="slide-template">
+    <section class="slide" hidden inert>
+      <div class="slide__content">
+        <p class="slide__subtitle" data-enter></p>
+        <h1 class="slide__title" data-enter></h1>
+        <p class="slide__description" data-enter></p>
+        <div class="slide__action" data-enter>
+          <div class="slide__buttons"></div>
+          <p class="slide__feedback" role="status"></p>
+        </div>
+      </div>
+    </section>
+  </template>
+
+  <template id="backdrop-template">
+    <div class="backdrop">
+      <div class="backdrop__scene">
+        <div class="backdrop__fallback">
+          <div class="backdrop__grid"></div>
+          <div class="backdrop__art">
+            <span class="backdrop__orbit"></span>
+            <span class="backdrop__orbit backdrop__orbit--inner"></span>
+            <span class="backdrop__plane"></span>
+          </div>
+        </div>
+      </div>
+      <div class="backdrop__shade"></div>
+    </div>
+  </template>
+
+  <script type="module" src="js/preview.js"></script>
+</body>
+</html>

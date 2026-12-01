@@ -1,0 +1,27 @@
+:root {
+  color-scheme: dark;
+  --navy: #14213d;
+  --burgundy: #7a1f2b;
+  --white: #ffffff;
+  --warm: #f5f3ef;
+  --ink: #0a1326;
+  --muted: #d3d9e5;
+  --rose: #eac8cc;
+  --rule: rgb(245 243 239 / 23%);
+  --control-surface: rgb(10 19 38 / 52%);
+  --button-radius: 999px;
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --serif: Georgia, "Times New Roman", serif;
+  --gutter: clamp(1.5rem, 5.6vw, 6rem);
+  --control-size: 2.875rem;
+  --content-max: 91rem;
+  --fade-duration: 1080ms;
+  --fade-ease: cubic-bezier(.37, 0, .34, 1);
+  --entry-duration: 550ms;
+  --entry-lead: 95ms;
+  --entry-step: 78ms;
+  --photo-reveal-duration: 210ms;
+  --photo-ease: cubic-bezier(.36, 0, .64, 1);
+  --control-duration: 180ms;
+  --ease-out: cubic-bezier(.21, .7, .24, 1);
+}

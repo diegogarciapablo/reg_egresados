@@ -1,5 +1,20 @@
 import { PostgraduateProgram } from "../../../../domain/postgraduate/PostgraduateProgram.js";
 
+const PROGRAM_TYPES = [
+  ["diploma", "diplomado"],
+  ["master", "maestria"],
+  ["specialty", "especialidad"],
+  ["course", "curso"],
+  ["short_course", "curso_corto", "cursos_cortos"],
+];
+
+const PROGRAM_STATUSES = [
+  ["open", "abierto"],
+  ["coming_soon", "proximo"],
+  ["in_progress", "en_curso"],
+  ["closed", "finalizado"],
+];
+
 function slugify(text) {
   return String(text || "")
     .normalize("NFD")
@@ -58,14 +73,14 @@ export class PgPostgraduateRepository {
     }
 
     if (type) {
-      conditions.push(`p.program_type = $${index}`);
-      values.push(type);
+      conditions.push(`p.program_type = ANY($${index}::text[])`);
+      values.push(PROGRAM_TYPES.find((types) => types.includes(type)) ?? [type]);
       index += 1;
     }
 
     if (status) {
-      conditions.push(`p.status = $${index}`);
-      values.push(status);
+      conditions.push(`p.status = ANY($${index}::text[])`);
+      values.push(PROGRAM_STATUSES.find((statuses) => statuses.includes(status)) ?? [status]);
       index += 1;
     }
 

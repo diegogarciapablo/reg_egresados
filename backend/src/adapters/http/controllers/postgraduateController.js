@@ -24,7 +24,7 @@ export function makePostgraduateController({ postgraduateRepository, postgraduat
     async getBySlug(req, res, next) {
       try {
         const { slugOrId } = req.params;
-        const program = await postgraduateRepository.findBySlugOrId(slugOrId);
+        const program = await postgraduateRepository.findBySlugOrId(slugOrId, req.user?.role === "admin");
         if (!program) {
           throw new NotFoundError("Programa de posgrado no encontrado");
         }

@@ -4,6 +4,8 @@ let letterSkillSelected = new Set();
 let catalogTechnologies = [];
 let catalogSoftSkills = [];
 let profileDefaults = {};
+let letterWizard = null;
+let letterSavedSnapshot = "";
 
 const MAX_POR_CATEGORIA = 2;
 const MAX_TOTAL = 5;
@@ -121,6 +123,7 @@ function renderLetterChips() {
         clearAlert(document.getElementById("alertBox"));
         renderLetterChips();
         actualizarVistaPrevia();
+        refreshLetterWizardState();
       });
 
       container.appendChild(chip);
@@ -191,6 +194,112 @@ function fillLetterForm(letter) {
   document.getElementById("jobSource").value = letter?.jobSource || "";
 }
 
+function getLetterSnapshot() {
+  return JSON.stringify({
+    fullName: document.getElementById("fullName")?.value.trim() || "",
+    cityCountry: document.getElementById("cityCountry")?.value.trim() || "",
+    sendingCity: document.getElementById("sendingCity")?.value.trim() || "",
+    sendingDate: document.getElementById("sendingDate")?.value || "",
+    phone: document.getElementById("phone")?.value.trim() || "",
+    email: document.getElementById("letterEmail")?.value.trim() || "",
+    companyName: document.getElementById("companyName")?.value.trim() || "",
+    targetPosition: document.getElementById("targetPosition")?.value.trim() || "",
+    recruiterName: document.getElementById("recruiterName")?.value.trim() || "",
+    recruiterRole: document.getElementById("recruiterRole")?.value.trim() || "",
+    jobSource: document.getElementById("jobSource")?.value.trim() || "",
+    career: document.getElementById("career")?.value.trim() || "",
+    university: document.getElementById("university")?.value.trim() || "",
+    specialty: document.getElementById("specialty")?.value.trim() || "",
+    relevantExperience: document.getElementById("relevantExperience")?.value.trim() || "",
+    motivation: document.getElementById("motivation")?.value.trim() || "",
+    valueProposition: document.getElementById("valueProposition")?.value.trim() || "",
+    tech: [...letterTechSelected].sort(),
+    skills: [...letterSkillSelected].sort(),
+  });
+}
+
+function refreshLetterWizardState() {
+  const counterEl = document.getElementById("letterSkillsCounter");
+  const totalSelected = contarSeleccionados();
+  if (counterEl) {
+    counterEl.textContent = `${totalSelected} / ${MAX_TOTAL}`;
+  }
+
+  const fullName = document.getElementById("fullName")?.value.trim() || "";
+  const companyName = document.getElementById("companyName")?.value.trim() || "";
+  const targetPosition = document.getElementById("targetPosition")?.value.trim() || "";
+  const step0Ok = Boolean(fullName);
+  const step1Ok = Boolean(companyName && targetPosition);
+  const step2Filled = Boolean(
+    document.getElementById("career")?.value.trim() ||
+    document.getElementById("university")?.value.trim() ||
+    document.getElementById("specialty")?.value.trim() ||
+    document.getElementById("relevantExperience")?.value.trim() ||
+    document.getElementById("motivation")?.value.trim() ||
+    document.getElementById("valueProposition")?.value.trim()
+  );
+  const step3Filled = totalSelected > 0;
+  const dirty = letterSavedSnapshot !== "" && getLetterSnapshot() !== letterSavedSnapshot;
+
+  const reviewEl = document.getElementById("letterReviewSummary");
+  if (reviewEl) {
+    reviewEl.innerHTML = "";
+    reviewEl.appendChild(el("div", {}, [
+      el("strong", { text: "Resumen: " }),
+      `${fullName || "Sin nombre"} → ${targetPosition || "Puesto pendiente"} en ${companyName || "Empresa pendiente"}`,
+    ]));
+    reviewEl.appendChild(el("div", { class: "muted" }, [
+      `${letterTechSelected.size} técnica(s) y ${letterSkillSelected.size} personal(es) seleccionadas · `,
+      dirty ? "Cambios pendientes de guardar" : (currentLetterId ? "Guardada en servidor" : "Nueva carta"),
+    ]));
+  }
+
+  if (!letterWizard) return;
+  const states = [
+    { completed: step0Ok, invalid: !step0Ok, statusText: step0Ok ? "Listo" : "Falta nombre" },
+    { completed: step1Ok, invalid: !step1Ok, statusText: step1Ok ? "Listo" : "Obligatorio" },
+    { completed: step2Filled, invalid: false, statusText: step2Filled ? "Con datos" : "Opcional" },
+    { completed: step3Filled, dirty, invalid: false, statusText: dirty ? "Sin guardar" : (step3Filled ? `${totalSelected}/5` : "Opcional") },
+  ];
+
+  states.forEach((st, idx) => {
+    letterWizard.setStepState(idx, st);
+    const badge = document.getElementById(`letterStepBadge${idx}`);
+    if (badge) {
+      if (idx === 3 && dirty) {
+        badge.className = "wizard-step-badge is-dirty";
+        badge.textContent = "Cambios sin guardar";
+      } else if (st.invalid) {
+        badge.className = "wizard-step-badge is-invalid";
+        badge.textContent = "Faltan obligatorios";
+      } else if (st.completed) {
+        badge.className = "wizard-step-badge is-saved";
+        badge.textContent = "Completo";
+      } else {
+        badge.className = "wizard-step-badge";
+        badge.textContent = "Opcional";
+      }
+    }
+  });
+
+  const completedCount = states.filter((s) => s.completed).length;
+  letterWizard.updateProgress({
+    completedCount,
+    totalDataSteps: 4,
+    completionText: `${completedCount} de 4 etapas completas`,
+    statusText: dirty ? "Cambios sin guardar" : (currentLetterId ? "Carta guardada" : "Borrador nuevo"),
+    statusClass: dirty ? "is-dirty" : "is-saved",
+  });
+
+  const hintEl = document.getElementById("letterFooterHint");
+  if (hintEl) {
+    const idx = letterWizard.getCurrentIndex();
+    if (idx === 2) hintEl.textContent = "Etapa opcional: puedes continuar sin completar todos los campos.";
+    else if (idx === 3) hintEl.textContent = "Revisa la vista previa y pulsa Guardar carta para confirmar.";
+    else hintEl.textContent = "Los campos con * son obligatorios antes de guardar.";
+  }
+}
+
 function openEditor(letter) {
   currentLetterId = letter?.id || null;
   fillLetterForm(letter || profileDefaults);
@@ -199,7 +308,10 @@ function openEditor(letter) {
   renderLetterChips();
   document.getElementById("saveLetterBtn").textContent = currentLetterId ? "Guardar cambios" : "Guardar carta";
   document.getElementById("editorSection").style.display = "block";
-  document.getElementById("editorSection").scrollIntoView({ behavior: "smooth" });
+  letterSavedSnapshot = getLetterSnapshot();
+  letterWizard?.goTo(0, { scroll: false });
+  refreshLetterWizardState();
+  document.getElementById("editorSection").scrollIntoView({ behavior: "smooth", block: "start" });
   actualizarVistaPrevia();
 }
 
@@ -238,6 +350,28 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
   }
 
+  if (typeof window.createWizardStepper === "function") {
+    letterWizard = window.createWizardStepper({
+      navContainer: document.getElementById("letterStepperNav"),
+      progressContainer: document.getElementById("letterWizardProgress"),
+      panels: document.querySelectorAll("#letterForm > .wizard-step-panel"),
+      steps: [
+        { id: "sender", shortLabel: "Remitente", label: "Datos del remitente y envío", optional: false },
+        { id: "target", shortLabel: "Empresa", label: "Empresa destino y vacante", optional: false },
+        { id: "narrative", shortLabel: "Motivación", label: "Formación y motivación", optional: true },
+        { id: "skills", shortLabel: "Guardar", label: "Competencias y guardado", optional: true },
+      ],
+      prevBtn: document.getElementById("letterPrevBtn"),
+      nextBtn: document.getElementById("letterNextBtn"),
+      skipToReviewBtn: document.getElementById("letterSkipToSaveBtn"),
+      reviewStepIndex: 3,
+      allowFreeNavigation: true,
+      compact: true,
+      scrollTarget: document.getElementById("letterWizardShell"),
+      onStepChange: () => refreshLetterWizardState(),
+    });
+  }
+
   const letters = await loadLetters();
   if (letters.length) {
     try {
@@ -255,22 +389,63 @@ document.addEventListener("DOMContentLoaded", async () => {
     openEditor(null);
   });
 
-  letterForm.addEventListener("input", actualizarVistaPrevia);
-  letterForm.addEventListener("change", actualizarVistaPrevia);
+  letterForm.addEventListener("input", () => {
+    actualizarVistaPrevia();
+    refreshLetterWizardState();
+  });
+  letterForm.addEventListener("change", () => {
+    actualizarVistaPrevia();
+    refreshLetterWizardState();
+  });
 
+  let isSavingLetter = false;
   letterForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (isSavingLetter) return;
     clearAlert(alertBox);
 
+    const fullNameEl = document.getElementById("fullName");
+    const companyNameEl = document.getElementById("companyName");
+    const targetPositionEl = document.getElementById("targetPosition");
+
+    if (!fullNameEl.value.trim()) {
+      letterWizard?.goTo(0);
+      fullNameEl.focus();
+      const msg = "El nombre completo es obligatorio para guardar la carta.";
+      showAlert(alertBox, msg);
+      if (typeof showToast === "function") showToast(msg, "error");
+      return;
+    }
+    if (!companyNameEl.value.trim()) {
+      letterWizard?.goTo(1);
+      companyNameEl.focus();
+      const msg = "La empresa destino es obligatoria para guardar la carta.";
+      showAlert(alertBox, msg);
+      if (typeof showToast === "function") showToast(msg, "error");
+      return;
+    }
+    if (!targetPositionEl.value.trim()) {
+      letterWizard?.goTo(1);
+      targetPositionEl.focus();
+      const msg = "El puesto al que aplicas es obligatorio para guardar la carta.";
+      showAlert(alertBox, msg);
+      if (typeof showToast === "function") showToast(msg, "error");
+      return;
+    }
+
+    const saveBtn = document.getElementById("saveLetterBtn");
+    isSavingLetter = true;
+    if (saveBtn) saveBtn.disabled = true;
+
     const payload = {
-      fullName: document.getElementById("fullName").value,
+      fullName: fullNameEl.value.trim(),
       cityCountry: document.getElementById("cityCountry").value || null,
       sendingCity: document.getElementById("sendingCity").value || null,
       sendingDate: document.getElementById("sendingDate").value || null,
       phone: document.getElementById("phone").value || null,
       email: document.getElementById("letterEmail").value || null,
-      companyName: document.getElementById("companyName").value,
-      targetPosition: document.getElementById("targetPosition").value,
+      companyName: companyNameEl.value.trim(),
+      targetPosition: targetPositionEl.value.trim(),
       recruiterName: document.getElementById("recruiterName").value || null,
       recruiterRole: document.getElementById("recruiterRole").value || null,
       jobSource: document.getElementById("jobSource").value || null,
@@ -290,7 +465,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         currentLetterId = created.id;
       }
       await api.coverLetters.setSelections(currentLetterId, [...letterTechSelected], [...letterSkillSelected]);
-      document.getElementById("saveLetterBtn").textContent = "Guardar cambios";
+      if (saveBtn) saveBtn.textContent = "Guardar cambios";
+      letterSavedSnapshot = getLetterSnapshot();
+      refreshLetterWizardState();
       showAlert(alertBox, "Carta guardada correctamente.", "success");
       if (typeof showToast === "function") showToast("Carta guardada correctamente.", "success");
       await loadLetters();
@@ -298,6 +475,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       const errMsg = err.message || "No se pudo guardar la carta.";
       showAlert(alertBox, errMsg);
       if (typeof showToast === "function") showToast(errMsg, "error");
+    } finally {
+      isSavingLetter = false;
+      if (saveBtn) saveBtn.disabled = false;
     }
   });
 

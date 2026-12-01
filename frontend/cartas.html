@@ -6,8 +6,8 @@
   <title>Cartas de presentación - Registro de Graduados</title>
   <link rel="icon" type="image/png" href="/assets/logo-informatica.png" />
   <link rel="apple-touch-icon" href="/assets/logo-informatica.png" />
-  <link rel="stylesheet" href="/css/styles.css?v=20261129_clean" />
-  <link rel="stylesheet" href="/css/cartas.css?v=20261129_clean" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261201_fase2" />
+  <link rel="stylesheet" href="/css/cartas.css?v=20261201_fase2" />
 </head>
 <body>
   <header class="topbar" id="topbar"></header>
@@ -26,121 +26,160 @@
     <div id="editorSection" style="display:none;">
       <div class="letter-editor-container">
         <div class="letter-form-panel">
-          <section class="card">
-            <h2>Completa tus datos</h2>
-            <form id="letterForm">
-              <div class="form-columns">
-                <div class="form-group">
-                  <label for="fullName">Nombre completo *</label>
-                  <input type="text" id="fullName" required />
-                </div>
-                <div class="form-group">
-                  <label for="phone">Teléfono</label>
-                  <input type="text" id="phone" />
-                </div>
-              </div>
+          <div class="wizard-shell" id="letterWizardShell">
+            <div id="letterWizardProgress"></div>
+            <nav id="letterStepperNav" aria-label="Pasos de carta de presentación"></nav>
 
-              <div class="form-columns">
-                <div class="form-group">
-                  <label for="cityCountry">Ciudad, país</label>
-                  <input type="text" id="cityCountry" />
+            <form id="letterForm" novalidate>
+              <!-- Etapa 1: Remitente y envío -->
+              <section class="card wizard-step-panel is-active" id="letterStep1" data-wizard-step="0">
+                <div class="flex-between wizard-step-header">
+                  <h2>Datos del remitente y envío</h2>
+                  <span class="wizard-step-badge" id="letterStepBadge0"></span>
                 </div>
-                <div class="form-group">
-                  <label for="letterEmail">Correo de contacto</label>
-                  <input type="email" id="letterEmail" />
-                </div>
-              </div>
+                <p class="hint">Información de contacto y encabezado de fecha y lugar para tu carta.</p>
 
-              <div class="section-title">Ciudad y fecha de envío</div>
-              <div class="form-columns">
-                <div class="form-group">
-                  <label for="sendingCity">Ciudad de envío</label>
-                  <input type="text" id="sendingCity" />
+                <div class="form-columns">
+                  <div class="form-group">
+                    <label for="fullName">Nombre completo *</label>
+                    <input type="text" id="fullName" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="phone">Teléfono</label>
+                    <input type="text" id="phone" />
+                  </div>
                 </div>
-                <div class="form-group">
-                  <label for="sendingDate">Fecha</label>
-                  <input type="date" id="sendingDate" />
-                </div>
-              </div>
 
-              <div class="section-title">Datos del reclutador</div>
-              <div class="form-columns">
-                <div class="form-group">
-                  <label for="recruiterName">Nombre (opcional)</label>
-                  <input type="text" id="recruiterName" />
+                <div class="form-columns">
+                  <div class="form-group">
+                    <label for="cityCountry">Ciudad, país</label>
+                    <input type="text" id="cityCountry" />
+                  </div>
+                  <div class="form-group">
+                    <label for="letterEmail">Correo de contacto</label>
+                    <input type="email" id="letterEmail" />
+                  </div>
                 </div>
-                <div class="form-group">
-                  <label for="recruiterRole">Cargo (opcional)</label>
-                  <input type="text" id="recruiterRole" />
-                </div>
-              </div>
 
-              <div class="form-columns full">
-                <div class="form-group">
-                  <label for="companyName">Empresa destino *</label>
-                  <input type="text" id="companyName" required />
+                <div class="section-title">Ciudad y fecha de envío</div>
+                <div class="form-columns">
+                  <div class="form-group">
+                    <label for="sendingCity">Ciudad de envío</label>
+                    <input type="text" id="sendingCity" />
+                  </div>
+                  <div class="form-group">
+                    <label for="sendingDate">Fecha</label>
+                    <input type="date" id="sendingDate" />
+                  </div>
                 </div>
-              </div>
+              </section>
 
-              <div class="section-title">Puesto y búsqueda</div>
-              <div class="form-columns">
-                <div class="form-group">
-                  <label for="targetPosition">Puesto al que aplicas *</label>
-                  <input type="text" id="targetPosition" required />
+              <!-- Etapa 2: Empresa y vacante -->
+              <section class="card wizard-step-panel" id="letterStep2" data-wizard-step="1" hidden>
+                <div class="flex-between wizard-step-header">
+                  <h2>Empresa destino y vacante</h2>
+                  <span class="wizard-step-badge" id="letterStepBadge1"></span>
                 </div>
-                <div class="form-group">
+                <p class="hint">Especifica la empresa, el cargo al que postulas y los datos del reclutador.</p>
+
+                <div class="form-columns">
+                  <div class="form-group">
+                    <label for="companyName">Empresa destino *</label>
+                    <input type="text" id="companyName" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="targetPosition">Puesto al que aplicas *</label>
+                    <input type="text" id="targetPosition" required />
+                  </div>
+                </div>
+
+                <div class="section-title">Datos del reclutador y vacante</div>
+                <div class="form-columns">
+                  <div class="form-group">
+                    <label for="recruiterName">Nombre del reclutador (opcional)</label>
+                    <input type="text" id="recruiterName" />
+                  </div>
+                  <div class="form-group">
+                    <label for="recruiterRole">Cargo (opcional)</label>
+                    <input type="text" id="recruiterRole" />
+                  </div>
+                </div>
+
+                <div class="form-group" style="margin-top: 12px;">
                   <label for="jobSource">¿Dónde viste la vacante?</label>
-                  <input type="text" id="jobSource" />
+                  <input type="text" id="jobSource" placeholder="Ej: LinkedIn, portal institucional, recomendación..." />
                 </div>
-              </div>
+              </section>
 
-              <div class="section-title">Formación académica</div>
-              <div class="form-columns">
+              <!-- Etapa 3: Formación y motivación -->
+              <section class="card wizard-step-panel" id="letterStep3" data-wizard-step="2" hidden>
+                <div class="flex-between wizard-step-header">
+                  <h2>Formación, experiencia y motivación</h2>
+                  <span class="wizard-step-badge" id="letterStepBadge2"></span>
+                </div>
+                <p class="hint">Etapa opcional: personaliza el cuerpo narrativo de la carta según el puesto.</p>
+
+                <div class="form-columns-3">
+                  <div class="form-group">
+                    <label for="career">Carrera</label>
+                    <input type="text" id="career" />
+                  </div>
+                  <div class="form-group">
+                    <label for="university">Universidad</label>
+                    <input type="text" id="university" />
+                  </div>
+                  <div class="form-group">
+                    <label for="specialty">Especialidad</label>
+                    <input type="text" id="specialty" />
+                  </div>
+                </div>
+
+                <div class="section-title">Contenido y propuesta de valor</div>
                 <div class="form-group">
-                  <label for="career">Carrera</label>
-                  <input type="text" id="career" />
+                  <label for="relevantExperience">Experiencia relevante / Proyecto</label>
+                  <textarea id="relevantExperience" rows="2"></textarea>
                 </div>
+
                 <div class="form-group">
-                  <label for="university">Universidad</label>
-                  <input type="text" id="university" />
+                  <label for="motivation">¿Qué te motiva de esta empresa?</label>
+                  <textarea id="motivation" rows="2"></textarea>
                 </div>
+
                 <div class="form-group">
-                  <label for="specialty">Especialidad</label>
-                  <input type="text" id="specialty" />
+                  <label for="valueProposition">¿Qué valor puedes aportar?</label>
+                  <textarea id="valueProposition" rows="2"></textarea>
+                </div>
+              </section>
+
+              <!-- Etapa 4: Competencias y guardado -->
+              <section class="card wizard-step-panel" id="letterStep4" data-wizard-step="3" hidden>
+                <div class="flex-between wizard-step-header">
+                  <h2>Habilidades destacadas y guardado <span id="letterSkillsCounter" class="counter">0 / 5</span></h2>
+                  <span class="wizard-step-badge" id="letterStepBadge3"></span>
+                </div>
+                <p class="hint">Selecciona hasta 5 competencias en total para destacar en tu carta y guarda los cambios.</p>
+
+                <p class="hint" style="margin-top:12px; font-weight: 600;">Habilidades técnicas</p>
+                <div id="letterTechChips" class="chip-group"></div>
+
+                <p class="hint" style="margin-top:12px; font-weight: 600;">Habilidades Personales</p>
+                <div id="letterSkillChips" class="chip-group"></div>
+
+                <div id="letterReviewSummary" class="letter-review-summary"></div>
+
+                <button id="saveLetterBtn" type="submit" class="btn btn-primary" style="width: 100%; margin-top: 14px;">Guardar carta</button>
+              </section>
+
+              <div class="wizard-nav-footer wizard-nav-footer--compact" id="letterWizardFooter">
+                <button id="letterPrevBtn" class="btn btn-secondary" type="button">← Anterior</button>
+                <span id="letterFooterHint" class="wizard-footer-hint"></span>
+                <div class="wizard-footer-right">
+                  <button id="letterSkipToSaveBtn" class="btn btn-secondary" type="button">Ir a guardar</button>
+                  <button id="letterNextBtn" class="btn btn-primary" type="button">Continuar →</button>
                 </div>
               </div>
-
-              <div class="section-title">Experiencia y motivación</div>
-              <div class="form-group">
-                <label for="relevantExperience">Experiencia relevante / Proyecto</label>
-                <textarea id="relevantExperience" rows="2"></textarea>
-              </div>
-
-              <div class="form-group">
-                <label for="motivation">¿Qué te motiva de esta empresa?</label>
-                <textarea id="motivation" rows="2"></textarea>
-              </div>
-
-              <div class="form-group">
-                <label for="valueProposition">¿Qué valor puedes aportar?</label>
-                <textarea id="valueProposition" rows="2"></textarea>
-              </div>
-
-              <button id="saveLetterBtn" type="submit" class="btn btn-primary" style="width: 100%; margin-top: 16px;">Guardar carta</button>
             </form>
-          </section>
-
-          <section class="card" style="margin-top:16px;">
-            <h2>Habilidades técnicas y personales <span class="counter">Máx: 5</span></h2>
-            <p class="hint">Selecciona hasta 5 en total para destacar en tu carta</p>
-
-            <p class="hint" style="margin-top:12px; font-weight: 600;">Habilidades técnicas</p>
-            <div id="letterTechChips" class="chip-group"></div>
-
-            <p class="hint" style="margin-top:12px; font-weight: 600;">Habilidades Personales</p>
-            <div id="letterSkillChips" class="chip-group"></div>
-
-          </section>
+          </div>
         </div>
 
         <div class="letter-preview-panel">
@@ -170,6 +209,7 @@
 
   <script src="/js/api.js?v=20261117c"></script>
   <script src="/js/ui.js?v=20261117c"></script>
-  <script src="/js/cartas.js?v=20261117c"></script>
+  <script src="/js/wizard-stepper.js?v=20261201_fase2"></script>
+  <script src="/js/cartas.js?v=20261201_fase2"></script>
 </body>
 </html>

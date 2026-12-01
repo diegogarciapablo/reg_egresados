@@ -80,19 +80,33 @@ documentacion/     <- documentacion tecnica oficial, arquitectura, modelo E-R, m
 
 ## 8. Despliegue con Docker
 
-El proyecto cuenta con dos entornos listos para usar:
+Configura el `.env` del destino y confirma la base PostgreSQL y el montaje persistente de multimedia que usará el despliegue.
+Para una actualización, realiza los pasos durante la ventana de despliegue antes de habilitar el nuevo backend.
+La imagen arranca la API directamente. El paso `npm run migrate` aplica las migraciones pendientes, incluida `015_banner_studio.sql`.
+La comprobación con `mkdir` y `test -w` usa el mismo usuario del backend y su montaje persistente.
 
-- **Equipo Local (Desarrollo):** Usa [`docker-compose.yml`](./docker-compose.yml), el cual levanta PostgreSQL 16 + pgAdmin 4 + backend en `:3000` + frontend Nginx en `http://localhost:8080`:
-  ```bash
-  cp .env.example .env
-  docker compose up --build -d
-  ```
+**Equipo local**
 
-- **Servidor VPS (Producción):** Usa [`docker-compose.vps.yml`](./docker-compose.vps.yml), optimizado con Nginx Alpine (`:8084`), Backend Node (`:3004`) y PostgreSQL Alpine con puertos aislados:
-  ```bash
-  cp .env.vps.example .env
-  sudo docker compose -f docker-compose.vps.yml up -d --build
-  ```
+```bash
+docker compose up -d --wait db
+docker compose build backend frontend
+docker compose run --rm --no-deps backend sh -ec 'mkdir -p backend/multimedia/banners && test -w backend/multimedia/banners'
+docker compose run --rm --no-deps backend npm run migrate
+docker compose up -d
+```
+
+**Servidor VPS**
+
+```bash
+docker compose -f docker-compose.vps.yml up -d --wait egresados2-db
+docker compose -f docker-compose.vps.yml build egresados2-backend egresados2-frontend
+docker compose -f docker-compose.vps.yml run --rm --no-deps egresados2-backend sh -ec 'mkdir -p backend/multimedia/banners && test -w backend/multimedia/banners'
+docker compose -f docker-compose.vps.yml run --rm --no-deps egresados2-backend npm run migrate
+docker compose -f docker-compose.vps.yml up -d
+```
+
+Si falla la comprobación de escritura, revisa los permisos del montaje `./backend/multimedia` para el usuario del contenedor antes de continuar.
+Tras arrancar, verifica los seis banners institucionales en la portada de una instalación nueva y abre Banner Studio con una cuenta administradora.
 
 Para ver la guía detallada de despliegue con solución de problemas y comandos de mantenimiento, consulta [**`documentacion/ARQUITECTURA_TECNOLOGIAS_Y_DESPLIEGUE.md`**](./documentacion/ARQUITECTURA_TECNOLOGIAS_Y_DESPLIEGUE.md).
 
@@ -100,5 +114,5 @@ Para ver la guía detallada de despliegue con solución de problemas y comandos 
 
 - Este backend usa **SQL parametrizado con el driver `pg`**, sin ORM, tal
   como se acordo.
-- El frontend (`public/`) y los tests (Vitest/Supertest) quedan pendientes
-  para una siguiente sesion.
+- Para ejecutar las pruebas unitarias de Banner Studio, usa
+  `node --test pruebas_desarrollo/banner-studio/validation.test.mjs`.

@@ -91,6 +91,8 @@ import { makeCommunityHelpController } from "./adapters/http/controllers/communi
 import { authRoutes } from "./adapters/http/routes/authRoutes.js";
 import { publicRoutes } from "./adapters/http/routes/publicRoutes.js";
 import { meRoutes } from "./adapters/http/routes/meRoutes.js";
+import { PgBannerRepository } from "./adapters/persistence/postgres/repositories/PgBannerRepository.js";
+import { bannerRoutes } from "./adapters/http/routes/bannerRoutes.js";
 import { adminRoutes } from "./adapters/http/routes/adminRoutes.js";
 import { voiceRoutes } from "./adapters/http/routes/voiceRoutes.js";
 import { communityHelpRoutes } from "./adapters/http/routes/communityHelpRoutes.js";
@@ -272,7 +274,12 @@ export function createApp() {
       credentials: true,
     })
   );
-  app.use(express.json({ limit: "50kb" }));
+  const normalJson = express.json({ limit: "50kb" });
+  const bannerJson = express.json({ limit: "256kb" });
+  app.use((req,res,next) => {
+    if (!req.path.startsWith("/api/banner-studio/admin/")) return normalJson(req,res,next);
+    return bannerJson(req,res,error => error ? res.status(error.status === 413 ? 413 : 400).json({error:"Solicitud de Banner Studio inválida o demasiado grande."}) : next());
+  });
   app.use(
     cookieSession({
       name: "session",
@@ -304,6 +311,7 @@ export function createApp() {
 
   // --- Rutas API ---
   app.use("/api/auth", authRoutes(authController));
+  app.use("/api/banner-studio", bannerRoutes(new PgBannerRepository(pool, withTransaction, auditLogRepository)));
   app.use("/api", publicRoutes({ directoryController, recommendationController, postgraduateController }));
   app.use("/api/me", meRoutes({ profileController, coverLetterController }));
   app.use("/api/notifications", notificationRoutes(notificationController));
@@ -313,6 +321,7 @@ export function createApp() {
 
   // --- Frontend estatico y rutas limpias SPA ---
   const frontendDir = path.join(__dirname, "..", "..", "frontend");
+  app.get("/", (req, res) => res.sendFile(path.join(frontendDir, "portada.html")));
   app.get("/directorio", (req, res) => res.sendFile(path.join(frontendDir, "index.html")));
   app.get("/fichapersonal", (req, res) => res.sendFile(path.join(frontendDir, "dashboard.html")));
   app.get("/perfil/:slug", (req, res) => res.sendFile(path.join(frontendDir, "perfil.html")));
@@ -321,6 +330,13 @@ export function createApp() {
   app.get("/comunidad", (req, res) => res.sendFile(path.join(frontendDir, "comunidad.html")));
   app.get("/comunidad/:id", (req, res) => res.sendFile(path.join(frontendDir, "comunidad.html")));
 
+  // Solo los documentos del módulo necesitan worker local y compilación WASM.
+  app.use((req, res, next) => {
+    // Se evita modificar la CSP global del sistema. El proxy Nginx también define esta política.
+    if (!["/banner-studio/studio.html", "/banner-studio/preview.html", "/portada.html"].includes(req.path)) return next();
+    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'");
+    next();
+  });
   app.use(express.static(frontendDir, { extensions: ["html"] }));
 
   app.use("/api", notFoundHandler);

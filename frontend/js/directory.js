@@ -243,21 +243,22 @@ function graduateCard(graduate) {
   
   const avatarContainer = el("div", { class: "graduate-avatar-container" });
   const avatarWrapper = el("div", { class: "graduate-avatar-wrapper" });
+  const showInitials = () => {
+    const initials = `${graduate.firstName?.[0] || ""}${graduate.lastName?.[0] || ""}`.toUpperCase();
+    avatarWrapper.replaceChildren(el("div", { class: "graduate-avatar-placeholder", text: initials || "?" }));
+  };
 
   if (graduate.photoUrl) {
-    avatarWrapper.appendChild(
-      el("img", {
-        class: "graduate-avatar",
-        src: graduate.photoUrl,
-        alt: `Foto de ${graduate.firstName} ${graduate.lastName}`,
-        loading: "lazy",
-      })
-    );
+    const image = el("img", {
+      class: "graduate-avatar",
+      src: graduate.photoUrl,
+      alt: `Foto de ${graduate.firstName} ${graduate.lastName}`,
+      loading: "lazy",
+    });
+    image.addEventListener("error", showInitials, { once: true });
+    avatarWrapper.appendChild(image);
   } else {
-    const initials = `${graduate.firstName?.[0] || ""}${graduate.lastName?.[0] || ""}`.toUpperCase();
-    avatarWrapper.appendChild(
-      el("div", { class: "graduate-avatar-placeholder", text: initials || "?" })
-    );
+    showInitials();
   }
   avatarContainer.appendChild(avatarWrapper);
 
@@ -560,15 +561,6 @@ function renderPaginationControls(paginationContainer, page, totalPages) {
 
 document.addEventListener("DOMContentLoaded", async () => {
   await renderTopbar();
-
-  const capDetails = document.getElementById("capabilitiesDetails");
-  if (capDetails) {
-    if (window.innerWidth <= 860) {
-      capDetails.removeAttribute("open");
-    } else {
-      capDetails.setAttribute("open", "");
-    }
-  }
 
   populateYearFilters();
   await loadTechnologiesFilter();

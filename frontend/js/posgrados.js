@@ -22,12 +22,16 @@ function formatProgramType(type) {
 
 function formatStatus(status) {
   switch (status) {
+    case "open":
     case "abierto":
       return { label: "Inscripciones Abiertas", cls: "abierto" };
+    case "coming_soon":
     case "proximo":
       return { label: "Próximo Inicio", cls: "proximo" };
+    case "in_progress":
     case "en_curso":
       return { label: "En Curso", cls: "proximo" };
+    case "closed":
     case "finalizado":
       return { label: "Concluido", cls: "finalizado" };
     default:

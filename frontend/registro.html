@@ -6,7 +6,7 @@
   <title>Crear cuenta - Registro de Graduados UAJMS</title>
   <link rel="icon" type="image/png" href="/assets/logo-informatica.png" />
   <link rel="apple-touch-icon" href="/assets/logo-informatica.png" />
-  <link rel="stylesheet" href="/css/styles.css?v=20261129_clean" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261201_fase2" />
 </head>
 <body>
   <header class="topbar" id="topbar"></header>
@@ -63,62 +63,84 @@
         </div>
       </aside>
 
-      <!-- Columna Derecha: Formulario de Registro -->
+      <!-- Columna Derecha: Formulario Asistido de Registro -->
       <section class="auth-split-form-col">
         <div class="auth-form-header">
           <h1>Crear cuenta de graduado</h1>
-          <p class="muted">Completa tus datos básicos para registrarte en la plataforma.</p>
+          <p class="muted">Completa tu registro en tres pasos sencillos para unirte al directorio.</p>
         </div>
 
         <div id="alertBox"></div>
 
-        <form id="registerForm">
-          <div class="form-columns">
-            <div class="form-group">
-              <label for="firstName">Nombres</label>
-              <input type="text" id="firstName" required placeholder="Ej: Juan Carlos" />
+        <div class="wizard-shell wizard-shell--auth" id="registroWizardShell">
+          <div id="registroWizardProgress"></div>
+          <nav id="registroStepperNav" aria-label="Pasos de registro"></nav>
+
+          <form id="registerForm" novalidate>
+            <!-- Etapa 1: Datos personales -->
+            <div class="wizard-step-panel is-active" id="registroStep1" data-wizard-step="0">
+              <div class="form-columns">
+                <div class="form-group">
+                  <label for="firstName">Nombres *</label>
+                  <input type="text" id="firstName" required placeholder="Ej: Juan Carlos" />
+                </div>
+                <div class="form-group">
+                  <label for="lastName">Apellidos *</label>
+                  <input type="text" id="lastName" required placeholder="Ej: Pérez García" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="graduationYear">Año de graduación *</label>
+                <select id="graduationYear" required>
+                  <option value="">Selecciona tu año de graduación</option>
+                </select>
+              </div>
             </div>
-            <div class="form-group">
-              <label for="lastName">Apellidos</label>
-              <input type="text" id="lastName" required placeholder="Ej: Pérez García" />
+
+            <!-- Etapa 2: Cuenta y acceso -->
+            <div class="wizard-step-panel" id="registroStep2" data-wizard-step="1" hidden>
+              <div class="form-group">
+                <label for="email">Correo electrónico *</label>
+                <input type="email" id="email" required placeholder="tu.correo@ejemplo.com" />
+                <div class="hint">Se utilizará para iniciar sesión y verificar tu cuenta institucional o personal.</div>
+              </div>
+
+              <div class="form-group">
+                <label for="password">Contraseña *</label>
+                <div class="password-input-wrapper">
+                  <input type="password" id="password" minlength="8" required placeholder="Mínimo 8 caracteres" />
+                  <button type="button" id="togglePasswordBtn" class="password-toggle-btn" aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                    <svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="display: none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                  </button>
+                </div>
+                <div class="hint">Mínimo 8 caracteres de seguridad.</div>
+              </div>
             </div>
-          </div>
 
-          <div class="form-group">
-            <label for="graduationYear">Año de graduación</label>
-            <select id="graduationYear" required>
-              <option value="">Selecciona tu año de graduación</option>
-            </select>
-          </div>
+            <!-- Etapa 3: Revisión y términos -->
+            <div class="wizard-step-panel" id="registroStep3" data-wizard-step="2" hidden>
+              <div class="auth-review-box" id="registroReviewBox"></div>
 
-          <div class="form-group">
-            <label for="email">Correo electrónico</label>
-            <input type="email" id="email" required placeholder="tu.correo@ejemplo.com" />
-          </div>
+              <div class="form-group terms-form-group">
+                <label class="terms-checkbox-label">
+                  <input type="checkbox" id="termsAccepted" class="terms-checkbox-input" required />
+                  <span class="terms-checkbox-text">
+                    He leído, entiendo y acepto los <a href="#" id="viewTermsLink" class="terms-link">Términos y Condiciones de la Red Alumni</a>
+                  </span>
+                </label>
+              </div>
 
-          <div class="form-group">
-            <label for="password">Contraseña</label>
-            <div class="password-input-wrapper">
-              <input type="password" id="password" minlength="8" required placeholder="Mínimo 8 caracteres" />
-              <button type="button" id="togglePasswordBtn" class="password-toggle-btn" aria-label="Mostrar contraseña" title="Mostrar contraseña">
-                <svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                <svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="display: none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-              </button>
+              <button id="registerSubmitBtn" type="submit" class="btn btn-primary btn-block">Crear mi cuenta</button>
             </div>
-            <div class="hint">Mínimo 8 caracteres de seguridad.</div>
-          </div>
 
-          <div class="form-group terms-form-group">
-            <label class="terms-checkbox-label">
-              <input type="checkbox" id="termsAccepted" class="terms-checkbox-input" required />
-              <span class="terms-checkbox-text">
-                He leído, entiendo y acepto los <a href="#" id="viewTermsLink" class="terms-link">Términos y Condiciones de la Red Alumni</a>
-              </span>
-            </label>
-          </div>
-
-          <button type="submit" class="btn btn-primary btn-block">Crear mi cuenta</button>
-        </form>
+            <div class="wizard-nav-footer wizard-nav-footer--compact" id="registroWizardFooter">
+              <button id="registroPrevBtn" class="btn btn-secondary" type="button">← Anterior</button>
+              <button id="registroNextBtn" class="btn btn-primary" type="button">Continuar →</button>
+            </div>
+          </form>
+        </div>
 
         <p class="hint" style="margin-top: 18px; text-align: center;">
           ¿Ya tienes cuenta? <a href="/login.html" style="font-weight: 600; color: var(--secondary);">Inicia sesión aquí</a>
@@ -129,6 +151,7 @@
 
   <script src="/js/api.js?v=20261117c"></script>
   <script src="/js/ui.js?v=20261117c"></script>
-  <script src="/js/registro.js?v=20261124_colores"></script>
+  <script src="/js/wizard-stepper.js?v=20261201_fase2"></script>
+  <script src="/js/registro.js?v=20261201_fase2"></script>
 </body>
 </html>
