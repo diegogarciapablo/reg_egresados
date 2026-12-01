@@ -1,36 +1,32 @@
 # Centro Oficial de Documentación del Proyecto
 
-**Plataforma Oficial: Red Alumni y Directorio de Graduados**  
+**Plataforma Oficial: Red Alumni, Directorio de Graduados, Posgrados, Comunidad y Banner Studio**  
 *Carrera de Ingeniería Informática — Universidad Autónoma Juan Misael Saracho (UAJMS, Yacuiba)*
 
 ---
 
-Esta carpeta constituye la **única fuente oficial de documentación técnica, operativa y de diseño** del sistema (toda la información histórica de la antigua carpeta `docs/` ha sido integrada aquí para evitar duplicidades).
+Esta carpeta constituye la **única fuente oficial de documentación técnica, operativa y de usuario** del sistema (actualizada a la **v1.6.0 — Diciembre 2026**, cubriendo las migraciones `001` a `015`).
 
-### 📚 Documentos Disponibles:
+### 📚 Documentos Disponibles
 
-1. **[Arquitectura del Sistema, Tecnologías, Estructura y Guía de Despliegue](file:///c:/Users/USUARIO/Desktop/archivos/proyectos/registro-egresados2/documentacion/ARQUITECTURA_TECNOLOGIAS_Y_DESPLIEGUE.md)**
-   * Stack tecnológico completo (Node.js 20+, Express, PostgreSQL 16, Nginx, Docker, Zod, Nodemailer).
-   * Arquitectura Limpia (Hexagonal) y diagrama Mermaid de flujo de capas y puertos.
-   * Diagnóstico de árbol de carpetas, nueva carpeta dedicada `frontend/css/` y reglas de seguridad para no romper rutas ni enlaces en producción.
-   * Configuración de variables de entorno (`.env`).
-   * Guía completa de despliegue en servidor VPS con DuckDNS, SSL y comandos de compilación limpia sin caché vieja (`--no-cache`).
-   * Estrategia de Posicionamiento Web (SEO) y URLs amigables con Slugs (`/perfil/:slug`).
+1. **[Arquitectura del Sistema, Tecnologías, Estructura y Guía de Despliegue](./ARQUITECTURA_TECNOLOGIAS_Y_DESPLIEGUE.md)**
+   * Stack tecnológico completo (Node.js 20+, Express, PostgreSQL 16, Nginx, Docker, Zod, Nodemailer, WASM `vtracer`).
+   * Arquitectura Limpia (Hexagonal) y diagrama Mermaid actualizado con Posgrados, Comunidad Alumni y Banner Studio.
+   * Árbol de directorios real, tabla de rutas limpias en Nginx/Express y política CSP aislada para Banner Studio.
+   * Configuración de `.env` y guía paso a paso de despliegue en equipo local y servidor VPS (incluyendo verificación de `backend/multimedia/banners` y migración `015_banner_studio.sql`).
 
-2. **[Modelo de Datos, Entidad-Relación y Referencia de API](file:///c:/Users/USUARIO/Desktop/archivos/proyectos/registro-egresados2/documentacion/MODELO_DATOS_Y_API.md)**
-   * Diagrama Entidad-Relación completo en Mermaid con 9 entidades principales, tablas intermedias y tipos enumerados.
-   * Diccionario de datos de tablas PostgreSQL, claves foráneas, restricciones y triggers.
-   * Referencia exhaustiva de endpoints de la API REST (autenticación, directorio público, perfil, cartas, notificaciones, administración y auditoría).
+2. **[Modelo de Datos, Entidad-Relación y Referencia de API](./MODELO_DATOS_Y_API.md)**
+   * Diagramas Entidad-Relación en Mermaid divididos por dominio: Núcleo & Posgrados (`001`–`013`), Comunidad Alumni & Voz del Egresado (`014`) y Banner Studio (`015`).
+   * Tipos `ENUM` y restricciones de integridad.
+   * Referencia completa de endpoints REST (`/api/auth`, `/api/graduates`, `/api/posgrados`, `/api/me`, `/api/voice`, `/api/community-help`, `/api/banner-studio`, `/api/notifications`, `/api/admin`).
 
-3. **[Manual de Usuario del Sistema](file:///c:/Users/USUARIO/Desktop/archivos/proyectos/registro-egresados2/documentacion/MANUAL_DE_USUARIO.md)**
-   * **Guía para el Visitante / Empresa:** Búsqueda en el directorio, filtros avanzados, visualización de fichas y canales de contacto directo.
-   * **Guía para el Graduado:** Registro, verificación de correo con insignia verde, edición de ficha personal, carga de foto encuadrada y certificados digitales, proyectos con URLs flexibles, solicitud de publicación y exportación de CV en PDF de 2 columnas.
-   * **Guía para el Administrador:** Moderación de fichas, gestión de usuarios, catálogos globales de habilidades y registro de auditoría (`audit_logs`).
+3. **[Manual de Usuario del Sistema](./MANUAL_DE_USUARIO.md)**
+   * **Visitante / Empresa:** Portada principal con navbar compartido, Directorio de Graduados y Catálogo de Posgrados (3 columnas centradas), consulta pública de Comunidad y Radiografía Laboral.
+   * **Graduado:** Registro y Mi Ficha multipaso, exportación de CV en PDF de 2 columnas, Cartas de Presentación y participación en Comunidad (propuestas votables, foro Q&A y buzón).
+   * **Administrador:** Gestión de **Portada (Banner Studio)** desde `Gestión ▾`, triaje de Comunidad, Posgrados con difusión masiva, moderación circular de fichas, catálogos y auditoría (`audit_logs`).
 
-4. **[Historial de Versiones — Diego García Pablo](file:///c:/Users/USUARIO/Desktop/archivos/proyectos/registro-egresados2/documentacion/HISTORIAL_VERSIONES_DIEGO_GARCIA.md)**
-   * Bitácora cronológica de módulos y funcionalidades desarrolladas: Arquitectura limpia, integración PostgreSQL, autenticación, servicio SMTP, suite de auditoría, exportación de CV, moderación circular, notificaciones y validación de URLs flexibles con toasts en rojo.
-   * Planificación de arquitectura técnica para la **v1.4.0 (Módulo de Posgrados depurado y Slugs Amigables)**.
+4. **[Historial de Versiones — Diego García Pablo](./HISTORIAL_VERSIONES_DIEGO_GARCIA.md)**
+   * Bitácora cronológica de entregas hasta la **v1.6.0** (Arquitectura Hexagonal, CV PDF, Moderación, Auditoría, Posgrados, Comunidad Alumni & Voz del Egresado, integración de navbar en portada y ajuste de grillas de 3 columnas).
 
-5. **[Historial de Versiones — Fernando Cruz](file:///c:/Users/USUARIO/Desktop/archivos/proyectos/registro-egresados2/documentacion/HISTORIAL_VERSIONES_FERNANDO_CRUZ.md)**
-   * Bitácora cronológica de módulos y funcionalidades desarrolladas: Rediseño visual con la paleta oficial UAJMS (`#7A1F2B`, `#14213D`), adaptación responsiva completa para móviles y tablets, y actualización de nomenclatura institucional de "Egresados" a "Graduados".
-   * Planificación de diseño visual y responsivo para la **v1.4.0 (Módulo de Posgrados y Tarjetas Sociales SEO)**.
+5. **[Historial de Versiones — Fernando Cruz](./HISTORIAL_VERSIONES_FERNANDO_CRUZ.md)**
+   * Bitácora cronológica de entregas hasta la **v1.5.0** (Identidad UAJMS, Responsive, Nomenclatura de Graduados, Portada Cinematográfica, Banner Studio con migración `015`, Asistentes Multipaso y rediseño de Comunidad).

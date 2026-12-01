@@ -6,72 +6,54 @@
 ---
 
 ## Resumen de Responsabilidades Principales
-Diego García Pablo ha liderado el diseño de la **arquitectura limpia del sistema**, la **lógica del backend (casos de uso, persistencia y seguridad)**, la **integración con base de datos PostgreSQL**, el **servicio de correos SMTP y notificaciones**, la **suite de auditoría de seguridad**, la **gestión de archivos multimedia**, el **módulo de exportación de CV en PDF de 2 columnas** y las **mejoras interactivas avanzadas del Frontend** (tarjetas Framer, validaciones y toasts con detección de campo erróneo).
+Diego García Pablo ha liderado el diseño de la **arquitectura limpia del sistema**, la **lógica del backend (casos de uso, persistencia PostgreSQL y seguridad)**, el **servicio de correos SMTP y notificaciones**, la **suite de auditoría de seguridad**, la **gestión de archivos multimedia**, los módulos de **Posgrados**, **Comunidad Alumni & Voz del Egresado**, la **exportación de CV en PDF de 2 columnas** y la **integración final del navbar institucional en la portada y balanceo de grillas**.
 
 ---
 
 ## Registro Cronológico de Versiones y Módulos Desarrollados
 
-### Versión 1.4.0 (En Planificación) — Módulo de Posgrados, Slugs Amigables y Optimización SEO
-* **Módulo de Posgrados para Ingeniería Informática (Esquema Depurado):**
-  - Modelado relacional simplificado de la tabla `postgraduate_programs` (removiendo campos financieros y redundantes para una administración más ágil): título, slug, tipo, modalidad virtual, descripción, objetivos, duración, carga horaria, créditos, horarios, fechas, requisitos, WhatsApp y enlace a brochure.
-  - **Carga de Imágenes por Separado:** Persistencia desacoplada para afiche de portada (`cover`), afiches temáticos de módulos (`module`), docentes (`teacher`) y convocatorias (`flyer`).
-  - **Canales de Interés Dual:** Botón principal de WhatsApp para consultas directas y botón secundario a formulario/página externa de pre-registro (`external_registration_url`).
-  - **Tags de Tecnologías / Skills:** Vinculación de tecnologías del catálogo institucional al curso (`postgraduate_program_technologies`).
-  - **Difusión Masiva con Notificaciones:** Botón exclusivo para que el administrador emita una notificación masiva (interna y por correo) alertando a todos los graduados sobre el nuevo programa.
-* **URLs Amigables con Slugs de Perfil (`/perfil/:slug`):**
-  - Implementación de la columna `slug` en la tabla `graduates` para generar URLs personalizadas e intuitivas (ej: `https://alumniinformaticayacuiba.duckdns.org/perfil/diegogarciapablo`).
-  - Soporte dual en la API (`findByRegistrationCodeOrSlug`) para mantener 100% de compatibilidad hacia atrás con enlaces previos basados en código.
-* **Paquete de Posicionamiento Web (SEO) Integral:**
-  - Configuración de reglas de reescritura en Nginx (`rewrite ^/perfil/.*$ /perfil.html last`).
-  - Generación de meta etiquetas dinámicas para Open Graph y Twitter Cards (previsualización elegante con foto y cargo al compartir en WhatsApp o LinkedIn).
-  - Datos estructurados Schema.org en formato JSON-LD (`Person` para graduados y `Course` para posgrados).
-  - Configuración de `robots.txt` y endpoint dinámico para `sitemap.xml`.
+### Versión 1.6.0 — 1 Diciembre 2026 (Integración de Portada, Navbar Compartido y Grillas de 3 Columnas)
+* **Integración del Navbar Compartido en la Portada Principal (`fa4f096`):**
+  - Integración del componente reutilizable `<header class="topbar" id="topbar">` (`ui.js`) en `portada.html` con inicialización segura compatible con la CSP estricta (sin scripts inline).
+  - Incorporación del enlace **`Inicio`** (`/`) y ajuste de `normalizeInternalUrl("/")` para que el logotipo institucional apunte a la nueva portada principal mientras `Directorio` dirige a `/directorio`.
+  - Ajuste del punto de quiebre responsive del topbar a `1080px` y compactación fluida (`1081px–1260px`) para evitar desbordamientos en cuentas de administrador.
+* **Acceso Directo a Banner Studio en `Gestión ▾`:**
+  - Inclusión de **`Portada (Banner Studio)`** (`/admin.html?entity=banners`) en el menú desplegable administrativo de `ui.js`, visible exclusivamente para usuarios con rol `admin`.
+* **Restauración de Grillas Centradas de 3 Columnas (`/directorio` y `/posgrados`):**
+  - Ajuste de `main.container` (`max-width: 1140px`, centrado) y cuadrículas de 3 columnas en escritorio (2 en tablet, 1 en móvil) alineadas con la paginación de 9 elementos por página.
+* **Actualización Integral de la Documentación Técnica y de Usuario:**
+  - Sincronización de arquitectura, modelo E-R (migraciones 001–015), referencia de API, manual de usuario e historiales de versiones.
 
-### Versión 1.3.0 — Noviembre 2026 (Actualizaciones Recientes)
-* **Validación Flexible de URLs sin SSL en Proyectos:**
-  - Adaptación del esquema Zod en backend (`schemas.js`) para admitir URLs con `http://` (servidores locales, pruebas sin certificado SSL), direcciones IP con puertos (`http://192.168.1.10:8080`) y dominios directos (`github.com/usuario/proyecto`).
-  - Actualización de inputs en el frontend a `type="text"` para evitar bloqueos del navegador.
-* **Sistema de Notificaciones Toast en Rojo con Detección de Campo Erróneo:**
-  - Creación del formateador de errores `formatZodError` y mapeador `FIELD_LABELS_ES` en el backend, traduciendo nombres técnicos de Zod a mensajes legibles en español.
-  - Implementación de `notifySaveError` en `dashboard.js`, disparando toasts en rojo carmesí institucional (`#C8102E` / `#fef2f2`) que señalan con exactitud qué campo está fallando (ej: *Campo con error: Proyectos #1 (URL del proyecto)*).
+### Versión 1.5.0 — 30 Noviembre 2026 (Módulo Comunidad Alumni & Voz del Egresado)
+* **Migración `014_community_and_voice.sql` y API Completa (`c40502a`):**
+  - **Propuestas y Barómetro de Votación Semanal (`/api/voice/proposals`):** Votación recurrente cada 7 días por propuesta para medir interés estudiantil/alumni, con notificación automática a los participantes cuando la administración marca una propuesta como `implemented`.
+  - **Foro de Ayuda Técnica Permanente Q&A (`/api/community-help/*`):** Consultas y respuestas 100% dentro de la plataforma (sin caducidad ni enlaces externos), con insignias de **Correo Verificado** y **Docente** (`is_faculty`), y opción para que el autor marque las respuestas útiles (estilo StackOverflow).
+  - **Buzón de Opiniones y Pulso de la Carrera (`/api/voice/suggestions`, `/api/voice/pulse`):** Calificación en 5 dimensiones (1–5 estrellas), opción anónima y rate limiter diario aplicado estrictamente a `POST /suggestions`.
+  - **Radiografía Laboral Pasiva (`/api/voice/radiography`):** Métricas agregadas de inserción en TI (`it_relation`, `non_it_reason`), tiempo hasta el primer empleo (usando `graduation_month`), top roles y tecnologías con regla de privacidad **k-anonimato (≥ 5 perfiles)**.
+  - **Pestaña de Gestión Admin (`/comunidad?tab=gestion`):** Triaje de sugerencias, respuestas oficiales y modal para promover sugerencias a propuestas votables.
+  - **Corrección de Elegibilidad y Repositorio:** Carga completa de `technologies` y `soft_skills` en `PgGraduateRepository` y exención de barrera del 40% para administradores.
 
-### Versión 1.2.0 — Noviembre 2026 (Diseño Framer y Sincronización)
-* **Rediseño de Tarjetas de Perfil con Estilo Framer:**
-  - Reestructuración de tarjetas en el directorio público con microinteracciones, distribución limpia de datos, pills de habilidades por especialidad y badges de estado.
-* **Volúmenes Vinculados en Docker Compose:**
-  - Configuración de volúmenes en `docker-compose.vps.yml` para sincronización directa entre repositorio y contenedores en caliente.
-* **Recuperación de Contraseñas por Correo Electrónico:**
-  - Generación de tokens seguros y envío de enlaces de restablecimiento con caducidad temporal a través de Nodemailer.
-  - Vistas `recuperar-password.html` y `restablecer-password.html` sincronizadas con la URL dinámica del entorno (`FRONTEND_URL`).
+### Versión 1.4.0 — 29 Noviembre 2026 (Módulo de Posgrados, Slugs Amigables y Documentación)
+* **Migración `013_postgraduate_programs_and_slugs.sql` (`8a404d5`):**
+  - Modelado relacional de `postgraduate_programs`, `postgraduate_program_images` (portada, módulos, docentes, flyers) y `postgraduate_program_technologies`.
+  - Canales de interés duales (WhatsApp directo + URL externa de pre-registro) y difusión masiva con notificaciones internas/correo desde administración.
+  - **URLs Amigables con Slugs (`/perfil/:slug` y `/posgrados/:slug`):** Soporte dual por `slug` y código/UUID manteniendo compatibilidad hacia atrás.
+  - **Reorganización CSS y Centro Oficial de Documentación (`documentacion/`):** Separación modular de hojas de estilo en `frontend/css/` y consolidación de manuales técnicos.
+
+### Versión 1.3.0 — Noviembre 2026 (URLs Flexibles y Toasts con Identificación de Campo)
+* **Validación Flexible de URLs sin SSL en Proyectos (`c567ee7`):** Soporte de `http://`, IPs locales y dominios directos en Zod (`schemas.js`).
+* **Notificaciones Toast en Rojo con Campo Exacto:** Formateador `formatZodError` + `FIELD_LABELS_ES` en backend y `notifySaveError` en frontend.
+
+### Versión 1.2.0 — Noviembre 2026 (Diseño Framer y Sincronización Docker)
+* **Rediseño de Tarjetas de Perfil Estilo Framer (`e404eea`)** y vinculación de volúmenes en Docker Compose (`caf0152`).
+* **Recuperación de Contraseñas por Correo Electrónico (`55a8936`):** Tokens criptográficos temporales y vistas dedicadas sincronizadas con `FRONTEND_URL`.
 
 ### Versión 1.1.0 — Noviembre 2026 (Auditoría, Términos y Moderación Circular)
-* **Suite de Auditoría Integral (`audit_logs`):**
-  - Creación de tabla y repositorio de logs de auditoría en PostgreSQL para rastreo de operaciones críticas (inicios de sesión, cambios de perfil, moderación de fichas y bajas).
-  - Scripts de auditoría de seguridad SAST y análisis de dependencias en `pruebas_desarrollo/`.
-* **Flujo de Moderación Circular de Fichas:**
-  - Transiciones de estado de ficha: `draft` (borrador) ➔ `pending_review` (pendiente) ➔ `approved` (aprobado y publicado) ➔ `observed` (observado con retroalimentación).
-  - Desbloqueo automático de publicación al editar cualquier campo y botón de guardado global unificado.
-* **Sistema de Notificaciones Reactivas:**
-  - Contador reactivo de notificaciones en la campana del topbar con menú desplegable e integración con correo electrónico.
-* **Modal Adaptativo de Términos y Condiciones:**
-  - Modal con scroll interno y aceptación obligatoria en registro y primer acceso.
-* **Verificación de Correo Electrónico con Insignia Verde:**
-  - Generación de token criptográfico de verificación enviado por email.
-  - Despliegue de insignia verde de confianza institucional en fichas verificadas.
+* **Suite de Auditoría Integral (`audit_logs`):** Migración 011 y scripts de auditoría SAST en `pruebas_desarrollo/`.
+* **Moderación Circular, Notificaciones Reactivas, Términos Adaptativos y Verificación de Correo con Insignia Verde.**
 
 ### Versión 1.0.0 — Noviembre 2026 (Exportación de CV y Catálogos Avanzados)
-* **Generador de Currículum Vitae Moderno de 2 Columnas (`cv-exporter.js`):**
-  - Maquetación ejecutiva orientada a impresión estándar (formato carta/A4) y exportación limpia a PDF directamente desde el navegador, aislando estilos para no interferir con otras vistas.
-* **Gestión y Catálogo de Idiomas:**
-  - Incorporación de tabla de idiomas con niveles de dominio (A1 a C2) y vinculación con la ficha profesional.
-* **Carga de Certificados Digitales con Respaldo en Archivo:**
-  - Almacenamiento de archivos PDF e imágenes de certificados en el servidor mediante Multer, con enlace seguro de descarga y visualización.
-* **Formatos de Fecha Flexibles en Experiencia Laboral:**
-  - Selector dual (Día/Mes/Año o Mes/Año) con validación estricta para evitar que la fecha fin sea previa a la fecha inicio.
+* **Generador de Currículum Vitae de 2 Columnas (`cv-exporter.js`)**, catálogo de idiomas, certificados digitales con archivo adjunto y formatos flexibles de fecha en experiencia laboral.
 
 ### Versión 0.1.0 a 0.5.0 — Octubre - Noviembre 2026 (Fundación y Arquitectura)
-* **Arquitectura Hexagonal:** Implementación de carpetas `adapters/`, `application/`, `domain/`, `config/` y `shared/`.
-* **Modelado Entidad-Relación Inicial:** Tablas `users`, `graduates`, `technologies`, `soft_skills`, `projects`, `experiences`, `cover_letters`, `recommendations`.
-* **Autenticación Basada en Sesión Segura:** Cookies HttpOnly con firma criptográfica y rate limiting.
-* **Semillas de Datos Iniciales y Pruebas:** Generación de scripts `seed.js`, `seed_admin.js` y `seed_more_profiles.js` con datos representativos de graduados de Yacuiba.
+* **Arquitectura Hexagonal**, esquema PostgreSQL inicial, autenticación por cookies firmadas HttpOnly, rate limiting y scripts semilla de desarrollo.

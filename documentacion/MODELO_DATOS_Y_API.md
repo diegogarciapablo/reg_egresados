@@ -1,15 +1,15 @@
 # Modelo de Datos, Entidad-Relación y Referencia de API
 
-**Plataforma Oficial: Red Alumni y Directorio de Graduados**  
+**Plataforma Oficial: Red Alumni, Directorio de Graduados, Posgrados, Comunidad y Banner Studio**  
 *Carrera de Ingeniería Informática — Universidad Autónoma Juan Misael Saracho (UAJMS, Yacuiba)*
 
 ---
 
-## 1. Modelo Entidad-Relación (Base de Datos PostgreSQL)
+## 1. Modelo Entidad-Relación (Base de Datos PostgreSQL 16)
 
-La base de datos relacional (`egresados_db`) utiliza la extensión criptográfica `pgcrypto` para identificadores primarios `UUID` (`gen_random_uuid()`), garantizando unicidad y seguridad.
+La base de datos relacional (`egresados_db`) se construye mediante **15 migraciones SQL versionadas** (`001_initial_schema.sql` hasta `015_banner_studio.sql`), usando la extensión `pgcrypto` (`gen_random_uuid()`) y restricciones estrictas de integridad referencial.
 
-### 1.1. Diagrama Entidad-Relación Completo (Mermaid)
+### 1.1. Núcleo de Usuarios, Graduados, Posgrados y Auditoría (Migraciones 001–013)
 
 ```mermaid
 erDiagram
@@ -28,268 +28,314 @@ erDiagram
   graduates ||--o{ recommendations : "1:N recibe"
   graduates ||--o{ cover_letters : "1:N redacta"
   cover_letters ||--o{ cover_letter_technologies : "destaca"
-  technologies ||--o{ cover_letter_technologies : "incluida en"
   cover_letters ||--o{ cover_letter_soft_skills : "destaca"
-  soft_skills ||--o{ cover_letter_soft_skills : "incluida en"
+  postgraduate_programs ||--o{ postgraduate_program_images : "1:N galería"
+  postgraduate_programs ||--o{ postgraduate_program_technologies : "etiqueta"
+  technologies ||--o{ postgraduate_program_technologies : "vinculada a"
 
   users {
     uuid id PK
-    varchar email UK "LOWER(email)"
+    varchar email UK
     text password_hash
-    user_role role "DEFAULT 'graduate' ('graduate' | 'admin')"
-    boolean is_active "DEFAULT true"
-    boolean is_verified "DEFAULT false"
+    user_role role "graduate | admin"
+    boolean is_active
+    boolean email_verified
     varchar verification_token
     varchar reset_token
     timestamptz reset_token_expires_at
     timestamptz terms_accepted_at
-    timestamptz last_login_at
     timestamptz created_at
-    timestamptz updated_at
   }
 
   graduates {
     uuid id PK
-    uuid user_id FK, UK "ON DELETE CASCADE"
-    varchar registration_code UK "Ej: EGR-2026-6703"
-    varchar slug UK "ej: diegogarciapablo"
+    uuid user_id FK, UK
+    varchar registration_code UK
+    varchar slug UK
     varchar first_name
     varchar last_name
     varchar current_role
-    smallint graduation_year "CHECK 1950..2100"
-    varchar professional_summary
+    smallint graduation_year "1950..2100"
+    smallint graduation_month "1..12 (Mig 014)"
+    boolean is_faculty "Distintivo docente (Mig 014)"
+    text professional_summary
     varchar phone
     varchar personal_email
     varchar institutional_email
+    jsonb professional_links
     text photo_url
-    text github_url
-    text linkedin_url
-    text portfolio_url
-    profile_visibility visibility "DEFAULT 'private' ('public' | 'private')"
-    moderation_status moderation_status "DEFAULT 'draft' ('draft' | 'pending_review' | 'approved' | 'observed')"
-    text moderation_notes
-    boolean is_active "DEFAULT true"
-    timestamptz created_at
-    timestamptz updated_at
-  }
-
-  technologies {
-    uuid id PK
-    varchar name UK
-    varchar slug UK
-    varchar category "frontend | backend | devops | database | mobile | other"
-    boolean is_active "DEFAULT true"
-  }
-
-  graduate_technologies {
-    uuid graduate_id PK, FK "ON DELETE CASCADE"
-    uuid technology_id PK, FK "ON DELETE RESTRICT"
-    smallint proficiency "CHECK 1..5"
-    smallint display_order "DEFAULT 0"
-  }
-
-  soft_skills {
-    uuid id PK
-    varchar name UK
-    varchar slug UK
-    boolean is_active "DEFAULT true"
-  }
-
-  graduate_soft_skills {
-    uuid graduate_id PK, FK "ON DELETE CASCADE"
-    uuid soft_skill_id PK, FK "ON DELETE RESTRICT"
-    smallint display_order "DEFAULT 0"
-  }
-
-  languages {
-    uuid id PK
-    varchar code UK "es, en, pt, fr..."
-    varchar name UK "Español, Inglés..."
-    boolean is_active "DEFAULT true"
-  }
-
-  graduate_languages {
-    uuid graduate_id PK, FK "ON DELETE CASCADE"
-    uuid language_id PK, FK "ON DELETE RESTRICT"
-    varchar level "basico | intermedio | avanzado | nativo"
-  }
-
-  projects {
-    uuid id PK
-    uuid graduate_id FK "ON DELETE CASCADE"
-    varchar title
-    text description
-    text url
-    text repository_url
-    smallint display_order "DEFAULT 0"
-    boolean is_active "DEFAULT true"
-    timestamptz created_at
-    timestamptz updated_at
+    profile_visibility visibility "public | link_only | private"
+    moderation_status moderation_status "draft | pending_review | approved | observed"
+    text moderation_observations
+    boolean is_active
   }
 
   experiences {
     uuid id PK
-    uuid graduate_id FK "ON DELETE CASCADE"
+    uuid graduate_id FK
     varchar position
     varchar organization
     varchar category "work | academic | pre_graduate"
+    experience_it_relation it_relation "software_it | related | other (Mig 014)"
+    non_it_reason non_it_reason "Motivo fuera de TI (Mig 014)"
     date start_date
-    date end_date "CHECK end_date >= start_date"
-    boolean is_current "DEFAULT false"
+    date end_date
+    varchar date_format "day | month"
+    boolean is_current
     text description
-    smallint display_order "DEFAULT 0"
-    boolean is_active "DEFAULT true"
   }
 
-  certificates {
+  postgraduate_programs {
     uuid id PK
-    uuid graduate_id FK "ON DELETE CASCADE"
-    varchar formation_type "doctorate | master | specialty | diploma | bachelor | courses | other"
     varchar title
-    varchar issuer
-    date issue_date
-    text credential_url
+    varchar slug UK
+    varchar program_type "diploma | master | specialty | course | short_course"
+    varchar modality
+    text description
+    text objective
+    varchar duration_text
+    integer academic_hours
+    integer credits
+    varchar schedule_info
+    date start_date
+    date enrollment_deadline
+    text requirements
+    varchar whatsapp_number
+    text external_registration_url
+    varchar contact_email
+    text brochure_pdf_url
+    varchar status "open | coming_soon | in_progress | closed"
+    boolean is_active
+  }
+
+  postgraduate_program_images {
+    uuid id PK
+    uuid program_id FK
+    varchar image_category "cover | module | teacher | flyer | gallery"
     text file_url
     varchar file_name
-    smallint display_order "DEFAULT 0"
-    boolean is_active "DEFAULT true"
-    timestamptz created_at
-    timestamptz updated_at
+    varchar caption
+    smallint display_order
   }
+```
 
-  recommendations {
-    uuid id PK
-    uuid graduate_id FK "ON DELETE CASCADE"
-    varchar author_name
-    varchar author_role
-    text message
-    varchar status "DEFAULT 'pending' ('pending' | 'published' | 'rejected')"
-    boolean is_active "DEFAULT true"
-    timestamptz created_at
-  }
+### 1.2. Comunidad Alumni, Voz del Egresado y Ayuda Técnica (Migración 014)
 
-  cover_letters {
-    uuid id PK
-    uuid graduate_id FK "ON DELETE CASCADE"
-    varchar full_name
-    varchar city_country
-    varchar phone
-    varchar email
-    varchar sending_city
-    date sending_date
-    varchar recruiter_name
-    varchar recruiter_role
-    varchar company_name
-    varchar target_position
-    varchar job_source
-    varchar career
-    varchar university
-    varchar specialty
-    text relevant_experience
-    text motivation
-    text value_proposition
-    varchar status "DEFAULT 'draft' ('draft' | 'archived')"
-    boolean is_active "DEFAULT true"
-    timestamptz created_at
-    timestamptz updated_at
-  }
+```mermaid
+erDiagram
+  users ||--o{ career_suggestions : "envía (opcional si anónimo)"
+  career_suggestions ||--o{ community_proposals : "escala a propuesta"
+  community_proposals ||--o{ proposal_votes : "1:N votos semanales"
+  users ||--o{ proposal_votes : "emite apoyo"
+  graduates ||--o{ community_help_requests : "publica consulta"
+  community_help_requests ||--o{ community_help_answers : "1:N respuestas"
+  graduates ||--o{ community_help_answers : "responde"
+  community_help_requests ||--o{ community_help_technologies : "etiqueta"
+  technologies ||--o{ community_help_technologies : "asociada"
 
-  audit_logs {
+  career_suggestions {
     uuid id PK
-    uuid user_id FK "ON DELETE SET NULL"
-    varchar action
-    varchar entity
-    uuid entity_id
-    text details
-    varchar ip_address
+    uuid user_id FK "NULL si anónimo"
+    boolean is_anonymous
+    varchar category
+    smallint aspect_curriculum "1..5"
+    smallint aspect_faculty "1..5"
+    smallint aspect_internships "1..5"
+    smallint aspect_facilities "1..5"
+    smallint aspect_admin_processes "1..5"
+    text what_to_keep
+    text what_to_change
+    boolean wants_response
+    varchar contact_email
+    suggestion_status status "received | in_review | scaled_proposal | not_viable"
+    text admin_notes
+    text rejection_reason
     timestamptz created_at
   }
 
-  notifications {
+  community_proposals {
     uuid id PK
-    uuid user_id FK "ON DELETE CASCADE"
+    uuid origin_suggestion_id FK
     varchar title
-    text message
-    varchar type "info | success | warning | danger"
-    varchar link_url
-    boolean is_read "DEFAULT false"
+    text description
+    varchar category
+    varchar viability_tag
+    proposal_status status "open | in_review | planned | in_progress | implemented | discarded"
+    integer votes_count
+    text official_response
+    timestamptz official_response_at
+    timestamptz implemented_at
+  }
+
+  proposal_votes {
+    uuid id PK
+    uuid proposal_id FK
+    uuid user_id FK
+    timestamptz created_at "1 voto por usuario cada 7 días"
+  }
+
+  community_help_requests {
+    uuid id PK
+    uuid graduate_id FK
+    varchar title
+    text description
+    varchar category
+    boolean is_resolved
+    uuid accepted_answer_id
+    integer answers_count
+    integer views_count
     timestamptz created_at
+  }
+
+  community_help_answers {
+    uuid id PK
+    uuid request_id FK
+    uuid graduate_id FK
+    text content
+    boolean is_accepted
+    timestamptz created_at
+  }
+```
+
+### 1.3. Portada Cinematográfica y Banner Studio (Migración 015)
+
+```mermaid
+erDiagram
+  banners ||--o{ banner_revisions : "draft / published"
+  banner_revisions ||--o{ banner_media_usage : "referencia variantes"
+  banner_media ||--o{ banner_media_variants : "desktop / tablet / mobile"
+  banner_media_variants ||--o{ banner_media_usage : "usada en slot"
+  users ||--o{ banners : "crea / actualiza"
+  users ||--o{ banner_media : "sube recursos"
+
+  banners {
+    varchar id PK "Ej: alumni, empleos, empresas..."
+    boolean active
+    integer display_order
+    integer version "Bloqueo optimista"
+    uuid created_by FK
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+
+  banner_revisions {
+    varchar banner_id PK, FK
+    varchar kind PK "draft | published"
+    integer schema_version
+    jsonb configuration "Capas, texto, encuadre y CTAs"
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+
+  banner_media {
+    uuid id PK
+    varchar name
+    jsonb metadata
+    uuid created_by FK
+    timestamptz created_at
+  }
+
+  banner_media_variants {
+    uuid id PK
+    uuid media_id FK
+    varchar variant "original | desktop | tablet | mobile | svg"
+    varchar storage_key UK "hash.(webp|png|jpg|svg)"
+    varchar mime_type
+    bigint byte_size
+    integer width
+    integer height
+    boolean publishable
+  }
+
+  banner_media_usage {
+    varchar banner_id PK, FK
+    varchar revision_kind PK, FK
+    varchar slot PK "main:desktop, graphic:..."
+    uuid variant_id FK "ON DELETE RESTRICT"
+  }
+
+  banner_settings {
+    smallint id PK "CHECK id = 1"
+    integer version "Bloqueo optimista"
+    boolean autoplay
+    integer interval_ms "1000..120000"
+    jsonb configuration
+    uuid updated_by FK
   }
 ```
 
 ---
 
-## 2. Tipos Enumerados (`ENUM`) y Restricciones
-1. **`user_role`**: `'graduate'` (usuario graduado), `'admin'` (administrador).
-2. **`profile_visibility`**: `'public'` (visible en directorio), `'private'` (restringido al graduado y administración).
-3. **`moderation_status`**:
-   - `'draft'`: Ficha en edición por el graduado.
-   - `'pending_review'`: Enviada a revisión tras clic en *"Guardar y solicitar revisión para publicar"*.
-   - `'approved'`: Aprobada por el administrador y publicada en el directorio.
-   - `'observed'`: Observada por el administrador con notas correctivas para el graduado.
+## 2. Tipos Enumerados (`ENUM`) Principales
+1. **`user_role`**: `'graduate'`, `'admin'`.
+2. **`profile_visibility`**: `'public'`, `'link_only'`, `'private'`.
+3. **`moderation_status`**: `'draft'`, `'pending_review'`, `'approved'`, `'observed'`.
+4. **`experience_it_relation`** *(Mig. 014)*: `'software_it'`, `'related'`, `'other'`.
+5. **`non_it_reason`** *(Mig. 014)*: `'few_local_jobs'`, `'better_salary'`, `'other_interests'`, `'migration'`, `'other'`.
+6. **`suggestion_status`** *(Mig. 014)*: `'received'`, `'in_review'`, `'scaled_proposal'`, `'not_viable'`.
+7. **`proposal_status`** *(Mig. 014)*: `'open'`, `'in_review'`, `'planned'`, `'in_progress'`, `'implemented'`, `'discarded'`.
 
 ---
 
 ## 3. Referencia Completa de Endpoints de la API REST
 
-Todas las respuestas de error siguen el formato estandarizado `{ "error": "Mensaje legible", "details": ... }`. Las peticiones autenticadas viajan mediante cookies de sesión firmadas HTTP-only.
+Todas las respuestas de error siguen el formato `{ "error": "Mensaje legible", "details": ... }`. Las sesiones autenticadas utilizan cookies HTTP-only firmadas.
 
 ### 3.1. Autenticación y Cuentas (`/api/auth`)
-* `POST /api/auth/register`: Registro de nuevo graduado (nombres, apellidos, correo, contraseña, año de titulación, aceptación de términos).
-* `POST /api/auth/login`: Inicio de sesión (con rate limit anti fuerza bruta).
-* `GET /api/auth/me`: Retorna la sesión del usuario actual y su rol (`graduate` / `admin`).
-* `POST /api/auth/logout`: Destrucción segura de cookie de sesión.
-* `POST /api/auth/change-password`: Cambio de contraseña autenticado (requiere contraseña actual).
-* `POST /api/auth/request-verification`: Envío de enlace de verificación de correo vía SMTP.
-* `GET /api/auth/verify-email?token=...`: Validación del token de correo e insignia verde.
-* `POST /api/auth/request-password-reset`: Solicitud de restablecimiento de contraseña por email.
-* `POST /api/auth/reset-password`: Restablecimiento de contraseña con token criptográfico.
+* `POST /api/auth/register`: Registro de nuevo graduado (validación Zod + aceptación de términos).
+* `POST /api/auth/login`: Inicio de sesión (rate limit: 20/15min).
+* `GET /api/auth/me`: Retorna la sesión activa (`user`) y su rol.
+* `POST /api/auth/logout`: Cierre de sesión.
+* `POST /api/auth/change-password`: Cambio de contraseña autenticado.
+* `POST /api/auth/request-verification` / `GET /api/auth/verify-email?token=...`: Verificación de correo e insignia verde.
+* `POST /api/auth/forgot-password` / `POST /api/auth/reset-password`: Restablecimiento seguro de contraseña con token temporal.
 
-### 3.2. Directorio Público (`/api/public`)
-* `GET /api/health`: Estado de salud de la API y verificación de conexión a PostgreSQL.
-* `GET /api/graduates?q=...&technology=...&yearFrom=...&yearTo=...&page=...&limit=9`: Directorio paginado de graduados aprobados.
-* `GET /api/graduates/:registrationCodeOrSlug`: Ficha pública completa del graduado (resuelve por código `EGR-2026-6703` o por slug `diegogarciapablo`).
-* `GET /api/graduates/photo/:graduateId`: Descarga/visualización de fotografía oficial encuadrada con cabeceras no-sniff y CSP sandbox.
-* `GET /api/graduates/certificates/:graduateId/:filename`: Visualización segura de archivo de certificado digital (PDF o imagen).
-* `GET /api/catalogs/technologies`: Catálogo de habilidades técnicas activas clasificadas por especialidad.
-* `GET /api/catalogs/soft-skills`: Catálogo de habilidades personales activas.
-* `GET /api/catalogs/languages`: Catálogo de idiomas activos.
-* `POST /api/graduates/:id/recommendations`: Envío de comentario/recomendación por parte de un visitante o colega (entra a moderación).
+### 3.2. Directorio Público y Posgrados (`/api`)
+* `GET /api/health`: Estado de salud de la API.
+* `GET /api/graduates?q=&technology=&yearFrom=&yearTo=&page=1&limit=9`: Directorio paginado de graduados públicos (soporta búsqueda por nombre completo concatenado con `concat_ws`).
+* `GET /api/graduates/:registrationCodeOrSlug`: Ficha pública por `slug` o `registrationCode`.
+* `GET /api/graduates/photo/:graduateId` y `GET /api/graduates/certificates/:graduateId/:filename`: Descarga segura con cabeceras `nosniff` y CSP sandbox.
+* `GET /api/catalogs/technologies`, `/api/catalogs/soft-skills`, `/api/catalogs/languages`: Catálogos activos.
+* `POST /api/graduates/:id/recommendations`: Envío de recomendación (rate limit + moderación).
+* `GET /api/posgrados?type=&status=&technology=&search=&page=1&limit=9`: Catálogo público de posgrados (compatible con filtros en español e inglés).
+* `GET /api/posgrados/:slugOrId`: Detalle de programa de posgrado (los administradores pueden consultar programas inactivos).
+* `GET /api/posgrados/images/:filename`: Entrega segura de imágenes de posgrados.
 
-### 3.3. Gestión de Ficha Personal del Graduado (`/api/me`)
-* `GET /api/me/profile`: Obtiene la ficha completa del graduado autenticado con todas sus colecciones.
-* `PATCH /api/me/profile`: Actualización de información general, cargo, resumen, correo personal y redes dinámicas.
-* `PATCH /api/me/visibility`: Cambio de visibilidad privada/pública.
-* `POST /api/me/request-publish`: Solicitud formal de revisión y publicación de ficha hacia la administración.
-* `POST /api/me/photo`: Subida y encuadre de fotografía de perfil (Multer, JPEG/PNG/WebP, máx 5 MB).
-* `DELETE /api/me/photo`: Eliminación de foto de perfil.
-* `PUT /api/me/technologies`: Actualización atómica de tecnologías seleccionadas.
-* `PUT /api/me/soft-skills`: Actualización atómica de habilidades personales.
-* `PUT /api/me/languages`: Actualización atómica de idiomas con nivel.
-* `PUT /api/me/experiences`: Actualización de trayectoria laboral y académica.
-* `PUT /api/me/projects`: Actualización de proyectos realizados (soporta URLs HTTP sin SSL, IPs locales y dominios directos).
-* `PUT /api/me/certificates`: Actualización de formación académica y certificados digitales.
-* `POST /api/me/certificates/upload`: Subida de archivo digital de certificado (PDF o imagen).
+### 3.3. Mi Ficha Profesional y Cartas (`/api/me`)
+* `GET /api/me/profile` / `PATCH /api/me/profile`: Consulta y actualización de información general (`graduationMonth`, redes dinámicas, contacto, etc.).
+* `PATCH /api/me/profile/visibility` y `POST /api/me/profile/request-publish`: Visibilidad y solicitud de revisión.
+* `PUT /api/me/profile/photo` / `DELETE /api/me/profile/photo`: Carga encuadrada y eliminación de foto (máx. 5 MB).
+* `PUT /api/me/profile/technologies`, `soft-skills`, `languages`, `projects`, `experiences`, `certificates` y `POST /api/me/profile/certificates/file`.
+* `GET|POST /api/me/cover-letters`, `GET|PUT|DELETE /api/me/cover-letters/:id`, `PUT /api/me/cover-letters/:id/selections`.
 
-### 3.4. Cartas de Presentación (`/api/me/cover-letters`)
-* `GET /api/me/cover-letters`: Listado de cartas redactadas por el egresado.
-* `POST /api/me/cover-letters`: Creación de una nueva carta de presentación.
-* `GET /api/me/cover-letters/:id`: Detalle de una carta con sus tecnologías y proyectos asociados.
-* `PUT /api/me/cover-letters/:id`: Edición de contenido y datos de la postulación.
-* `PUT /api/me/cover-letters/:id/selections`: Selección de proyectos y habilidades a destacar.
+### 3.4. Voz del Egresado, Propuestas y Radiografía Laboral (`/api/voice`)
+* `POST /api/voice/suggestions`: Envío de opinión y calificación de 5 dimensiones de la carrera (puede ser anónimo; rate limit estricto de **2 envíos/día por IP** aplicado solo a `POST`).
+* `GET /api/voice/pulse`: Promedios agregados del Pulso de la Carrera.
+* `GET /api/voice/proposals` / `GET /api/voice/proposals/:id`: Listado y detalle de propuestas comunitarias.
+* `POST /api/voice/proposals/:id/vote`: Registro de apoyo semanal (1 voto por propuesta cada 7 días; requiere elegibilidad ≥40% de perfil completado o rol `admin`).
+* `GET /api/voice/radiography`: Radiografía laboral pasiva (cobertura, inserción en TI, motivos fuera de TI, tiempos hasta primer empleo, top roles y tecnologías; protegida por **k-anonimato ≥ 5 perfiles**).
+* `GET /api/voice/my-eligibility`: Verifica elegibilidad del usuario autenticado para participar.
+* **Solo Admin (`requireAuth, requireAdmin`):**
+  * `GET /api/voice/suggestions` y `PATCH /api/voice/suggestions/:id`: Bandeja de triaje, notas administrativas y cambio de estado.
+  * `POST /api/voice/proposals` y `PATCH /api/voice/proposals/:id`: Creación/escalado de sugerencias a propuestas votables, respuesta oficial y cambio de estado (al pasar a `implemented`, notifica a los participantes).
 
-### 3.5. Notificaciones (`/api/notifications`)
-* `GET /api/notifications`: Listado de notificaciones del usuario autenticado y conteo reactivo de no leídas.
-* `PATCH /api/notifications/:id/read`: Marca una notificación como leída.
-* `POST /api/notifications/read-all`: Marca todas las notificaciones como leídas.
+### 3.5. Foro de Ayuda Técnica Permanente (`/api/community-help`)
+* `GET /api/community-help/requests` y `GET /api/community-help/requests/:id`: Listado y detalle de consultas técnicas (sin fecha de caducidad, mostrando nombre del autor e insignias de verificado/docente).
+* `POST /api/community-help/requests`: Publicación de consulta técnica con etiquetas de tecnologías (requiere autenticación y elegibilidad).
+* `POST /api/community-help/requests/:id/answers`: Publicación de respuesta dentro de la plataforma.
+* `PATCH /api/community-help/requests/:id/answers/:answerId/accept`: Permite al autor de la consulta marcar la respuesta útil/solución aceptada.
 
-### 3.6. Administración y Moderación (`/api/admin`)
-* `GET /api/admin/graduates`: Listado completo de perfiles para moderación con filtros por estado (`draft`, `pending_review`, `approved`, `observed`).
-* `PATCH /api/admin/graduates/:id/status`: Aprobación, observación o rechazo de una ficha con notas de retroalimentación.
-* `GET /api/admin/users`: Listado de usuarios del sistema y estado de verificación.
-* `PATCH /api/admin/users/:id/active`: Activación o desactivación de cuentas (protección contra bloqueo de admin).
-* `GET /api/admin/entities/:entity`: Consulta genérica de catálogos configurados en administración (`technologies`, `soft_skills`, `languages`, `recommendations`, `cover_letters`, `audit_logs`).
-* `POST /api/admin/entities/:entity`: Alta de nuevo registro en el catálogo.
-* `PUT /api/admin/entities/:entity/:id`: Edición de registro.
-* `PATCH /api/admin/entities/:entity/:id/active`: Toggle de estado activo/inactivo.
-* `GET /api/admin/audit-logs`: Consulta de la bitácora de auditoría con filtros por acción y usuario.
+### 3.6. Banner Studio (`/api/banner-studio`)
+* **Públicos:**
+  * `GET /api/banner-studio/public`: Devuelve banners publicados activos ordenados y configuración global del carrusel.
+  * `GET /api/banner-studio/media/:id`: Entrega controlada de variantes raster publicadas (o cualquier variante para administradores).
+* **Solo Admin (`requireAuth, requireAdmin, guardWrite` con cabecera `X-Banner-Studio: 1`):**
+  * `GET /api/banner-studio/admin/banners`, `POST /api/banner-studio/admin/banners`, `PUT /api/banner-studio/admin/banners/:id`, `PATCH /api/banner-studio/admin/banners/:id/active`, `DELETE /api/banner-studio/admin/banners/:id`, `PUT /api/banner-studio/admin/order`.
+  * `GET /api/banner-studio/admin/settings` y `PUT /api/banner-studio/admin/settings`.
+  * `GET /api/banner-studio/admin/media`, `POST /api/banner-studio/admin/media` (multipart con variantes `desktop`/`tablet`/`mobile`, validación binaria PNG/WebP ≤ 3 MB y concurrencia acotada), `GET /api/banner-studio/admin/media/:id/usage`, `DELETE /api/banner-studio/admin/media/:id`.
+
+### 3.7. Notificaciones (`/api/notifications`) y Administración (`/api/admin`)
+* `GET /api/notifications`, `PATCH /api/notifications/:id/read`, `POST /api/notifications/read-all`.
+* `GET /api/admin/entities`, `GET|POST /api/admin/entities/:entity`, `PATCH /api/admin/entities/:entity/:id`, `PATCH /api/admin/entities/:entity/:id/active`.
+* `GET /api/admin/graduates`, `PATCH /api/admin/graduates/:id/status`, `POST /api/admin/graduates/:id/moderate`, `PATCH /api/admin/recommendations/:id`.
+* `POST /api/admin/posgrados`, `PUT /api/admin/posgrados/:id`, `POST /api/admin/posgrados/:id/images`, `DELETE /api/admin/posgrados/images/:imageId`, `POST /api/admin/posgrados/:id/notify`.
