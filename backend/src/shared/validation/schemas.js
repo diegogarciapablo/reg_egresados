@@ -93,8 +93,8 @@ export const profileUpdateSchema = z.object({
   githubUrl: httpUrlSchema.nullable().optional(),
   linkedinUrl: httpUrlSchema.nullable().optional(),
   portfolioUrl: httpUrlSchema.nullable().optional(),
-  technologyIds: z.array(z.string().uuid()).max(100).optional(),
-  softSkillIds: z.array(z.string().uuid()).max(100).optional(),
+  technologyIds: z.array(z.guid()).max(100).optional(),
+  softSkillIds: z.array(z.guid()).max(100).optional(),
 });
 
 export const visibilitySchema = z.object({
@@ -102,15 +102,15 @@ export const visibilitySchema = z.object({
 });
 
 export const technologiesSelectionSchema = z.object({
-  technologyIds: z.array(z.string().uuid()).max(100),
+  technologyIds: z.array(z.guid()).max(100),
 });
 
 export const softSkillsSelectionSchema = z.object({
-  softSkillIds: z.array(z.string().uuid()).max(100),
+  softSkillIds: z.array(z.guid()).max(100),
 });
 
 export const graduateLanguageItemSchema = z.object({
-  languageId: z.string().uuid("ID de idioma inválido"),
+  languageId: z.guid("ID de idioma inválido"),
   level: z.enum(["nativo", "basico", "intermedio", "avanzado"]),
   displayOrder: z.number().int().min(0).optional(),
 });
@@ -120,8 +120,8 @@ export const languagesSelectionSchema = z.object({
 });
 
 export const coverLetterSelectionsSchema = z.object({
-  technologyIds: z.array(z.string().uuid()).max(5).default([]),
-  softSkillIds: z.array(z.string().uuid()).max(5).default([]),
+  technologyIds: z.array(z.guid()).max(5).default([]),
+  softSkillIds: z.array(z.guid()).max(5).default([]),
 });
 
 export const projectSchema = z.object({
@@ -259,7 +259,7 @@ export const postgraduateProgramSchema = z.object({
   brochurePdfUrl: httpUrlSchema.nullable().optional(),
   status: z.enum(["open", "abierto", "coming_soon", "proximo", "in_progress", "en_curso", "closed", "finalizado"]).default("open"),
   isActive: z.boolean().default(true),
-  technologyIds: z.array(z.string().uuid()).optional().default([]),
+  technologyIds: z.array(z.guid()).optional().default([]),
 });
 
 export const postgraduateQuerySchema = z.object({
@@ -368,7 +368,7 @@ export function validateBody(schema) {
       const formattedMessage = formatZodError(result.error);
       return res.status(400).json({
         error: formattedMessage,
-        details: result.error.flatten(),
+        details: z.flattenError(result.error),
         issues: result.error.issues,
       });
     }
@@ -381,7 +381,7 @@ export function validateQuery(schema) {
   return (req, res, next) => {
     const result = schema.safeParse(req.query);
     if (!result.success) {
-      return res.status(400).json({ error: "Parametros invalidos", details: result.error.flatten() });
+      return res.status(400).json({ error: "Parametros invalidos", details: z.flattenError(result.error) });
     }
     req.validatedQuery = result.data;
     next();

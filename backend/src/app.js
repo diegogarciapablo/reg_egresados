@@ -18,6 +18,9 @@ import { PgAdminEntityRepository } from "./adapters/persistence/postgres/reposit
 import { PgCatalogRepository } from "./adapters/persistence/postgres/repositories/PgCatalogRepository.js";
 import { PgNotificationRepository } from "./adapters/persistence/postgres/repositories/PgNotificationRepository.js";
 import { PgAuditLogRepository } from "./adapters/persistence/postgres/repositories/PgAuditLogRepository.js";
+import { PgCertificateStudioRepository } from "./adapters/persistence/postgres/repositories/PgCertificateStudioRepository.js";
+import { certificateStudioRoutes, verificationBase } from "./adapters/http/routes/certificateStudioRoutes.js";
+import { CertificateBatchWorker } from "./application/certificate-studio/batchWorker.js";
 import { PgPostgraduateRepository } from "./adapters/persistence/postgres/repositories/PgPostgraduateRepository.js";
 import { PgCommunityVoiceRepository } from "./adapters/persistence/postgres/repositories/PgCommunityVoiceRepository.js";
 import { ProfilePhotoStore } from "./adapters/persistence/filesystem/ProfilePhotoStore.js";
@@ -277,6 +280,7 @@ export function createApp() {
   const normalJson = express.json({ limit: "50kb" });
   const bannerJson = express.json({ limit: "256kb" });
   app.use((req,res,next) => {
+    if (req.path.startsWith("/api/certificate-studio/")) return next();
     if (!req.path.startsWith("/api/banner-studio/admin/")) return normalJson(req,res,next);
     return bannerJson(req,res,error => error ? res.status(error.status === 413 ? 413 : 400).json({error:"Solicitud de Banner Studio inválida o demasiado grande."}) : next());
   });
@@ -310,8 +314,13 @@ export function createApp() {
   app.use("/api/graduates/:id/recommendations", recommendationLimiter);
 
   // --- Rutas API ---
+  const certificateStudioRepo = new PgCertificateStudioRepository(pool, withTransaction, auditLogRepository);
+  const certificateWorker = new CertificateBatchWorker(certificateStudioRepo, verificationBase);
+  app.locals.certificateWorker = certificateWorker;
+
   app.use("/api/auth", authRoutes(authController));
   app.use("/api/banner-studio", bannerRoutes(new PgBannerRepository(pool, withTransaction, auditLogRepository)));
+  app.use("/api/certificate-studio", certificateStudioRoutes(certificateStudioRepo, { worker: certificateWorker }));
   app.use("/api", publicRoutes({ directoryController, recommendationController, postgraduateController }));
   app.use("/api/me", meRoutes({ profileController, coverLetterController }));
   app.use("/api/notifications", notificationRoutes(notificationController));
@@ -329,6 +338,7 @@ export function createApp() {
   app.get("/posgrados/:slug", (req, res) => res.sendFile(path.join(frontendDir, "posgrado-detalle.html")));
   app.get("/comunidad", (req, res) => res.sendFile(path.join(frontendDir, "comunidad.html")));
   app.get("/comunidad/:id", (req, res) => res.sendFile(path.join(frontendDir, "comunidad.html")));
+  app.get("/verificar-certificado", (req, res) => res.sendFile(path.join(frontendDir, "verificar-certificado.html")));
 
   // Solo los documentos del módulo necesitan worker local y compilación WASM.
   app.use((req, res, next) => {

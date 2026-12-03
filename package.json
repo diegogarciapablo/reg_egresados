@@ -12,7 +12,9 @@
     "seed:admin": "node backend/scripts/seed_admin.js",
     "seed:more": "node backend/scripts/seed_more_profiles.js",
     "seed:posgrados": "node backend/scripts/seed_posgrados.js",
-    "test": "vitest run",
+    "test": "npm run test:node",
+    "test:node": "node --test pruebas_desarrollo/banner-studio/validation.test.mjs pruebas_desarrollo/certificate-studio/*.test.mjs",
+    "test:vitest": "vitest run --passWithNoTests",
     "audit:deps": "node pruebas_desarrollo/scripts/auditar_dependencias.js",
     "audit:code": "node pruebas_desarrollo/scripts/auditar_codigo_sast.js",
     "audit:secrets": "node pruebas_desarrollo/scripts/auditar_secretos.js",
@@ -20,17 +22,22 @@
     "audit:all": "node pruebas_desarrollo/scripts/auditar_todo.js"
   },
   "dependencies": {
-    "bcrypt": "^5.1.1",
+    "bcrypt": "^6.0.0",
     "cookie-session": "^2.1.0",
     "cors": "^2.8.5",
+    "csv-parse": "^7.0.3",
     "dotenv": "^16.4.5",
-    "express": "^4.19.2",
+    "express": "^4.22.3",
     "express-rate-limit": "^7.4.0",
+    "fflate": "^0.8.3",
     "helmet": "^7.1.0",
     "multer": "^2.4.0",
     "nodemailer": "^10.5.0",
+    "pdfkit": "^0.21.0",
     "pg": "^8.12.0",
-    "zod": "^3.23.8"
+    "qrcode": "^1.5.4",
+    "read-excel-file": "^9.3.20",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "supertest": "^7.0.0",

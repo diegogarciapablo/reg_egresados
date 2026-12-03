@@ -4,7 +4,8 @@ Plataforma web oficial de la **Carrera de Ingeniería Informática (UAJMS, Sede 
 
 ## Módulos Principales
 
-- **Portada Institucional y Banner Studio (`/` y `Gestión ▾ ➔ Portada (Banner Studio)`):** Portada cinematográfica principal con carrusel responsivo de 6 banners institucionales (18 variantes WebP), navbar compartido en todo el sitio y editor visual exclusivo para administradores con persistencia en PostgreSQL (`015_banner_studio.sql`).
+- **Portada Institucional y Banner Studio (`/` y `Gestión ▾ ➔ Portada (Banner Studio)`):** Carrusel responsivo de siete banners (los seis originales más el de Certificados digitales con su fotografía institucional en variantes escritorio, tablet y móvil) con enlace a la consulta pública. El editor administra borradores, recursos y publicaciones en PostgreSQL.
+- **Certificate Studio Pro (`Gestión ▾ ➔ Certificados`):** Diseño de plantillas, importación CSV y Excel, emisión PDF individual o en cola y verificación pública por QR o código UAJ en `/verificar-certificado`.
 - **Directorio de Graduados (`/directorio` y `/perfil/:slug`):** Grilla centrada de 3 columnas (9 perfiles por página), búsqueda combinada por nombre/apellido, cargo, tecnologías y promoción, ficha pública con insignias de verificación/docente y exportación de CV en PDF de 2 columnas.
 - **Catálogo de Posgrados (`/posgrados` y `/posgrados/:slug`):** Diplomados, maestrías y cursos en grilla de 3 columnas con galería por categorías, WhatsApp directo, pre-registro externo y difusión masiva por correo/notificaciones.
 - **Comunidad Alumni & Voz del Egresado (`/comunidad`):** Propuestas comunitarias con votación semanal, foro de ayuda técnica permanente (Q&A con respuestas aceptadas), buzón y pulso de la carrera (1–5 estrellas), radiografía laboral agregada con privacidad k-anonimato (≥ 5 perfiles) y bandeja de triaje administrativo.
@@ -51,7 +52,7 @@ backend/
       persistence/ <- repositorios PostgreSQL (pg) y almacenamiento multimedia
     config/        <- env y conexión a base de datos
     shared/        <- errores, validaciones, SMTP y utilidades
-  migrations/      <- 15 migraciones SQL versionadas (001 a 015_banner_studio.sql)
+  migrations/      <- migraciones versionadas (001 a 019)
   multimedia/      <- fotos, certificados, posgrados y banners (volumen persistente)
   scripts/         <- migrate.js, start.js y semillas opcionales de desarrollo
 frontend/          <- portada.html, index.html, vistas MPA, css/, js/ y banner-studio/
@@ -62,6 +63,17 @@ pruebas_desarrollo/<- auditorías SAST y pruebas unitarias de Banner Studio
 ## 5. Despliegue con Docker
 
 Configura el `.env` del destino y confirma la base PostgreSQL y el montaje persistente de multimedia (`./backend/multimedia`). El comando `npm run migrate` aplica las migraciones pendientes, incluidas `013_postgraduate_programs_and_slugs.sql`, `014_community_and_voice.sql` y `015_banner_studio.sql`.
+
+### Certificate Studio Pro
+
+- La migración `016` crea plantillas, revisiones, recursos, emisiones y folios. La `017` agrega demostraciones, importaciones, verificación y trabajos en cola. La `018` registra el banner de Certificados digitales y ejecuta `seed_certificate_defaults.js` en la misma transacción que la migración. Reutiliza los logos empaquetados del portal, registra las tres plantillas editables y conserva las revisiones y los banners ya existentes.
+- La migración `019` habilita el archivo de recursos, agrega el código UAJ como capa editable en una nueva revisión de los tres diseños iniciales sin ediciones administrativas, depura plantillas y muestras ficticias heredadas y vincula el séptimo banner (`certificados-digitales`) con su fotografía institucional versionada en `frontend/banner-studio/assets/images/banner-07*.webp` (solo si aún conserva el placeholder inicial). Las modificaciones administrativas y las revisiones históricas se conservan. Los recursos archivados se excluyen de la biblioteca y siguen disponibles para las revisiones que los referencian.
+- Los diseños iniciales son de demostración. Para una emisión institucional usa una plantilla aprobada por administración. Las demostraciones usan referencias DEMO y se verifican desde el mismo portal público.
+- PostgreSQL guarda los logos de Certificate Studio, las revisiones, los PDF y los trabajos de emisión. El catálogo carga los archivos originales de `frontend/assets`; el Dockerfile los incluye tanto para Compose local como para VPS. Banner Studio guarda sus fotografías en el montaje persistente de multimedia.
+- Configura `CERTIFICATE_VERIFICATION_URL` con la URL absoluta de `/verificar-certificado` accesible a quienes escanearán el QR. En producción esta variable es obligatoria para emitir. En desarrollo, el valor por defecto se deriva de `FRONTEND_URL`. Conserva la configuración existente de base de datos, sesión y orígenes autorizados.
+- La aplicación utiliza PDFKit y QRCode para los certificados, `fflate` para empaquetar el modelo Open XML y `read-excel-file` para importar los participantes. El contenedor instala Poppler y utilidades WebP para rasterizar PDF y convertir imágenes.
+- Los campos automáticos de código UAJ y folio se insertan desde Campos en el editor. Los valores proceden de la emisión y no se incluyen en el modelo de participantes. El PDF imprime el código al pie cuando la plantilla carece de una capa de código utilizable.
+- El séptimo banner (`certificados-digitales`) incluye sus encuadres definitivos de escritorio, tablet y móvil empaquetados en `frontend/banner-studio/assets/images/` (`banner-07.webp`, `banner-07-tablet.webp`, `banner-07-mobile.webp`), disponibles automáticamente en instalaciones nuevas y editables en cualquier momento desde Banner Studio sin afectar los seis banners originales.
 
 **Equipo local (`http://localhost:8080`)**
 
@@ -92,4 +104,5 @@ Si falla la comprobación de escritura, revisa los permisos del montaje `./backe
 - **Modelo de Datos y API REST:** [`documentacion/MODELO_DATOS_Y_API.md`](./documentacion/MODELO_DATOS_Y_API.md)
 - **Manual de Usuario:** [`documentacion/MANUAL_DE_USUARIO.md`](./documentacion/MANUAL_DE_USUARIO.md)
 - **Pruebas unitarias de Banner Studio:** `node --test pruebas_desarrollo/banner-studio/validation.test.mjs`
+- **Pruebas de certificados:** `npm test` y `node pruebas_desarrollo/certificate-studio/importacion.mjs`. La prueba `revision-final.mjs --bench` utiliza `UAJMS_E2E_URL`, `UAJMS_E2E_EMAIL`, `UAJMS_E2E_PASSWORD` y `UAJMS_E2E_OUTPUT` en la instancia aislada. Descarga y rellena el modelo, importa diez fichas ficticias, emite los tres diseños y mide lotes de 100, 500 y 1.000.
 - **Auditoría de seguridad SAST:** `npm run audit:all`

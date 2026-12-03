@@ -1,5 +1,9 @@
 FROM node:20-slim
 
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends poppler-utils webp \
+  && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /usr/src/app
 
 COPY package*.json ./

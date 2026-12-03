@@ -170,6 +170,8 @@ export class Carousel {
       const feedback = this.renderActions(slide, banner);
 
       backdrop.dataset.theme = banner.placeholderTheme ?? "identity";
+      backdrop.dataset.bannerId = banner.id;
+      backdrop.dataset.mediaType = banner.mediaType;
       backdrop.dataset.alignment = banner.alignment;
       const framing = {
         desktop: readPhotoFraming(banner, "desktop"),

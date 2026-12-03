@@ -931,7 +931,8 @@ function validateStep(step) {
       showToast("Espera a que termine de guardarse la imagen.", "info");
       return false;
     }
-    if (!state.wizard.draft.desktopImage && !state.wizard.draft.desktopBlob && !state.wizard.draft.mobileImage) {
+    const existing = state.banners.find(({ id }) => id === state.wizard.editingId);
+    if (existing?.mediaType !== "placeholder" && !state.wizard.draft.desktopImage && !state.wizard.draft.desktopBlob && !state.wizard.draft.mobileImage) {
       showToast("Debes cargar una fotografía o seleccionar una de la biblioteca.", "error");
       return false;
     }
@@ -1144,7 +1145,7 @@ function collectWizardData() {
     description: elements.stepDescription.value.trim(),
     ...actionEditor.read(),
 
-    mediaType: "image",
+    mediaType: deskImg || tabImg || mobImg || deskBlob || tabBlob || mobBlob ? "image" : "placeholder",
     preferredVariant: pref,
     desktopImage: deskImg,
     tabletImage: tabImg,

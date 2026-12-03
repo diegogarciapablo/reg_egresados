@@ -46,6 +46,14 @@ export async function runMigrations() {
       await client.query("BEGIN");
       try {
         await client.query(sql);
+        if (file === "018_certificate_defaults_and_banner.sql") {
+          const { seedCertificateDefaults } = await import("./seed_certificate_defaults.js");
+          await seedCertificateDefaults(client);
+        }
+        if (file === "019_certificate_institutional_refinement.sql") {
+          const { refineCertificateDefaults } = await import("./refine_certificate_defaults.js");
+          await refineCertificateDefaults(client);
+        }
         await client.query("INSERT INTO schema_migrations (name) VALUES ($1)", [file]);
         await client.query("COMMIT");
         console.log(`OK: ${file}`);

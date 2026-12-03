@@ -1,8 +1,8 @@
 # Reporte de Auditoría de Fuga de Secretos
 
-**Fecha de Ejecución:** 17/11/2026, 1:37:10 a. m.
+**Fecha de Ejecución:** 3/12/2026, 3:11:17 a. m.
 **Proyecto:** Registro y Directorio de Egresados Informática UAJMS
-**Archivos analizados:** 90
+**Archivos analizados:** 152
 **Total de Hallazgos:** 0
 
 ## Resumen de Estado

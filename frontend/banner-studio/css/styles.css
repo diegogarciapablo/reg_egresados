@@ -221,6 +221,12 @@ button {
   --plane-angle: 24deg;
   --plane-shape: polygon(0 22%, 78% 0, 100% 78%, 22% 100%);
 }
+.backdrop[data-banner-id="certificados-digitales"][data-media-type="placeholder"] .backdrop__fallback {
+  background: #14213d;
+}
+.backdrop[data-banner-id="certificados-digitales"][data-media-type="placeholder"] .backdrop__grid {
+  display: none;
+}
 
 .backdrop[data-theme="innovation"] {
   --field: #122f49;

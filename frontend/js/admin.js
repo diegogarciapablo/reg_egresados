@@ -284,6 +284,7 @@ function renderEntityTabs() {
 
 function selectEntity(entity) {
   const studio = document.getElementById("bannerStudioSection");
+  const certificateStudio = document.getElementById("certificateStudioSection");
   const frame = studio?.querySelector("iframe");
   if (activeDefinition?.key === "banners" && entity !== "banners" && frame) {
     if (frame.contentWindow?.studioCanLeave && !frame.contentWindow.studioCanLeave()) {
@@ -304,9 +305,22 @@ function selectEntity(entity) {
   document.getElementById("entitySearch").value = "";
 
   const isStudio = activeDefinition.key === "banners";
-  document.querySelector(".admin-table-card").hidden = isStudio;
-  document.querySelector(".admin-page").classList.toggle("admin-page--studio", isStudio);
+  const isCertificateStudio = activeDefinition.key === "certificate-studio";
+  document.querySelector(".admin-table-card").hidden = isStudio || isCertificateStudio;
+  document.querySelector(".admin-page").classList.toggle("admin-page--studio", isStudio || isCertificateStudio);
   studio.hidden = !isStudio;
+  certificateStudio.hidden = !isCertificateStudio;
+  if (isCertificateStudio) {
+    clearTimeout(searchTimer);
+    requestVersion += 1;
+    renderEntityTabs();
+    import("/certificate-studio/studio.js")
+      .then(({ mountStudio }) => mountStudio(certificateStudio))
+      .catch(() => {
+        certificateStudio.textContent = "No se pudo abrir Certificate Studio.";
+      });
+    return;
+  }
   if (isStudio) {
     clearTimeout(searchTimer);
     if (!studio.querySelector("iframe")) {
@@ -1998,6 +2012,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   entityDefinitions.push({key: "banners", label: "Banner Studio", columns: [], fields: [], creatable: false});
+  entityDefinitions.push({key: "certificate-studio", label: "Certificate Studio", columns: [], fields: [], creatable: false});
 
   const gradDef = entityDefinitions.find((def) => def.key === "graduates");
   if (gradDef && !gradDef.columns.some((c) => c.key === "visibility")) {
