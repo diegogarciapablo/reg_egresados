@@ -85,8 +85,30 @@
     return out;
   }
 
-  // Divide textos o listas muy extensas en fragmentos atómicos para que ningún bloque individual supere una página A4
-  function splitDescriptionIntoChunks(description, maxBulletsPerChunk = 6, maxCharsPerParagraph = 650) {
+  // Formatea descripciones completas en un único bloque limpio (viñetas o párrafos) sin duplicar tarjetas
+  function formatDescriptionHtml(description, { preferParagraphs = false } = {}) {
+    if (!description) return "";
+    const rawLines = String(description)
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    if (rawLines.length === 0) return "";
+
+    const hasExplicitBullets = rawLines.some((l) => /^[•\-\*]\s+/.test(l));
+
+    if (rawLines.length > 1 && (!preferParagraphs || hasExplicitBullets)) {
+      const lis = rawLines
+        .map((l) => `<li>${escape(l.replace(/^[•\-\*]\s*/, ""))}</li>`)
+        .join("");
+      return `<ul class="cv-entry-bullets">${lis}</ul>`;
+    }
+
+    return rawLines.map((line) => `<p class="cv-entry-text">${escape(line)}</p>`).join("");
+  }
+
+  // Divide textos o listas muy extensas en fragmentos atómicos (usado solo para el resumen principal)
+  function splitDescriptionIntoChunks(description, maxBulletsPerChunk = 6, maxCharsPerParagraph = 850) {
     if (!description) return [""];
     const rawLines = String(description)
       .split("\n")
@@ -108,7 +130,6 @@
       return [`<p class="cv-entry-text">${escape(singleText)}</p>`];
     }
 
-    // Si es un párrafo extremadamente largo, dividirlo por oraciones en bloques manejables
     const sentences = singleText.match(/[^.!?]+[.!?]+|\s*[^.!?]+$/g) || [singleText];
     const chunks = [];
     let current = "";
@@ -249,9 +270,11 @@
         sidebarUnits.push({
           type: "sidebar-section",
           sectionKey: "contacto",
+          needsContinuationHeader: idx > 0,
+          continuationTitle: "CONTACTO",
           html: `
             <div class="cv-unit cv-sidebar-section">
-              <div class="cv-sidebar-banner">${idx === 0 ? "CONTACTO" : "CONTACTO (CONT.)"}</div>
+              ${idx === 0 ? `<div class="cv-sidebar-banner">CONTACTO</div>` : ""}
               <div class="cv-sidebar-content">
                 ${chunk.join("")}
               </div>
@@ -295,7 +318,6 @@
           const nameChunks = chunkArray(techNames, 14);
           nameChunks.forEach((chunk, chunkIdx) => {
             const showBanner = catIdx === 0 && chunkIdx === 0;
-            const showContBanner = !showBanner && chunkIdx > 0;
             const chipsHtml = chunk
               .map((name) => `<span class="cv-skill-tag cv-skill-tag-tech">${escape(name)}</span>`)
               .join("");
@@ -304,14 +326,14 @@
               type: "sidebar-section",
               sectionKey: "habilidades-tecnicas",
               needsContinuationHeader: !showBanner,
-              continuationTitle: "HABILIDADES TÉCNICAS (CONT.)",
+              continuationTitle: "HABILIDADES TÉCNICAS",
+              continuationSubTitle: chunkIdx > 0 ? catLabel : null,
               html: `
                 <div class="cv-unit cv-sidebar-section cv-sidebar-group-unit">
                   ${showBanner ? `<div class="cv-sidebar-banner">HABILIDADES TÉCNICAS</div>` : ""}
-                  ${showContBanner ? `<div class="cv-sidebar-banner">HABILIDADES TÉCNICAS (CONT.)</div>` : ""}
                   <div class="cv-sidebar-content">
                     <div class="cv-tech-category-block">
-                      <div class="cv-tech-category-title">${escape(catLabel)}${chunkIdx > 0 ? " (cont.)" : ""}</div>
+                      ${chunkIdx === 0 ? `<div class="cv-tech-category-title">${escape(catLabel)}</div>` : ""}
                       <div class="cv-skill-tags-wrap">${chipsHtml}</div>
                     </div>
                   </div>
@@ -331,9 +353,11 @@
           sidebarUnits.push({
             type: "sidebar-section",
             sectionKey: "habilidades-tecnicas",
+            needsContinuationHeader: idx > 0,
+            continuationTitle: "HABILIDADES TÉCNICAS",
             html: `
               <div class="cv-unit cv-sidebar-section">
-                <div class="cv-sidebar-banner">${idx === 0 ? "HABILIDADES TÉCNICAS" : "HABILIDADES TÉCNICAS (CONT.)"}</div>
+                ${idx === 0 ? `<div class="cv-sidebar-banner">HABILIDADES TÉCNICAS</div>` : ""}
                 <div class="cv-sidebar-content">
                   <div class="cv-skill-tags-wrap">${chipsHtml}</div>
                 </div>
@@ -361,9 +385,11 @@
         sidebarUnits.push({
           type: "sidebar-section",
           sectionKey: "habilidades-personales",
+          needsContinuationHeader: idx > 0,
+          continuationTitle: "HABILIDADES PERSONALES",
           html: `
             <div class="cv-unit cv-sidebar-section">
-              <div class="cv-sidebar-banner">${idx === 0 ? "HABILIDADES PERSONALES" : "HABILIDADES PERSONALES (CONT.)"}</div>
+              ${idx === 0 ? `<div class="cv-sidebar-banner">HABILIDADES PERSONALES</div>` : ""}
               <div class="cv-sidebar-content">
                 <ul class="cv-bullets-list cv-soft-skills-list">
                   ${itemsHtml}
@@ -394,9 +420,11 @@
         sidebarUnits.push({
           type: "sidebar-section",
           sectionKey: "idiomas",
+          needsContinuationHeader: idx > 0,
+          continuationTitle: "IDIOMAS",
           html: `
             <div class="cv-unit cv-sidebar-section">
-              <div class="cv-sidebar-banner">${idx === 0 ? "IDIOMAS" : "IDIOMAS (CONT.)"}</div>
+              ${idx === 0 ? `<div class="cv-sidebar-banner">IDIOMAS</div>` : ""}
               <div class="cv-sidebar-content cv-langs-content">
                 ${langRows.join("")}
               </div>
@@ -534,32 +562,28 @@
             : formatExpDate(exp.end_date || exp.endDate, exp.date_format || exp.dateFormat);
           const dates = [start, end].filter(Boolean).join(" – ");
 
-          const descChunks = splitDescriptionIntoChunks(exp.description, 5, 580);
+          const descHtml = formatDescriptionHtml(exp.description, { preferParagraphs: false });
           const catBadgeHtml =
             hasMultipleExpCategories && itemIdx === 0
               ? `<div class="cv-timeline-category-label">${escape(grp.label)}</div>`
               : "";
 
-          descChunks.forEach((descHtml, chunkIdx) => {
-            const titleText =
-              chunkIdx === 0 ? escape(exp.position || "Cargo Profesional") : `${escape(exp.position || "Cargo")} (cont.)`;
-            expEntryBlocks.push(`
-              ${chunkIdx === 0 ? catBadgeHtml : ""}
-              <div class="cv-entry-block cv-timeline-item ${isCurrent ? "cv-timeline-item-current" : ""}">
-                <div class="cv-timeline-marker"></div>
-                <div class="cv-timeline-content">
-                  <div class="cv-entry-header-row">
-                    <div class="cv-entry-title-col">
-                      <span class="cv-entry-position">${titleText}</span>
-                      ${exp.organization ? `<span class="cv-entry-org">${escape(exp.organization)}</span>` : ""}
-                    </div>
-                    ${dates ? `<span class="cv-entry-period-badge">${escape(dates)}</span>` : ""}
+          expEntryBlocks.push(`
+            ${catBadgeHtml}
+            <div class="cv-entry-block cv-timeline-item ${isCurrent ? "cv-timeline-item-current" : ""}">
+              <div class="cv-timeline-marker"></div>
+              <div class="cv-timeline-content">
+                <div class="cv-entry-header-row">
+                  <div class="cv-entry-title-col">
+                    <span class="cv-entry-position">${escape(exp.position || "Cargo Profesional")}</span>
+                    ${exp.organization ? `<span class="cv-entry-org">${escape(exp.organization)}</span>` : ""}
                   </div>
-                  ${descHtml}
+                  ${dates ? `<span class="cv-entry-period-badge">${escape(dates)}</span>` : ""}
                 </div>
+                ${descHtml}
               </div>
-            `);
-          });
+            </div>
+          `);
         });
       }
 
@@ -637,36 +661,33 @@
       for (const p of projects) {
         const projUrl = p.url || "";
         const repoUrl = p.repository_url || p.repositoryUrl || "";
-        const descChunks = splitDescriptionIntoChunks(p.description, 5, 580);
+        const descHtml = formatDescriptionHtml(p.description, { preferParagraphs: true });
 
-        descChunks.forEach((descHtml, chunkIdx) => {
-          const titleText = chunkIdx === 0 ? escape(p.title) : `${escape(p.title)} (cont.)`;
-          projEntryBlocks.push(`
-            <div class="cv-entry-block cv-project-card-block">
-              <div class="cv-entry-header-row">
-                <span class="cv-entry-position">${titleText}</span>
-              </div>
-              ${
-                chunkIdx === 0 && (projUrl || repoUrl)
-                  ? `<div class="cv-project-links-row">
-                      ${
-                        projUrl
-                          ? `<a href="${escape(projUrl)}" target="_blank" rel="noopener noreferrer" class="cv-entry-link">${escape(formatCleanUrl(projUrl))}</a>`
-                          : ""
-                      }
-                      ${projUrl && repoUrl ? `<span class="cv-entry-sep">·</span>` : ""}
-                      ${
-                        repoUrl && repoUrl !== projUrl
-                          ? `<a href="${escape(repoUrl)}" target="_blank" rel="noopener noreferrer" class="cv-entry-link">Repo: ${escape(formatCleanUrl(repoUrl))}</a>`
-                          : ""
-                      }
-                    </div>`
-                  : ""
-              }
-              ${descHtml}
+        projEntryBlocks.push(`
+          <div class="cv-entry-block cv-project-card-block">
+            <div class="cv-entry-header-row">
+              <span class="cv-entry-position">${escape(p.title)}</span>
             </div>
-          `);
-        });
+            ${
+              projUrl || repoUrl
+                ? `<div class="cv-project-links-row">
+                    ${
+                      projUrl
+                        ? `<a href="${escape(projUrl)}" target="_blank" rel="noopener noreferrer" class="cv-entry-link">${escape(formatCleanUrl(projUrl))}</a>`
+                        : ""
+                    }
+                    ${projUrl && repoUrl ? `<span class="cv-entry-sep">·</span>` : ""}
+                    ${
+                      repoUrl && repoUrl !== projUrl
+                        ? `<a href="${escape(repoUrl)}" target="_blank" rel="noopener noreferrer" class="cv-entry-link">Repo: ${escape(formatCleanUrl(repoUrl))}</a>`
+                        : ""
+                    }
+                  </div>`
+                : ""
+            }
+            ${descHtml}
+          </div>
+        `);
       }
 
       pushSectionEntries("proyectos", "PROYECTOS DESTACADOS", projEntryBlocks, false);
@@ -704,7 +725,7 @@
   }
 
   /**
-   * Envuelve una unidad de continuación con su encabezado "(CONT.)" cuando inicia una nueva página A4
+   * Envuelve una unidad que continúa en una nueva página A4 con el encabezado limpio de su sección
    */
   function renderMainUnitForPage(unit, isFirstUnitOfSectionOnPage) {
     if (!unit.isFirstInSection && isFirstUnitOfSectionOnPage && unit.sectionTitle) {
@@ -712,7 +733,7 @@
       return `
         <section class="cv-unit cv-main-section-unit cv-section-continued">
           <div class="cv-section-header">
-            <div class="cv-section-banner">${escape(unit.sectionTitle)} (CONT.)</div>
+            <div class="cv-section-banner">${escape(unit.sectionTitle)}</div>
             <div class="cv-section-line"></div>
           </div>
           <div class="${bodyClass}">
@@ -725,13 +746,20 @@
   }
 
   function renderSidebarUnitForPage(unit, isFirstUnitOfSectionOnPage) {
+    let html = unit.html;
     if (unit.needsContinuationHeader && isFirstUnitOfSectionOnPage && unit.continuationTitle) {
-      return unit.html.replace(
+      html = html.replace(
         '<div class="cv-sidebar-content">',
         `<div class="cv-sidebar-banner">${escape(unit.continuationTitle)}</div><div class="cv-sidebar-content">`
       );
     }
-    return unit.html;
+    if (unit.continuationSubTitle && isFirstUnitOfSectionOnPage) {
+      html = html.replace(
+        '<div class="cv-tech-category-block">',
+        `<div class="cv-tech-category-block"><div class="cv-tech-category-title">${escape(unit.continuationSubTitle)}</div>`
+      );
+    }
+    return html;
   }
 
   function createPageShell(mode, pageNumber) {
