@@ -1,0 +1,209 @@
+import { icon } from "./icons.js";
+import { mountDashboard, showToast } from "./dashboard.js";
+import { mountGallery } from "./gallery.js";
+import { mountMediaLibrary } from "./media-library.js";
+import { mountImport } from "./import.js";
+import { mountGenerate, mountHistory } from "./issuance.js";
+
+const tabs = [
+  ["dashboard", "Centro de control", "shieldCheck"],
+  ["templates", "Mis plantillas", "grid"],
+  ["editor", "Editor", "edit"],
+  ["import", "Importar participantes", "upload"],
+  ["generate", "Emitir certificados", "award"],
+  ["history", "Historial", "clock"],
+  ["media", "Biblioteca multimedia", "image"],
+];
+
+const mounted = new WeakSet();
+
+export function mountStudio(root) {
+  if (mounted.has(root)) return;
+  mounted.add(root);
+
+  const frame = document.createElement("div");
+  frame.className = "cs-studio-frame";
+
+  const studioBar = document.createElement("div");
+  studioBar.className = "cs-studio-chrome";
+
+  const brand = document.createElement("div");
+  brand.className = "cs-studio-brand";
+  brand.innerHTML = `
+    <span class="cs-studio-emblem">${icon("award", 18)}</span>
+    <div class="cs-studio-brand-copy">
+      <strong>Certificate Studio</strong>
+      <span>Ingeniería Informática · UAJMS</span>
+    </div>
+  `;
+
+  const nav = document.createElement("div");
+  nav.className = "cs-tabs";
+  nav.setAttribute("role", "tablist");
+  nav.setAttribute("aria-label", "Certificate Studio");
+
+  studioBar.append(brand, nav);
+
+  const status = document.createElement("p");
+  status.className = "cs-message";
+  status.setAttribute("role", "status");
+
+  const panels = new Map();
+  const state = { template: null, participants: [], batchId: null, editorVersionToken: 0 };
+  const topbar = document.getElementById("topbar");
+  if (topbar) new ResizeObserver(() => {
+    root.style.setProperty("--cs-sticky-offset", `${topbar.offsetHeight + 12}px`);
+  }).observe(topbar);
+  let managementScroll = null;
+  let activeSection;
+
+  function setExpanded(expanded) {
+    if (root.classList.contains("cs-studio-expanded") === expanded) return;
+    if (expanded) managementScroll = { left: window.scrollX, top: window.scrollY };
+    root.classList.toggle("cs-studio-expanded", expanded);
+    document.documentElement.classList.toggle("cs-management-immersive", expanded);
+    if (!expanded && managementScroll) {
+      window.scrollTo({ ...managementScroll, behavior: "instant" });
+      managementScroll = null;
+    }
+  }
+
+  function announce(message, error = false) {
+    status.textContent = message;
+    status.dataset.error = error;
+    if (message) showToast(root, message, { type: error ? "error" : "success" });
+  }
+
+  function setTemplate(template) {
+    state.template = template;
+    state.participants = [];
+  }
+
+  function select(id, { focus = false } = {}) {
+    const visibleTop = (topbar?.getBoundingClientRect().bottom || 0) + 12;
+    const revealNavigation = activeSection && activeSection !== id && studioBar.getBoundingClientRect().top < visibleTop;
+    activeSection = id;
+
+    for (const [key, { button, panel }] of panels) {
+      const current = key === id;
+      button.setAttribute("aria-selected", current);
+      button.tabIndex = current ? 0 : -1;
+      panel.hidden = !current;
+      if (current && focus) button.focus({ preventScroll: true });
+    }
+    status.textContent = "";
+    status.dataset.error = "false";
+
+    const loaders = {
+      templates: renderTemplates,
+      dashboard: renderDashboardPanel,
+      media: renderMediaPanel,
+      editor: renderEditor,
+      import: renderImport,
+      generate: renderGenerate,
+      history: renderHistory,
+    };
+    Promise.resolve(loaders[id]()).catch((error) => announce(error.message, true));
+    if (revealNavigation) {
+      const above = studioBar.getBoundingClientRect().top - visibleTop;
+      if (above < 0) window.scrollBy({ top: above, behavior: "instant" });
+    }
+  }
+
+  for (const [id, label, ic] of tabs) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cs-nav-tab";
+    button.id = `cs-tab-${id}`;
+    button.innerHTML = `${icon(ic, 15)}<span>${label}</span>`;
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-controls", `cs-panel-${id}`);
+    button.addEventListener("click", () => select(id));
+    button.addEventListener("keydown", (event) => {
+      const index = tabs.findIndex(([key]) => key === id);
+      const destinations = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 };
+      const next = destinations[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      select(tabs[next][0], { focus: true });
+    });
+    const panel = document.createElement("section");
+    panel.id = `cs-panel-${id}`;
+    panel.hidden = true;
+    panel.className = id === "editor" ? "cs-panel cs-panel--editor" : "cs-panel";
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", button.id);
+    nav.append(button);
+    panels.set(id, { button, panel });
+  }
+
+  const bodyWrap = document.createElement("div");
+  bodyWrap.className = "cs-studio-content";
+  bodyWrap.append(status, ...Array.from(panels.values(), ({ panel }) => panel));
+  frame.append(studioBar, bodyWrap);
+  root.replaceChildren(frame);
+
+  async function renderDashboardPanel() {
+    const panel = panels.get("dashboard").panel;
+    await mountDashboard(panel, {
+      onOpenBatch: (batchId) => { state.batchId = batchId; select("history", { focus: true }); },
+      onOpenHistory: () => { state.batchId = null; select("history", { focus: true }); },
+      onNewTemplate: () => { setTemplate(null); state.editorVersionToken += 1; select("editor", { focus: true }); },
+    });
+  }
+
+  async function renderTemplates() {
+    const panel = panels.get("templates").panel;
+    await mountGallery(panel, {
+      onCreateNew: () => { setTemplate(null); state.editorVersionToken += 1; select("editor", { focus: true }); },
+      onOpenTemplate: (full) => { setTemplate(full); state.editorVersionToken += 1; select("editor", { focus: true }); },
+      notify: announce,
+    });
+  }
+
+  async function renderMediaPanel() {
+    await mountMediaLibrary(panels.get("media").panel, { notify: announce });
+  }
+
+  async function renderEditor() {
+    const panel = panels.get("editor").panel;
+    const { mountEditor } = await import("./editor.js");
+    if (activeSection !== "editor") return;
+    mountEditor(panel, state, announce, setTemplate, {
+      onExpandChange: setExpanded,
+      fullscreenTarget: root,
+    });
+  }
+
+  function renderImport() {
+    return mountImport(
+      panels.get("import").panel,
+      state,
+      announce,
+      () => select("generate", { focus: true }),
+      (tpl) => setTemplate(tpl),
+      () => select("templates", { focus: true }),
+    );
+  }
+
+  function renderGenerate() {
+    return mountGenerate(
+      panels.get("generate").panel,
+      state,
+      announce,
+      (id, message) => {
+        state.batchId = id;
+        select("history", { focus: true });
+        announce(message);
+      },
+      (tpl) => setTemplate(tpl),
+      () => select("templates", { focus: true }),
+    );
+  }
+
+  function renderHistory() {
+    return mountHistory(panels.get("history").panel, state.batchId, announce);
+  }
+
+  select("dashboard");
+}

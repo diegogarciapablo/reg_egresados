@@ -4,3 +4,6 @@ node_modules/
 .DS_Store
 backend/multimedia/*
 !backend/multimedia/.gitkeep
+/pruebas_desarrollo/certificate-studio/capturas/
+/pruebas_desarrollo/certificate-studio/Certificado-demo-*.pdf
+/pruebas_desarrollo/certificate-studio/Certificado-demo-*.png

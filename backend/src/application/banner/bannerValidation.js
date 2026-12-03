@@ -1,7 +1,7 @@
 import { AppError } from '../../shared/errors/AppError.js';
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const bannerId = /^[a-z0-9][a-z0-9_-]{0,79}$/;
-export const builtin = /^\/banner-studio\/assets\/images\/banner-0[1-6](?:-tablet|-mobile)?\.webp$/;
+export const builtin = /^\/banner-studio\/assets\/images\/banner-0[1-7](?:-tablet|-mobile)?\.webp$/;
 export const mediaUrl = /^\/api\/banner-studio\/media\/([0-9a-f-]{36})$/i;
 const fail = message => { throw new AppError(message); };
 const obj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -21,8 +21,8 @@ function optBool(v,label){if(v!=null&&typeof v!=='boolean')fail(`${label} invál
 function validateUrl(v){if(typeof v!=='string'||v.length>1500||/[\s\\<>"`\u0000-\u001f\u007f-\u009f]/u.test(v)||v.startsWith('//')||/%(?![\da-f]{2})|%(?:0[\da-f]|1[\da-f]|7f|5c)/i.test(v))fail('Enlace inválido.');if(!v.startsWith('/')&&!/^https?:\/\/[^/]/i.test(v))fail('El enlace debe ser una ruta interna o HTTP/HTTPS.');let u;try{u=new URL(v,'https://internal.invalid');}catch{fail('Enlace inválido.');}if(!['http:','https:'].includes(u.protocol)||u.username||u.password)fail('Enlace inválido.');}
 const topKeys=new Set('id active order version draftPending category title titleAccent subtitle description buttonDestination buttonText buttonUrl buttonStyle buttonUpcoming buttonLocked buttonTarget buttonMessage secondaryButton secondaryEnabled mediaType mediaId desktopImage tabletImage mobileImage preferredVariant desktopFit tabletFit mobileFit desktopCrop tabletCrop mobileCrop graphicLayers contentLayers alignment contentPosition visualTemplate animation durationMs focalPosition tabletFocalPosition mobileFocalPosition overlayOpacity overlaySpread overlayDirection photoMotion photoInset placeholderTheme isResponsivePackage desktopWidth desktopHeight desktopSize tabletWidth tabletHeight tabletSize mobileWidth mobileHeight mobileSize'.split(' '));
 function action(a){if(a==null)return; if(!obj(a))fail('Botón inválido.');const d=a.destination??a.buttonDestination;optEnum(d,['none','directorio','registro','empleos','posgrado','custom'],'Destino');if(d==='custom')validateUrl(a.url??'');if(a.text!=null)str(a.text,100,'Botón');optEnum(a.target,['_self','_blank'],'Destino de ventana');optEnum(a.style,['solid','outline','ghost','primary','secondary','text'],'Estilo de botón');}
-function imageRef(value,slot,refs,owner){if(value==null||value==='')return;if(typeof value!=='string')fail('Imagen inválida.');if(builtin.test(value)){if(owner&&owner!==`builtin-${Number(value.match(/banner-0([1-6])/)[1])}`)fail('La imagen no corresponde al recurso seleccionado.');return;}const m=value.match(mediaUrl);if(!m||!uuid.test(m[1]))fail('Recurso no autorizado.');if(owner&&!uuid.test(owner))fail('La imagen no corresponde a la biblioteca.');refs.push({slot,id:m[1],owner:owner||null});}
-function mediaId(v){if(v!=null&&v!==''&&!(typeof v==='string'&&(uuid.test(v)||/^builtin-[1-6]$/.test(v))))fail('Biblioteca inválida.');}
+function imageRef(value,slot,refs,owner){if(value==null||value==='')return;if(typeof value!=='string')fail('Imagen inválida.');if(builtin.test(value)){if(owner&&owner!==`builtin-${Number(value.match(/banner-0([1-7])/)[1])}`)fail('La imagen no corresponde al recurso seleccionado.');return;}const m=value.match(mediaUrl);if(!m||!uuid.test(m[1]))fail('Recurso no autorizado.');if(owner&&!uuid.test(owner))fail('La imagen no corresponde a la biblioteca.');refs.push({slot,id:m[1],owner:owner||null});}
+function mediaId(v){if(v!=null&&v!==''&&!(typeof v==='string'&&(uuid.test(v)||/^builtin-[1-7]$/.test(v))))fail('Biblioteca inválida.');}
 function geometry(v, structural=false, nested=false){
  if(v==null)return;if(!obj(v))fail('Geometría inválida.');
  for(const k of ['x','y','widthPct','opacity'])optRange(v[k],0,100,k);

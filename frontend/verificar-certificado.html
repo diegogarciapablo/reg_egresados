@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Verificación de certificados · UAJMS</title>
+  <link rel="icon" href="/assets/logo-informatica.png">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/certificate-studio/fonts/fonts.css">
+  <link rel="stylesheet" href="/certificate-studio/studio.css">
+  <script defer src="/js/api.js"></script>
+  <script defer src="/js/ui.js"></script>
+  <script type="module" src="/certificate-studio/verify.js"></script>
+</head>
+<body class="cs-verify-body">
+  <header class="topbar" id="topbar"></header>
+  <main class="container cs-verification">
+    <section class="cs-verify-card">
+      <header class="cs-verify-header">
+        <div class="cs-verify-seal">
+          <img src="/assets/logo-informatica.png" alt="UAJMS Ingeniería Informática" width="52" height="52">
+        </div>
+        <div class="cs-verify-brand">
+          <span class="cs-verify-kicker">Portal de Verificación Oficial</span>
+          <p class="cs-verify-org">Universidad Autónoma Juan Misael Saracho</p>
+          <p class="cs-verify-unit">Ingeniería Informática · Sede Yacuiba</p>
+        </div>
+      </header>
+
+      <div class="cs-verify-body-inner">
+        <div class="cs-verify-state-hero" id="verification-state-hero" data-tone="idle">
+          <div id="verification-emblem" class="cs-verify-emblem" data-tone="idle" aria-hidden="true"></div>
+          <div class="cs-verify-state-copy">
+            <span id="verification-badge" class="cs-verify-badge" data-tone="idle">Verificación oficial</span>
+            <h1>Verificación pública de certificados</h1>
+            <p id="verification-status" class="cs-verify-status" role="status">Escanea el código QR del certificado para verificarlo.</p>
+            <p id="verification-detail" class="cs-verify-detail"></p>
+          </div>
+        </div>
+
+        <dl id="verification-result" class="cs-verify-dl" hidden></dl>
+
+        <form id="verification-code-form" class="cs-verify-form" novalidate>
+          <label for="verification-code-input">Código de verificación UAJ</label>
+          <div class="cs-verify-input-row">
+            <input id="verification-code-input" type="text" placeholder="UAJ-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" aria-describedby="verification-code-hint">
+            <button type="submit" class="btn btn-primary">Verificar código</button>
+          </div>
+          <p class="cs-verify-form-hint" id="verification-code-hint">Busca «Código de verificación» junto al QR o al pie del certificado. Empieza por UAJ-. El folio UAJMS o DEMO identifica el documento. Si escaneas el QR, la consulta se abre automáticamente.</p>
+        </form>
+
+        <footer class="cs-verify-footer">
+          <p>Por privacidad, esta consulta muestra únicamente los datos mínimos necesarios para validar autenticidad.</p>
+          <a href="/" class="cs-verify-back">← Volver al Registro de Graduados</a>
+        </footer>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

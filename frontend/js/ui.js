@@ -332,7 +332,8 @@ async function renderTopbar(activeUser) {
 
   // 4. Navegación (inline en escritorio, cajón colapsable en móvil)
   const nav = el("nav", { id: "topbarNav", class: "topbar-nav", "aria-label": "Navegación principal" });
-  nav.appendChild(el("a", { class: "topbar-nav-link", href: "/", text: "Inicio" }));
+  const onCover = document.body.classList.contains("portada-page");
+  nav.appendChild(el("a", { class: "topbar-nav-link", href: onCover ? "/verificar-certificado" : "/", text: onCover ? "Certificados" : "Inicio" }));
   nav.appendChild(el("a", { class: "topbar-nav-link", href: "/directorio", text: "Directorio" }));
   nav.appendChild(el("a", { class: "topbar-nav-link", href: "/posgrados", text: "Posgrados" }));
   nav.appendChild(el("a", { class: "topbar-nav-link", href: "/comunidad", text: "Comunidad" }));
@@ -343,6 +344,7 @@ async function renderTopbar(activeUser) {
     if (user.role === "admin") {
       const adminLinks = [
         ["banners", "Portada (Banner Studio)"],
+        ["certificate-studio", "Certificados (Certificate Studio)"],
         ["users", "Usuarios y roles"],
         ["technologies", "Habilidades técnicas"],
         ["soft_skills", "Habilidades Personales"],
