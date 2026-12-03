@@ -4,7 +4,27 @@ let currentUser = null;
 let currentGraduate = null;
 let activeQuestionId = null;
 let catalogTechnologies = [];
+const MAX_QUESTION_TECHS = 3;
+const selectedQuestionTechs = new Map(); // id -> { id, name, specialty }
+const TECH_SPECIALTY_LABELS = {
+  software: "Software y Programación",
+  hardware: "Hardware y Ensamblaje",
+  networks: "Redes y Comunicaciones",
+  documentation: "Documentación y Gestión",
+};
 let buzonWizard = null;
+
+function normalizeSearchText(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function getTechSpecialtyLabel(specialty) {
+  return TECH_SPECIALTY_LABELS[specialty] || specialty || "Otras Tecnologías";
+}
 
 function notifyCommunity(message, type = "info") {
   if (typeof showToast === "function") {
@@ -753,7 +773,7 @@ async function loadRadiography() {
         <div class="kpi-card">
           <div class="kpi-card-title">Inserción en Informática / TI</div>
           <div class="kpi-card-number is-emerald">${itPercent}%</div>
-          <div class="kpi-card-sub">${data.itRelation.software_it} perfiles en desarrollo de software o TI pura</div>
+          <div class="kpi-card-sub">${data.itRelation.software_it} de las ${itTotal} experiencias laborales registradas fueron en desarrollo de software o TI pura</div>
           <div class="metrics-progress-bar">
             <div class="metrics-progress-fill-it" style="width: ${itPercent}%;" title="Software / TI: ${itPercent}%"></div>
             <div class="metrics-progress-fill-rel" style="width: ${relPercent}%;" title="Rol Relacionado: ${relPercent}%"></div>
@@ -812,7 +832,7 @@ async function loadRadiography() {
           <div>
             <div class="radiography-bar-head">
               <span>Más de 6 meses</span>
-              <strong>${pctOver6}%</strong>
+              <strong>${pctOver6}% (${(jobTimes['6_to_12_months'] || 0) + (jobTimes.over_12_months || 0)})</strong>
             </div>
             <div class="radiography-bar-track">
               <div class="radiography-bar-fill is-long" style="width:${pctOver6}%;"></div>
@@ -851,27 +871,134 @@ async function loadRadiography() {
 // ==========================================
 // CATALOGOS & MODALES
 // ==========================================
+function renderSelectedQuestionTechs() {
+  const selectedBox = document.getElementById("newQuestionSelectedTechs");
+  const countBadge = document.getElementById("newQuestionTechsCount");
+
+  if (countBadge) {
+    countBadge.textContent = `${selectedQuestionTechs.size}/${MAX_QUESTION_TECHS}`;
+    countBadge.classList.toggle("is-full", selectedQuestionTechs.size >= MAX_QUESTION_TECHS);
+  }
+
+  if (!selectedBox) return;
+
+  if (selectedQuestionTechs.size === 0) {
+    selectedBox.innerHTML = '<span class="question-techs-placeholder">Sin tecnologías seleccionadas. Busca y elige hasta 3 opciones.</span>';
+    return;
+  }
+
+  const chips = Array.from(selectedQuestionTechs.values())
+    .map(
+      (tech) => `
+      <span class="question-tech-chip">
+        <span>${escapeHtml(tech.name)}</span>
+        <button type="button" class="question-tech-chip-remove" data-remove-tech-id="${escapeHtml(tech.id)}" aria-label="Quitar ${escapeHtml(tech.name)}">&times;</button>
+      </span>
+    `
+    )
+    .join("");
+
+  selectedBox.innerHTML = `
+    ${chips}
+    <button type="button" class="question-techs-clear-btn" id="btnClearQuestionTechs">Limpiar</button>
+  `;
+
+  selectedBox.querySelectorAll("[data-remove-tech-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedQuestionTechs.delete(btn.dataset.removeTechId);
+      renderQuestionTechPicker();
+    });
+  });
+
+  document.getElementById("btnClearQuestionTechs")?.addEventListener("click", () => {
+    selectedQuestionTechs.clear();
+    renderQuestionTechPicker();
+  });
+}
+
+function renderQuestionTechPicker() {
+  renderSelectedQuestionTechs();
+
+  const container = document.getElementById("newQuestionTechsContainer");
+  const searchInput = document.getElementById("newQuestionTechSearch");
+  if (!container) return;
+
+  if (!catalogTechnologies.length) {
+    container.innerHTML = '<div class="question-techs-empty">Cargando catálogo de tecnologías...</div>';
+    return;
+  }
+
+  const query = normalizeSearchText(searchInput?.value || "");
+  const filtered = catalogTechnologies.filter((t) => {
+    if (!query) return true;
+    const specialtyLabel = getTechSpecialtyLabel(t.specialty);
+    const haystack = normalizeSearchText(`${t.name} ${t.slug || ""} ${t.specialty || ""} ${specialtyLabel}`);
+    return haystack.includes(query);
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="question-techs-empty">No se encontraron tecnologías ni categorías para "${escapeHtml(searchInput?.value?.trim() || "")}".</div>`;
+    return;
+  }
+
+  const visibleItems = filtered.slice(0, 30);
+  container.innerHTML = visibleItems
+    .map((t) => {
+      const isSelected = selectedQuestionTechs.has(t.id);
+      const specialtyLabel = getTechSpecialtyLabel(t.specialty);
+      return `
+        <button
+          type="button"
+          class="question-tech-option ${isSelected ? "is-selected" : ""}"
+          data-tech-id="${escapeHtml(t.id)}"
+          role="option"
+          aria-selected="${isSelected ? "true" : "false"}"
+        >
+          <span class="question-tech-option-name">${isSelected ? "✓ " : ""}${escapeHtml(t.name)}</span>
+          <span class="question-tech-option-cat">${escapeHtml(specialtyLabel)}</span>
+        </button>
+      `;
+    })
+    .join("");
+
+  container.querySelectorAll("[data-tech-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.techId;
+      if (selectedQuestionTechs.has(id)) {
+        selectedQuestionTechs.delete(id);
+        renderQuestionTechPicker();
+        return;
+      }
+
+      if (selectedQuestionTechs.size >= MAX_QUESTION_TECHS) {
+        notifyCommunity(
+          "Solo puedes seleccionar un máximo de 3 tecnologías. Quita una seleccionada para elegir otra.",
+          "warning"
+        );
+        return;
+      }
+
+      const tech = catalogTechnologies.find((t) => t.id === id);
+      if (tech) {
+        selectedQuestionTechs.set(tech.id, tech);
+        if (searchInput && searchInput.value) {
+          searchInput.value = "";
+        }
+        renderQuestionTechPicker();
+        searchInput?.focus();
+      }
+    });
+  });
+}
+
 async function loadCatalogTechnologies() {
   try {
     const res = await api.catalogs.technologies();
-    catalogTechnologies = res.technologies || [];
-
-    const container = document.getElementById("newQuestionTechsContainer");
-    if (container && catalogTechnologies.length > 0) {
-      container.innerHTML = catalogTechnologies
-        .map(
-          (t) => `
-          <label class="question-tech-option">
-            <input type="checkbox" name="questionTech" value="${t.id}">
-            <span>${escapeHtml(t.name)}</span>
-          </label>
-        `
-        )
-        .join("");
-    }
+    catalogTechnologies = Array.isArray(res) ? res : res?.technologies || [];
   } catch {
     catalogTechnologies = [];
   }
+  renderQuestionTechPicker();
 }
 
 function showEligibilityModal({ title, message, buttonText, buttonHref }) {
@@ -976,7 +1103,11 @@ function initEventHandlers() {
 
   // Modal Nueva Consulta
   const modalNewQuestion = document.getElementById("modalNewQuestion");
-  document.getElementById("btnOpenNewQuestion")?.addEventListener("click", () => {
+  document.getElementById("newQuestionTechSearch")?.addEventListener("input", () => {
+    renderQuestionTechPicker();
+  });
+
+  document.getElementById("btnOpenNewQuestion")?.addEventListener("click", async () => {
     if (!currentUser) {
       showEligibilityModal({
         title: "Iniciar sesión requerido",
@@ -985,6 +1116,12 @@ function initEventHandlers() {
         buttonHref: `/login.html?returnUrl=/comunidad?tab=ayuda`,
       });
       return;
+    }
+
+    if (!catalogTechnologies.length) {
+      await loadCatalogTechnologies();
+    } else {
+      renderQuestionTechPicker();
     }
 
     modalNewQuestion.removeAttribute("hidden");
@@ -1005,8 +1142,7 @@ function initEventHandlers() {
     const description = document.getElementById("newQuestionDesc")?.value?.trim();
     const category = document.getElementById("newQuestionCategory")?.value || "tecnico";
 
-    const techCheckboxes = document.querySelectorAll("input[name='questionTech']:checked");
-    const technologyIds = Array.from(techCheckboxes).map((cb) => cb.value);
+    const technologyIds = Array.from(selectedQuestionTechs.keys()).slice(0, MAX_QUESTION_TECHS);
 
     if (!title) {
       notifyCommunity("El título de la consulta es obligatorio.", "error");
@@ -1032,7 +1168,10 @@ function initEventHandlers() {
       closeQuestionModal();
       document.getElementById("newQuestionTitle").value = "";
       document.getElementById("newQuestionDesc").value = "";
-      techCheckboxes.forEach((cb) => { cb.checked = false; });
+      const techSearchInput = document.getElementById("newQuestionTechSearch");
+      if (techSearchInput) techSearchInput.value = "";
+      selectedQuestionTechs.clear();
+      renderQuestionTechPicker();
 
       btn.disabled = false;
       btn.textContent = "Publicar Consulta";

@@ -68,7 +68,7 @@ export function makeCommunityHelpController({
           title: title.trim(),
           description: description.trim(),
           category,
-          technologyIds: Array.isArray(technologyIds) ? technologyIds : [],
+          technologyIds: Array.isArray(technologyIds) ? [...new Set(technologyIds)].slice(0, 3) : [],
         });
 
         res.status(201).json({

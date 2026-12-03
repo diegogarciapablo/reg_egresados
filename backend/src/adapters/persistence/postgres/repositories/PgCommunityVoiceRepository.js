@@ -561,12 +561,21 @@ export class PgCommunityVoiceRepository {
   // ==========================================
 
   async getCareerRadiography() {
-    // 1. Cobertura
-    const totalGraduatesRes = await this.pool.query(`SELECT COUNT(*)::int AS count FROM graduates`);
+    // 1. Cobertura (solo perfiles y experiencias activas)
+    const totalGraduatesRes = await this.pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM graduates g
+       JOIN users u ON u.id = g.user_id
+       WHERE g.is_active = TRUE AND u.is_active = TRUE`
+    );
     const totalGraduates = totalGraduatesRes.rows[0]?.count || 0;
 
     const withExpRes = await this.pool.query(
-      `SELECT COUNT(DISTINCT graduate_id)::int AS count FROM experiences`
+      `SELECT COUNT(DISTINCT e.graduate_id)::int AS count
+       FROM experiences e
+       JOIN graduates g ON g.id = e.graduate_id
+       JOIN users u ON u.id = g.user_id
+       WHERE e.is_active = TRUE AND g.is_active = TRUE AND u.is_active = TRUE`
     );
     const graduatesWithExperiences = withExpRes.rows[0]?.count || 0;
 
@@ -581,11 +590,14 @@ export class PgCommunityVoiceRepository {
       };
     }
 
-    // 2. Distribución en el área de TI (software_it, related, other)
+    // 2. Distribución en el área de TI sobre todas las experiencias laborales activas (software_it, related, other)
     const itRelationRes = await this.pool.query(
-      `SELECT it_relation, COUNT(*)::int AS count
-       FROM experiences
-       GROUP BY it_relation`
+      `SELECT e.it_relation, COUNT(*)::int AS count
+       FROM experiences e
+       JOIN graduates g ON g.id = e.graduate_id
+       JOIN users u ON u.id = g.user_id
+       WHERE e.is_active = TRUE AND g.is_active = TRUE AND u.is_active = TRUE
+       GROUP BY e.it_relation`
     );
     const itRelation = {
       software_it: 0,
@@ -600,10 +612,13 @@ export class PgCommunityVoiceRepository {
 
     // 3. Motivos para estar fuera del área
     const nonItReasonsRes = await this.pool.query(
-      `SELECT non_it_reason, COUNT(*)::int AS count
-       FROM experiences
-       WHERE it_relation = 'other' AND non_it_reason IS NOT NULL
-       GROUP BY non_it_reason
+      `SELECT e.non_it_reason, COUNT(*)::int AS count
+       FROM experiences e
+       JOIN graduates g ON g.id = e.graduate_id
+       JOIN users u ON u.id = g.user_id
+       WHERE e.is_active = TRUE AND g.is_active = TRUE AND u.is_active = TRUE
+         AND e.it_relation = 'other' AND e.non_it_reason IS NOT NULL
+       GROUP BY e.non_it_reason
        ORDER BY count DESC`
     );
     const nonItReasons = nonItReasonsRes.rows;
@@ -617,8 +632,10 @@ export class PgCommunityVoiceRepository {
           make_date(g.graduation_year, COALESCE(g.graduation_month, 12)::int, 1) AS grad_date,
           MIN(e.start_date) AS first_job_date
         FROM graduates g
+        JOIN users u ON u.id = g.user_id
         JOIN experiences e ON e.graduate_id = g.id
-        WHERE g.graduation_year IS NOT NULL AND e.start_date IS NOT NULL
+        WHERE g.is_active = TRUE AND u.is_active = TRUE AND e.is_active = TRUE
+          AND g.graduation_year IS NOT NULL AND e.start_date IS NOT NULL
         GROUP BY g.id, g.graduation_year, g.graduation_month
       )
       SELECT 
@@ -649,10 +666,13 @@ export class PgCommunityVoiceRepository {
 
     // 5. Top 5 roles más frecuentes (campo position en la base de datos)
     const topRolesRes = await this.pool.query(
-      `SELECT position AS role, COUNT(*)::int AS count
-       FROM experiences
-       WHERE position IS NOT NULL AND TRIM(position) != ''
-       GROUP BY position
+      `SELECT e.position AS role, COUNT(*)::int AS count
+       FROM experiences e
+       JOIN graduates g ON g.id = e.graduate_id
+       JOIN users u ON u.id = g.user_id
+       WHERE e.is_active = TRUE AND g.is_active = TRUE AND u.is_active = TRUE
+         AND e.position IS NOT NULL AND TRIM(e.position) != ''
+       GROUP BY e.position
        ORDER BY count DESC
        LIMIT 5`
     );
@@ -662,7 +682,14 @@ export class PgCommunityVoiceRepository {
       `SELECT t.name, COUNT(*)::int AS count
        FROM graduate_technologies gt
        JOIN technologies t ON t.id = gt.technology_id
-       WHERE gt.graduate_id IN (SELECT DISTINCT graduate_id FROM experiences)
+       WHERE t.is_active = TRUE
+         AND gt.graduate_id IN (
+           SELECT DISTINCT e.graduate_id
+           FROM experiences e
+           JOIN graduates g ON g.id = e.graduate_id
+           JOIN users u ON u.id = g.user_id
+           WHERE e.is_active = TRUE AND g.is_active = TRUE AND u.is_active = TRUE
+         )
        GROUP BY t.name
        ORDER BY count DESC
        LIMIT 5`

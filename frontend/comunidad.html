@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Comunidad Alumni & Voz del Graduado — Ingeniería Informática UAJMS</title>
   <link rel="icon" type="image/png" href="/assets/logo-informatica.png">
-  <link rel="stylesheet" href="/css/styles.css?v=20261129_zoom">
-  <link rel="stylesheet" href="/css/comunidad.css?v=20261201_comunidad_fix">
+  <link rel="stylesheet" href="/css/styles.css?v=20261201_grid3">
+  <link rel="stylesheet" href="/css/comunidad.css?v=20261203_tech_picker">
 </head>
 <body>
   <!-- Topbar dinámico generado por ui.js -->
@@ -645,8 +645,21 @@
         </div>
 
         <div class="community-form-field">
-          <label class="community-form-label">Tecnologías vinculadas (opcional):</label>
-          <div id="newQuestionTechsContainer" class="question-techs-picker"></div>
+          <div class="question-techs-label-row">
+            <label for="newQuestionTechSearch" class="community-form-label" style="margin: 0;">Tecnologías vinculadas (opcional, máx. 3):</label>
+            <span id="newQuestionTechsCount" class="question-techs-counter">0/3</span>
+          </div>
+          <div id="newQuestionSelectedTechs" class="question-techs-selected" aria-live="polite"></div>
+          <div class="question-techs-search-wrap">
+            <input
+              type="text"
+              id="newQuestionTechSearch"
+              class="community-input"
+              placeholder="Escribe una tecnología o categoría (ej. Docker, Python, Software, Redes...)"
+              autocomplete="off"
+            />
+          </div>
+          <div id="newQuestionTechsContainer" class="question-techs-picker" role="listbox" aria-label="Resultados de tecnologías"></div>
         </div>
       </div>
       <div class="modal-footer">
@@ -679,6 +692,6 @@
   <script src="/js/api.js"></script>
   <script src="/js/ui.js?v=20261203_cv_nav"></script>
   <script src="/js/wizard-stepper.js?v=20261201_comunidad"></script>
-  <script src="/js/comunidad.js?v=20261201_comunidad"></script>
+  <script src="/js/comunidad.js?v=20261203_tech_picker"></script>
 </body>
 </html>
