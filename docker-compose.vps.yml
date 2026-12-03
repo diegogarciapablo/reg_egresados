@@ -23,7 +23,7 @@ services:
     networks:
       - egresados2-net
     restart: unless-stopped
-    mem_limit: 256m
+    mem_limit: 384m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -42,13 +42,14 @@ services:
     env_file: .env
     environment:
       NODE_ENV: production
-      NODE_OPTIONS: "--max-old-space-size=192"
+      NODE_OPTIONS: "--max-old-space-size=384"
       PORT: 3000
       DB_HOST: egresados2-db
       DB_PORT: 5432
       CORS_ORIGIN: ${CORS_ORIGIN:-http://187.41.117.126:8084}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       FRONTEND_URL: ${FRONTEND_URL:-http://187.41.117.126:8084}
+      CERTIFICATE_VERIFICATION_URL: ${CERTIFICATE_VERIFICATION_URL:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
@@ -64,7 +65,7 @@ services:
       egresados2-db:
         condition: service_healthy
     restart: unless-stopped
-    mem_limit: 256m
+    mem_limit: 512m
 
   egresados2-frontend:
     build:
