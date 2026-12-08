@@ -375,6 +375,11 @@ async function renderTopbar(activeUser) {
       const dropdownChildren = adminLinks.map(([entity, label]) =>
         el("a", { href: entity.startsWith("/") ? entity : `/admin.html?entity=${entity}`, text: label })
       );
+      if (location.hostname === "127.0.0.1" && ["8081", "8091", "8092"].includes(location.port)) {
+        const studio = await api.assistant.context("admin:assistant-studio").catch(() => null);
+        if (studio?.studio) dropdownChildren.push(el("a", { href: "/admin.html?entity=assistant-studio", text: "Assistant Studio" }));
+        else if (studio?.studioConsulta) dropdownChildren.push(el("a", { href: "/admin.html?entity=assistant-studio", text: "Assistant Studio (consulta)" }));
+      }
       dropdownChildren.push(creditsBtn);
 
       const menu = el("details", { class: "admin-nav-menu" }, [
@@ -809,4 +814,13 @@ function initPasswordToggles(root = document) {
 
 document.addEventListener("DOMContentLoaded", () => {
   initPasswordToggles();
+  if (window === window.top && location.hostname === "127.0.0.1" && ["8081", "8091", "8092"].includes(location.port)) {
+    const original = location.port === "8081";
+    const scopeNote = el("div", {
+      class: "assistant-environment-note" + (original ? "" : " assistant-environment-note--lab"),
+      text: original ? "Datos originales · asistente documental local" : "Laboratorio de Alumni AI · perfiles y cuentas ficticios",
+    });
+    document.getElementById("topbar")?.after(scopeNote);
+    import("/js/assistant.js").then(({ mountAssistant }) => mountAssistant(api.assistant)).catch(() => {});
+  }
 });

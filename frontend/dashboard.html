@@ -32,7 +32,7 @@
           <svg class="icon-svg" viewBox="0 0 24 24" width="16" height="16"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
           <span id="previewProfileBtnText">Previsualizar ficha</span>
         </button>
-        <button id="exportCvBtn" class="btn btn-secondary dashboard-quick-btn" type="button">
+        <button id="exportCvBtn" data-tour-id="ficha.cv" class="btn btn-secondary dashboard-quick-btn" type="button">
           <svg class="icon-svg" viewBox="0 0 24 24" width="16" height="16"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
           <span>Exportar CV (PDF)</span>
         </button>
@@ -67,7 +67,7 @@
             <div class="profile-photo-frame">
               <img id="profilePhoto" alt="Foto de perfil" hidden />
               <div id="profilePhotoPlaceholder" class="profile-photo-placeholder">Sin foto</div>
-              <button id="photoSelectBtn" class="photo-edit-button" type="button" aria-label="Subir foto de perfil" title="Subir foto de perfil">Subir foto</button>
+              <button id="photoSelectBtn" data-tour-id="ficha.foto" class="photo-edit-button" type="button" aria-label="Subir foto de perfil" title="Subir foto de perfil">Subir foto</button>
             </div>
             <div class="profile-photo-actions">
               <p class="hint">Formatos JPEG, PNG o WebP (máximo 5 MB). Podrás centrar y recortar la imagen antes de guardarla.</p>
@@ -83,7 +83,7 @@
             <div class="form-columns">
               <div class="form-group">
                 <label for="firstName">Nombres *</label>
-                <input type="text" id="firstName" required />
+                <input type="text" id="firstName" data-tour-id="ficha.datos" required />
               </div>
               <div class="form-group">
                 <label for="lastName">Apellidos *</label>
@@ -183,7 +183,7 @@
               <p class="hint">Elige las habilidades que dominas desde el selector de cada especialidad.</p>
               <div id="technologiesChips"></div>
               <div class="section-footer-actions">
-                <button id="saveTechnologiesBtn" type="button" class="btn btn-primary">Guardar habilidades técnicas</button>
+                <button id="saveTechnologiesBtn" data-tour-id="ficha.habilidades" type="button" class="btn btn-primary">Guardar habilidades técnicas</button>
               </div>
             </div>
 
@@ -250,7 +250,7 @@
                 <h3 class="dashboard-subsection-title">Experiencia Laboral</h3>
                 <p class="hint">Empleos formales, consultorías, proyectos independientes y pasantías laborales.</p>
               </div>
-              <button id="addWorkExpBtn" class="btn btn-secondary" type="button">+ Agregar laboral</button>
+              <button id="addWorkExpBtn" data-tour-id="ficha.anadir-experiencia" class="btn btn-secondary" type="button">+ Agregar laboral</button>
             </div>
             <div id="experiencesWorkList" class="dashboard-dynamic-list"></div>
             <p id="expWorkEmptyHint" class="dashboard-empty-hint" hidden>Sin experiencias laborales registradas. Usa <strong>+ Agregar laboral</strong> o cambia de pestaña.</p>
@@ -281,7 +281,7 @@
           </div>
 
           <div class="section-footer-actions">
-            <button id="saveExperiencesBtn" class="btn btn-primary" type="button">Guardar experiencias</button>
+            <button id="saveExperiencesBtn" data-tour-id="ficha.experiencias" class="btn btn-primary" type="button">Guardar experiencias</button>
           </div>
         </section>
 
@@ -301,7 +301,7 @@
           <div id="projectsList" class="dashboard-dynamic-list"></div>
           <p id="projectsEmptyHint" class="dashboard-empty-hint" hidden>Aún no has agregado proyectos. Pulsa <strong>+ Agregar proyecto</strong> o continúa a la siguiente etapa.</p>
           <div class="section-footer-actions">
-            <button id="saveProjectsBtn" class="btn btn-primary" type="button">Guardar proyectos</button>
+            <button id="saveProjectsBtn" data-tour-id="ficha.proyectos" class="btn btn-primary" type="button">Guardar proyectos</button>
           </div>
         </section>
 
@@ -314,14 +314,14 @@
             </h2>
             <div class="wizard-step-header-actions">
               <span class="wizard-step-badge" id="stepBadge6"></span>
-              <button id="addCertificateBtn" class="btn btn-secondary" type="button">+ Agregar formación</button>
+              <button id="addCertificateBtn" data-tour-id="ficha.anadir-formacion" class="btn btn-secondary" type="button">+ Agregar formación</button>
             </div>
           </div>
           <p class="hint">Registra tus títulos de grado, postgrado, diplomados y cursos/certificaciones con su certificado digital (PDF o imagen, máx. 10 MB).</p>
           <div id="certificatesList" class="dashboard-dynamic-list"></div>
           <p id="certificatesEmptyHint" class="dashboard-empty-hint" hidden>No hay registros de formación o certificaciones. Pulsa <strong>+ Agregar formación</strong> para incluir uno.</p>
           <div class="section-footer-actions">
-            <button id="saveCertificatesBtn" class="btn btn-primary" type="button">Guardar formación académica</button>
+            <button id="saveCertificatesBtn" data-tour-id="ficha.formacion" class="btn btn-primary" type="button">Guardar formación académica</button>
           </div>
         </section>
 
@@ -370,7 +370,7 @@
         <button id="wizardPrevBtn" class="btn btn-secondary" type="button">← Anterior</button>
         <span id="wizardStepStatusHint" class="wizard-footer-hint"></span>
         <div class="wizard-footer-right">
-          <button id="wizardSkipToReviewBtn" class="btn btn-secondary" type="button">Ir a revisión</button>
+          <button id="wizardSkipToReviewBtn" data-tour-id="ficha.revision" class="btn btn-secondary" type="button">Ir a revisión</button>
           <button id="wizardNextBtn" class="btn btn-primary" type="button">Continuar →</button>
         </div>
       </div>
@@ -395,7 +395,7 @@
             <div style="font-size: 0.82rem; opacity: 0.92; font-weight: normal; margin-top: 2px;">Guarda toda tu información y envía la solicitud al administrador para su publicación en el directorio oficial.</div>
           </div>
         </button>
-        <button id="confirmSavePrivateBtn" class="btn btn-secondary" type="button" style="padding: 14px 18px; font-size: 0.98rem; text-align: left; display: flex; align-items: center; gap: 14px; justify-content: flex-start; border: 1px solid var(--border);">
+        <button id="confirmSavePrivateBtn" data-tour-id="ficha.guardado" class="btn btn-secondary" type="button" style="padding: 14px 18px; font-size: 0.98rem; text-align: left; display: flex; align-items: center; gap: 14px; justify-content: flex-start; border: 1px solid var(--border);">
           <svg class="icon-svg" viewBox="0 0 24 24" width="22" height="22" style="flex-shrink: 0; color: var(--primary);"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           <div>
             <div style="font-weight: 700; color: var(--primary);">Guardar y mantener la ficha como privada</div>

@@ -1,0 +1,585 @@
+{
+  "version": "1.0.0",
+  "acceso": "admin",
+  "estado": "pendiente_aprobacion",
+  "destinos": [
+    {
+      "id": "admin.usuarios",
+      "ruta": "/admin.html?entity=users",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.perfiles",
+      "ruta": "/admin.html?entity=graduates",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.tecnologias",
+      "ruta": "/admin.html?entity=technologies",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.habilidades",
+      "ruta": "/admin.html?entity=soft_skills",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.proyectos",
+      "ruta": "/admin.html?entity=projects",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.experiencias",
+      "ruta": "/admin.html?entity=experiences",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.adjuntos",
+      "ruta": "/admin.html?entity=certificates",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.cartas",
+      "ruta": "/admin.html?entity=cover_letters",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.comentarios",
+      "ruta": "/admin.html?entity=recommendations",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.notificaciones",
+      "ruta": "/admin.html?entity=notifications",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.auditoria",
+      "ruta": "/admin.html?entity=audit_logs",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.posgrados",
+      "ruta": "/admin.html?entity=posgrados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.comunidad",
+      "ruta": "/comunidad?tab=gestion",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.banners",
+      "ruta": "/admin.html?entity=banners",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    },
+    {
+      "id": "admin.certificados",
+      "ruta": "/admin.html?entity=certificate-studio",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ]
+    }
+  ],
+  "guias": [
+    {
+      "id": "adm-navegacion",
+      "modulo": "gestion",
+      "archivo": "../admin/adm-navegacion.md",
+      "destino": "admin.perfiles",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-usuarios",
+      "modulo": "usuarios",
+      "archivo": "../admin/adm-usuarios.md",
+      "destino": "admin.usuarios",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-moderar-ficha",
+      "modulo": "perfiles",
+      "archivo": "../admin/adm-moderar-ficha.md",
+      "destino": "admin.perfiles",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-perfiles-editar",
+      "modulo": "perfiles",
+      "archivo": "../admin/adm-perfiles-editar.md",
+      "destino": "admin.perfiles",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-tecnologias",
+      "modulo": "catalogos",
+      "archivo": "../admin/adm-tecnologias.md",
+      "destino": "admin.tecnologias",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-habilidades-personales",
+      "modulo": "catalogos",
+      "archivo": "../admin/adm-habilidades-personales.md",
+      "destino": "admin.habilidades",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-proyectos",
+      "modulo": "registros",
+      "archivo": "../admin/adm-proyectos.md",
+      "destino": "admin.proyectos",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-experiencias",
+      "modulo": "registros",
+      "archivo": "../admin/adm-experiencias.md",
+      "destino": "admin.experiencias",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-adjuntos",
+      "modulo": "registros",
+      "archivo": "../admin/adm-adjuntos.md",
+      "destino": "admin.adjuntos",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-cartas",
+      "modulo": "registros",
+      "archivo": "../admin/adm-cartas.md",
+      "destino": "admin.cartas",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-comentarios",
+      "modulo": "comentarios",
+      "archivo": "../admin/adm-comentarios.md",
+      "destino": "admin.comentarios",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-notificaciones",
+      "modulo": "notificaciones",
+      "archivo": "../admin/adm-notificaciones.md",
+      "destino": "admin.notificaciones",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-auditoria",
+      "modulo": "auditoria",
+      "archivo": "../admin/adm-auditoria.md",
+      "destino": "admin.auditoria",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-posgrados-programa",
+      "modulo": "posgrados",
+      "archivo": "../admin/adm-posgrados-programa.md",
+      "destino": "admin.posgrados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-posgrados-imagenes",
+      "modulo": "posgrados",
+      "archivo": "../admin/adm-posgrados-imagenes.md",
+      "destino": "admin.posgrados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-posgrados-avisar",
+      "modulo": "posgrados",
+      "archivo": "../admin/adm-posgrados-avisar.md",
+      "destino": "admin.posgrados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-comunidad-triaje",
+      "modulo": "comunidad",
+      "archivo": "../admin/adm-comunidad-triaje.md",
+      "destino": "admin.comunidad",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-comunidad-propuesta",
+      "modulo": "comunidad",
+      "archivo": "../admin/adm-comunidad-propuesta.md",
+      "destino": "admin.comunidad",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-banner-crear",
+      "modulo": "banners",
+      "archivo": "../admin/adm-banner-crear.md",
+      "destino": "admin.banners",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-banner-encuadre",
+      "modulo": "banners",
+      "archivo": "../admin/adm-banner-encuadre.md",
+      "destino": "admin.banners",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-banner-capas",
+      "modulo": "banners",
+      "archivo": "../admin/adm-banner-capas.md",
+      "destino": "admin.banners",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-banner-listado",
+      "modulo": "banners",
+      "archivo": "../admin/adm-banner-listado.md",
+      "destino": "admin.banners",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-banner-media",
+      "modulo": "banners",
+      "archivo": "../admin/adm-banner-media.md",
+      "destino": "admin.banners",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-banner-conversor",
+      "modulo": "banners",
+      "archivo": "../admin/adm-banner-conversor.md",
+      "destino": "admin.banners",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-banner-carrusel",
+      "modulo": "banners",
+      "archivo": "../admin/adm-banner-carrusel.md",
+      "destino": "admin.banners",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-cert-galeria",
+      "modulo": "certificados-studio",
+      "archivo": "../admin/adm-cert-galeria.md",
+      "destino": "admin.certificados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-cert-plantilla",
+      "modulo": "certificados-studio",
+      "archivo": "../admin/adm-cert-plantilla.md",
+      "destino": "admin.certificados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-cert-campos",
+      "modulo": "certificados-studio",
+      "archivo": "../admin/adm-cert-campos.md",
+      "destino": "admin.certificados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-cert-capas",
+      "modulo": "certificados-studio",
+      "archivo": "../admin/adm-cert-capas.md",
+      "destino": "admin.certificados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-cert-media",
+      "modulo": "certificados-studio",
+      "archivo": "../admin/adm-cert-media.md",
+      "destino": "admin.certificados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-cert-importar",
+      "modulo": "certificados-studio",
+      "archivo": "../admin/adm-cert-importar.md",
+      "destino": "admin.certificados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-cert-emision-individual",
+      "modulo": "certificados-studio",
+      "archivo": "../admin/adm-cert-emision-individual.md",
+      "destino": "admin.certificados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-cert-emision-lote",
+      "modulo": "certificados-studio",
+      "archivo": "../admin/adm-cert-emision-lote.md",
+      "destino": "admin.certificados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-cert-historial",
+      "modulo": "certificados-studio",
+      "archivo": "../admin/adm-cert-historial.md",
+      "destino": "admin.certificados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "adm-cert-revocar",
+      "modulo": "certificados-studio",
+      "archivo": "../admin/adm-cert-revocar.md",
+      "destino": "admin.certificados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "err-adm-cert-carga",
+      "modulo": "certificados-studio",
+      "archivo": "../errores/admin/err-adm-cert-carga.md",
+      "destino": "admin.certificados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "err-adm-cert-legibilidad",
+      "modulo": "certificados-studio",
+      "archivo": "../errores/admin/err-adm-cert-legibilidad.md",
+      "destino": "admin.certificados",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "err-adm-banner-version",
+      "modulo": "banners",
+      "archivo": "../errores/admin/err-adm-banner-version.md",
+      "destino": "admin.banners",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    }
+  ]
+}

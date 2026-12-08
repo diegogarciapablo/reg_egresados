@@ -1,0 +1,229 @@
+{
+  "version": "1.0.0",
+  "acceso": "graduados",
+  "estado": "pendiente_aprobacion",
+  "destinos": [
+    {
+      "id": "graduados.ficha",
+      "ruta": "/fichapersonal",
+      "permisos": [
+        "sesion-activa"
+      ]
+    },
+    {
+      "id": "graduados.cartas",
+      "ruta": "/cartas.html",
+      "permisos": [
+        "sesion-activa"
+      ]
+    },
+    {
+      "id": "graduados.apoyo",
+      "ruta": "/comunidad?tab=propuestas",
+      "permisos": [
+        "sesion-activa"
+      ]
+    },
+    {
+      "id": "graduados.foro",
+      "ruta": "/comunidad?tab=ayuda",
+      "permisos": [
+        "sesion-activa"
+      ]
+    }
+  ],
+  "guias": [
+    {
+      "id": "grad-confirmar-correo",
+      "modulo": "cuenta",
+      "archivo": "../graduados/grad-confirmar-correo.md",
+      "destino": "graduados.ficha",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-contrasena",
+      "modulo": "cuenta",
+      "archivo": "../graduados/grad-contrasena.md",
+      "destino": "graduados.ficha",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-editar-ficha",
+      "modulo": "ficha",
+      "archivo": "../graduados/grad-editar-ficha.md",
+      "destino": "graduados.ficha",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-foto",
+      "modulo": "ficha",
+      "archivo": "../graduados/grad-foto.md",
+      "destino": "graduados.ficha",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-habilidades",
+      "modulo": "ficha",
+      "archivo": "../graduados/grad-habilidades.md",
+      "destino": "graduados.ficha",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-experiencias",
+      "modulo": "ficha",
+      "archivo": "../graduados/grad-experiencias.md",
+      "destino": "graduados.ficha",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-proyectos",
+      "modulo": "ficha",
+      "archivo": "../graduados/grad-proyectos.md",
+      "destino": "graduados.ficha",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-formacion",
+      "modulo": "ficha",
+      "archivo": "../graduados/grad-formacion.md",
+      "destino": "graduados.ficha",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-publicar-ficha",
+      "modulo": "ficha",
+      "archivo": "../graduados/grad-publicar-ficha.md",
+      "destino": "graduados.ficha",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-cv",
+      "modulo": "cv",
+      "archivo": "../graduados/grad-cv.md",
+      "destino": "graduados.ficha",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-cartas",
+      "modulo": "cartas",
+      "archivo": "../graduados/grad-cartas.md",
+      "destino": "graduados.cartas",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-participar",
+      "modulo": "comunidad",
+      "archivo": "../graduados/grad-participar.md",
+      "destino": "graduados.apoyo",
+      "permisos": [
+        "sesion-activa",
+        "elegibilidad-comunidad"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-publicar-consulta",
+      "modulo": "comunidad",
+      "archivo": "../graduados/grad-publicar-consulta.md",
+      "destino": "graduados.foro",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-responder-consulta",
+      "modulo": "comunidad",
+      "archivo": "../graduados/grad-responder-consulta.md",
+      "destino": "graduados.foro",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "grad-notificaciones",
+      "modulo": "notificaciones",
+      "archivo": "../graduados/grad-notificaciones.md",
+      "destino": "graduados.ficha",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "err-grad-ficha",
+      "modulo": "ficha",
+      "archivo": "../errores/graduados/err-grad-ficha.md",
+      "destino": "graduados.ficha",
+      "permisos": [
+        "sesion-activa",
+        "titular-cuando-aplica"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    }
+  ]
+}

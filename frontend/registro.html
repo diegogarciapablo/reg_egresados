@@ -82,7 +82,7 @@
               <div class="form-columns">
                 <div class="form-group">
                   <label for="firstName">Nombres *</label>
-                  <input type="text" id="firstName" required placeholder="Ej: Juan Carlos" />
+                  <input type="text" id="firstName" data-tour-id="registro.nombre" required placeholder="Ej: Juan Carlos" />
                 </div>
                 <div class="form-group">
                   <label for="lastName">Apellidos *</label>
@@ -125,7 +125,7 @@
 
               <div class="form-group terms-form-group">
                 <label class="terms-checkbox-label">
-                  <input type="checkbox" id="termsAccepted" class="terms-checkbox-input" required />
+                  <input type="checkbox" id="termsAccepted" data-tour-id="registro.terminos" class="terms-checkbox-input" required />
                   <span class="terms-checkbox-text">
                     He leído, entiendo y acepto los <a href="#" id="viewTermsLink" class="terms-link">Términos y Condiciones de la Red Alumni</a>
                   </span>
@@ -137,7 +137,7 @@
 
             <div class="wizard-nav-footer wizard-nav-footer--compact" id="registroWizardFooter">
               <button id="registroPrevBtn" class="btn btn-secondary" type="button">← Anterior</button>
-              <button id="registroNextBtn" class="btn btn-primary" type="button">Continuar →</button>
+              <button id="registroNextBtn" data-tour-id="registro.continuar" class="btn btn-primary" type="button">Continuar →</button>
             </div>
           </form>
         </div>

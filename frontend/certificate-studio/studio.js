@@ -115,6 +115,8 @@ export function mountStudio(root) {
     button.type = "button";
     button.className = "cs-nav-tab";
     button.id = `cs-tab-${id}`;
+    const tourTab = { templates: "certificado.galeria", import: "excel.importar", history: "excel.historial" };
+    if (tourTab[id]) button.dataset.tourId = tourTab[id];
     button.innerHTML = `${icon(ic, 15)}<span>${label}</span>`;
     button.setAttribute("role", "tab");
     button.setAttribute("aria-controls", `cs-panel-${id}`);
@@ -129,6 +131,9 @@ export function mountStudio(root) {
     });
     const panel = document.createElement("section");
     panel.id = `cs-panel-${id}`;
+    const tourPanel = { templates: "certificado.estado-galeria", editor: "certificado.estado-editor",
+      import: "excel.estado-importar", generate: "excel.estado-emision" };
+    if (tourPanel[id]) panel.dataset.tourId = tourPanel[id];
     panel.hidden = true;
     panel.className = id === "editor" ? "cs-panel cs-panel--editor" : "cs-panel";
     panel.setAttribute("role", "tabpanel");

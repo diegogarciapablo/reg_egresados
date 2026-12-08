@@ -1,14 +1,35 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { pool } from "./config/database.js";
+import { assistantLabEnabled, openConfiguredAssistant } from "./application/assistant/runtime.js";
 
-const app = createApp();
-const server = app.listen(env.port, () => {
+let assistantRuntime = null;
+if (assistantLabEnabled(process.env)) {
+  try {
+    assistantRuntime = await openConfiguredAssistant(process.env);
+  } catch {
+    console.error("El asistente de laboratorio no superó la inicialización; sigue deshabilitado.");
+  }
+}
+
+const app = createApp({ assistantRuntime });
+const listenOptions = assistantRuntime ? { port: env.port, host: "127.0.0.1" } : { port: env.port };
+const server = app.listen(listenOptions, () => {
   console.log(`Servidor escuchando en http://localhost:${env.port}`);
   app.locals.certificateWorker?.start();
 });
 
 let shuttingDown = false;
+let assistantReload = null;
+if (assistantRuntime) {
+  process.on("SIGHUP", () => {
+    if (shuttingDown || assistantReload) return;
+    assistantReload = assistantRuntime.catalogs.reload()
+      .catch(() => console.error("Se rechazó la recarga del catálogo. Sigue vigente la última revisión válida."))
+      .finally(() => { assistantReload = null; });
+  });
+}
+
 async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
@@ -24,6 +45,8 @@ async function shutdown(signal) {
     if (app.locals.certificateWorker) {
       await app.locals.certificateWorker.stop();
     }
+    await assistantReload;
+    await assistantRuntime?.close();
     await pool.end();
     clearTimeout(forceExit);
     console.log("Cierre ordenado completado.");

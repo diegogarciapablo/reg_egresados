@@ -18,8 +18,8 @@ class ApiError extends Error {
   }
 }
 
-async function request(path, { method = "GET", body, params } = {}) {
-  let url = BASE_URL + path;
+async function request(path, { method = "GET", body, params, signal, sameOrigin = false, context } = {}) {
+  let url = (sameOrigin ? "/api" : BASE_URL) + path;
 
   if (params) {
     const query = new URLSearchParams(
@@ -32,9 +32,14 @@ async function request(path, { method = "GET", body, params } = {}) {
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   const response = await fetch(url, {
     method,
-    headers: body && !isFormData ? { "Content-Type": "application/json" } : undefined,
+    headers: {
+      ...(body && !isFormData ? { "Content-Type": "application/json" } : {}),
+      ...(context ? { "X-Alumni-Context": context } : {}),
+    },
     body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
     credentials: "include",
+    signal,
+    ...(sameOrigin ? { cache: "no-store", redirect: "error" } : {}),
   });
 
   let data = null;
@@ -58,11 +63,36 @@ async function request(path, { method = "GET", body, params } = {}) {
   return data;
 }
 
+async function changeSession(path, options) {
+  const result = await request(path, options);
+  window.dispatchEvent(new Event("alumni:session-change"));
+  if (typeof BroadcastChannel !== "undefined") {
+    const channel = new BroadcastChannel("alumni:session");
+    channel.postMessage("changed");
+    channel.close();
+  }
+  return result;
+}
+
+const assistantSegments = Object.freeze({ publico: "publico", graduados: "graduado", admin: "admin" });
 const api = {
+  assistant: {
+    tour: (scope, context, id, signal) => request("/asistente/" + assistantSegments[scope] + "/recorridos/" + encodeURIComponent(id),
+      { context, signal, sameOrigin: true }),
+    tourSignal: (scope, context, id, category) => request("/asistente/" + assistantSegments[scope] + "/recorridos/" + encodeURIComponent(id) + "/senal",
+      { context, sameOrigin: true, method: "POST", body: { category } }),
+    studio: (suffix, { context, body, method = "GET", signal } = {}) => request("/asistente/studio" + suffix,
+      { context, body, method, signal, sameOrigin: true }),
+    context: (page, signal) => request("/asistente/contexto", { params: { pantalla: page }, signal, sameOrigin: true }),
+    ask: (scope, context, body, signal) => request("/asistente/" + assistantSegments[scope],
+      { method: "POST", body, signal, context, sameOrigin: true }),
+    rate: (scope, context, body, signal) => request("/asistente/" + assistantSegments[scope] + "/valoracion",
+      { method: "POST", body, signal, context, sameOrigin: true }),
+  },
   auth: {
-    register: (payload) => request("/auth/register", { method: "POST", body: payload }),
-    login: (payload) => request("/auth/login", { method: "POST", body: payload }),
-    logout: () => request("/auth/logout", { method: "POST" }),
+    register: (payload) => changeSession("/auth/register", { method: "POST", body: payload }),
+    login: (payload) => changeSession("/auth/login", { method: "POST", body: payload }),
+    logout: () => changeSession("/auth/logout", { method: "POST" }),
     me: () => request("/auth/me"),
     changePassword: (payload) => request("/auth/change-password", { method: "POST", body: payload }),
     requestEmailVerification: () => request("/auth/email-verification/request", { method: "POST" }),

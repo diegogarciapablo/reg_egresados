@@ -150,17 +150,17 @@ export function mountEditor(panel, state, announce, setTemplate, { onExpandChang
           <span class="cs-save-status" data-save-status role="status"></span>
         </div>
         <div class="cs-topbar-group">
-          <button class="btn btn-primary cs-icon-btn cs-btn-save" type="submit" title="Guardar plantilla (Ctrl+S)">
+          <button class="btn btn-primary cs-icon-btn cs-btn-save" data-tour-id="certificado.guardar" type="submit" title="Guardar plantilla (Ctrl+S)">
             ${icon("save", 16)}<span>Guardar</span>
           </button>
           <span class="cs-divider" aria-hidden="true"></span>
           <button class="cs-tool-btn" type="button" data-action="undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">${icon("undo", 16)}</button>
           <button class="cs-tool-btn" type="button" data-action="redo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer">${icon("redo", 16)}</button>
           <span class="cs-divider" aria-hidden="true"></span>
-          <button class="cs-tool-btn cs-tool-btn--label" type="button" data-drawer-toggle="document" aria-label="Documento" title="Formato, sangrado, márgenes, reglas y exportación de prueba">
+          <button class="cs-tool-btn cs-tool-btn--label" type="button" data-drawer-toggle="document" data-tour-id="certificado.formato" aria-label="Documento" title="Formato, sangrado, márgenes, reglas y exportación de prueba">
             ${icon("document", 16)}<span>Documento</span>
           </button>
-          <button class="cs-tool-btn cs-tool-btn--label" type="button" data-action="preview" aria-pressed="false" aria-label="Vista previa" title="Alternar vista previa con datos ficticios">
+          <button class="cs-tool-btn cs-tool-btn--label" type="button" data-action="preview" data-tour-id="certificado.previa" aria-pressed="false" aria-label="Vista previa" title="Alternar vista previa con datos ficticios">
             ${icon("eye", 16)}<span>Vista previa</span>
           </button>
         </div>
@@ -180,7 +180,7 @@ export function mountEditor(panel, state, announce, setTemplate, { onExpandChang
           <button type="button" class="cs-rail-btn" data-layer="text" title="Insertar texto (doble clic para editar en el lienzo)">
             ${icon("text", 18)}<span>Texto</span>
           </button>
-          <button type="button" class="cs-rail-btn" data-drawer-toggle="fields" title="Administrar e insertar campos dinámicos">
+          <button type="button" class="cs-rail-btn" data-drawer-toggle="fields" data-tour-id="certificado.campos" title="Administrar e insertar campos dinámicos">
             ${icon("field", 18)}<span>Campos</span>
           </button>
           <button type="button" class="cs-rail-btn" data-layer="shape" title="Insertar forma geométrica (rectángulo, marco, línea, rombo, elipse)">
@@ -188,7 +188,7 @@ export function mountEditor(panel, state, announce, setTemplate, { onExpandChang
           </button>
           <span class="cs-rail-sep" aria-hidden="true"></span>
           <span class="cs-rail-group-label">Recursos</span>
-          <button type="button" class="cs-rail-btn" data-drawer-toggle="images" title="Imágenes, logos, marcos y elementos decorativos de la biblioteca">
+          <button type="button" class="cs-rail-btn" data-drawer-toggle="images" data-tour-id="certificado.recursos" title="Imágenes, logos, marcos y elementos decorativos de la biblioteca">
             ${icon("image", 18)}<span>Imágenes</span>
           </button>
           <button type="button" class="cs-rail-btn" data-drawer-toggle="signatures" title="Firmas privadas protegidas">
@@ -199,7 +199,7 @@ export function mountEditor(panel, state, announce, setTemplate, { onExpandChang
           </button>
           <span class="cs-rail-sep" aria-hidden="true"></span>
           <span class="cs-rail-group-label">Hoja</span>
-          <button type="button" class="cs-rail-btn" data-layer="qr" title="Insertar código QR de verificación pública">
+          <button type="button" class="cs-rail-btn" data-layer="qr" data-tour-id="certificado.qr" title="Insertar código QR de verificación pública">
             ${icon("qr", 18)}<span>QR</span>
           </button>
           <button type="button" class="cs-rail-btn" data-drawer-toggle="background" title="Color o imagen de fondo">

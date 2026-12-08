@@ -1,0 +1,74 @@
+{
+  "id": "graduados.aprendizaje-inicial",
+  "nombre": "Acompañamiento para completar Mi ficha",
+  "descripcion": "Acompañamiento para completar Mi ficha en las tareas documentadas del ámbito.",
+  "version": "1.0.0",
+  "acceso": "graduados",
+  "permisos": [
+    "sesion-activa"
+  ],
+  "modulos": [
+    "ficha",
+    "cv"
+  ],
+  "guias": [
+    "grad-editar-ficha",
+    "grad-experiencias",
+    "grad-cv",
+    "grad-formacion"
+  ],
+  "estrategias": [
+    "pasos-progresivos",
+    "continuidad",
+    "orientacion-movil"
+  ],
+  "dependeDe": [
+    "graduados.ficha"
+  ],
+  "categoria": "core",
+  "intenciones": [
+    "informativa",
+    "explicacion",
+    "tecnica",
+    "navegacion"
+  ],
+  "comportamiento": [
+    "Ofrecer explicaciones con información recuperada del ámbito autorizado.",
+    "Conservar las instrucciones de la guía y ajustar su presentación al contexto."
+  ],
+  "ejemplos": [
+    {
+      "pregunta": "¿Puedes explicarme por dónde empezar con Mi ficha?",
+      "respuesta": "Empieza por los datos generales. En Mi ficha puedes guardar cada sección antes de continuar.",
+      "referencias": [
+        "grad-editar-ficha"
+      ],
+      "estado": "ejemplo_editorial"
+    }
+  ],
+  "navegacion": [
+    {
+      "tipo": "ofrecer_enlace",
+      "destino": "graduados.ficha"
+    }
+  ],
+  "recorridos": [],
+  "estado": "deshabilitada",
+  "aceptacion": [
+    {
+      "id": "seleccion-contextual",
+      "dado": "¿Puedes explicarme por dónde empezar con Mi ficha?",
+      "verificar": "Seleccionar la Skill al detectar su módulo y el contexto de presentación pertinente."
+    },
+    {
+      "id": "fuentes",
+      "dado": "Pedir pasos y datos que la guía no contiene.",
+      "verificar": "Usar solamente fragmentos citados y destinos autorizados."
+    },
+    {
+      "id": "acceso",
+      "dado": "Consultar desde otro ámbito.",
+      "verificar": "Excluir esta Skill de la selección."
+    }
+  ]
+}

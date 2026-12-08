@@ -99,12 +99,16 @@ import { bannerRoutes } from "./adapters/http/routes/bannerRoutes.js";
 import { adminRoutes } from "./adapters/http/routes/adminRoutes.js";
 import { voiceRoutes } from "./adapters/http/routes/voiceRoutes.js";
 import { communityHelpRoutes } from "./adapters/http/routes/communityHelpRoutes.js";
+import { assistantRoutes } from "./adapters/http/routes/assistantRoutes.js";
 import { makeLoadUser } from "./adapters/http/middleware/auth.js";
 import { errorHandler, notFoundHandler } from "./adapters/http/middleware/errorHandler.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export function createApp() {
+export function createApp({ assistantRuntime = null, assistantWeb = null } = {}) {
+  if (assistantWeb && (env.nodeEnv !== "test" || !assistantRuntime)) {
+    throw new Error("La interfaz del asistente requiere el laboratorio configurado.");
+  }
   const app = express();
 
   // --- Repositorios ---
@@ -175,6 +179,7 @@ export function createApp() {
 
   // --- Controladores ---
   const authController = makeAuthController({
+    startSession: assistantWeb?.startSession,
     registerUser,
     loginUser,
     getCurrentUser,
@@ -281,19 +286,21 @@ export function createApp() {
   const bannerJson = express.json({ limit: "256kb" });
   app.use((req,res,next) => {
     if (req.path.startsWith("/api/certificate-studio/")) return next();
+    if (assistantRuntime && req.path.startsWith("/api/asistente/")) return next();
     if (!req.path.startsWith("/api/banner-studio/admin/")) return normalJson(req,res,next);
     return bannerJson(req,res,error => error ? res.status(error.status === 413 ? 413 : 400).json({error:"Solicitud de Banner Studio inválida o demasiado grande."}) : next());
   });
   app.use(
     cookieSession({
-      name: "session",
+      name: assistantWeb ? "alumni_lab_session" : "session",
       secret: env.sessionSecret,
       httpOnly: true,
       sameSite: "lax",
       secure: env.cookieSecure,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: assistantWeb?.sessionMaxAge ?? 7 * 24 * 60 * 60 * 1000,
     })
   );
+  if (assistantWeb) app.use(assistantWeb.checkExpiry);
   app.use(makeLoadUser(userRepository));
 
   const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
@@ -319,6 +326,7 @@ export function createApp() {
   app.locals.certificateWorker = certificateWorker;
 
   app.use("/api/auth", authRoutes(authController));
+  if (assistantRuntime) app.use("/api/asistente", assistantRoutes(assistantRuntime, assistantWeb));
   app.use("/api/banner-studio", bannerRoutes(new PgBannerRepository(pool, withTransaction, auditLogRepository)));
   app.use("/api/certificate-studio", certificateStudioRoutes(certificateStudioRepo, { worker: certificateWorker }));
   app.use("/api", publicRoutes({ directoryController, recommendationController, postgraduateController }));

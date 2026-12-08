@@ -1,0 +1,142 @@
+{
+  "id": "tour-cert-excel",
+  "titulo": "Preparar y revisar una emisión desde Excel",
+  "modulo": "certificados-studio",
+  "acceso": "admin",
+  "inicio": "admin.certificados",
+  "rutaInicial": "/admin.html?entity=certificate-studio",
+  "permisos": [
+    "sesion-activa",
+    "rol-admin"
+  ],
+  "guias": [
+    "adm-cert-importar",
+    "adm-cert-emision-lote",
+    "adm-cert-historial",
+    "err-adm-cert-carga"
+  ],
+  "resultado": "Se verificó una lista XLSX sintética y la revisión del modo Lote importado. En práctica autorizada, un operador puede registrar manualmente una demostración sin validez oficial y comprobarla en Historial.",
+  "pasos": [
+    {
+      "id": "excel.importar",
+      "superficie": "documento",
+      "elemento": "data-tour-id:excel.importar",
+      "anclaActual": "#cs-tab-import",
+      "codigo": "frontend/certificate-studio/studio.js",
+      "titulo": "Elegir la plantilla",
+      "instrucciones": "Abre Importar participantes y selecciona una plantilla activa de demostración para practicar.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "panel_visible",
+        "clave": "excel.importar"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "excel.modelo",
+      "superficie": "documento",
+      "elemento": "data-tour-id:excel.modelo",
+      "anclaActual": ".cs-import-models",
+      "codigo": "frontend/certificate-studio/import.js",
+      "titulo": "Descargar el modelo",
+      "instrucciones": "Pulsa Modelo Excel. Prepara un XLSX sintético con los campos de esa revisión.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "excel.archivo",
+      "superficie": "documento",
+      "elemento": "data-tour-id:excel.archivo",
+      "anclaActual": ".cs-file-label",
+      "codigo": "frontend/certificate-studio/import.js",
+      "titulo": "Cargar el Excel",
+      "instrucciones": "Usa Seleccionar CSV o Excel, elige el XLSX y selecciona la Hoja de Excel si se muestra. Pulsa Continuar.",
+      "posicion": "derecha",
+      "avance": {
+        "tipo": "panel_visible",
+        "clave": "excel.mapeo"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "excel.mapeo",
+      "superficie": "documento",
+      "elemento": "data-tour-id:excel.mapeo",
+      "anclaActual": "[data-mapping]",
+      "codigo": "frontend/certificate-studio/import.js",
+      "titulo": "Vincular columnas",
+      "instrucciones": "Asigna columnas a los campos obligatorios. Usa Continuar para revisar la validez.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "panel_visible",
+        "clave": "excel.validacion"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "excel.validar",
+      "superficie": "documento",
+      "elemento": "data-tour-id:excel.validar",
+      "anclaActual": "[data-revalidate]",
+      "codigo": "frontend/certificate-studio/import.js",
+      "titulo": "Corregir filas",
+      "instrucciones": "Comprueba Con errores y Duplicados, corrige y usa Revalidar. Continúa al resumen.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "panel_visible",
+        "clave": "excel.resumen"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "excel.confirmar",
+      "superficie": "documento",
+      "elemento": "data-tour-id:excel.confirmar",
+      "anclaActual": "#cs-panel-import [data-next]",
+      "codigo": "frontend/certificate-studio/import.js",
+      "titulo": "Confirmar participantes",
+      "instrucciones": "Revisa las filas seleccionadas y pulsa Confirmar participantes. Esta operación prepara el listado.",
+      "posicion": "superior",
+      "avance": {
+        "tipo": "panel_visible",
+        "clave": "excel.emision"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "excel.previa",
+      "superficie": "documento",
+      "elemento": "data-tour-id:excel.previa",
+      "anclaActual": "[data-preview-stage]",
+      "codigo": "frontend/certificate-studio/issuance.js",
+      "titulo": "Revisar el lote",
+      "instrucciones": "En Emitir certificados, verifica Lote importado y revisa la vista. En un entorno de práctica, identifica Registrar demostración o Registrar … demostraciones, según el tamaño del lote.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "cerrar_sin_cambios"
+    },
+    {
+      "id": "excel.historial",
+      "superficie": "documento",
+      "elemento": "data-tour-id:excel.historial",
+      "anclaActual": "#cs-tab-history",
+      "codigo": "frontend/certificate-studio/studio.js",
+      "titulo": "Consultar el resultado",
+      "instrucciones": "Si registraste manualmente una demostración en el entorno permitido, búscala en Historial. Si solo hiciste la revisión, termina aquí.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    }
+  ],
+  "version": "1.0.0",
+  "estado": "deshabilitado",
+  "modo": "practica_sintetica",
+  "ejecutaAcciones": false
+}

@@ -1,0 +1,240 @@
+{
+  "version": "1.0.0",
+  "acceso": "publico",
+  "estado": "pendiente_aprobacion",
+  "destinos": [
+    {
+      "id": "publico.portada",
+      "ruta": "/",
+      "permisos": [
+        "visitante"
+      ]
+    },
+    {
+      "id": "publico.registro",
+      "ruta": "/registro.html",
+      "permisos": [
+        "visitante"
+      ]
+    },
+    {
+      "id": "publico.login",
+      "ruta": "/login.html",
+      "permisos": [
+        "visitante"
+      ]
+    },
+    {
+      "id": "publico.recuperacion",
+      "ruta": "/recuperar-password.html",
+      "permisos": [
+        "visitante"
+      ]
+    },
+    {
+      "id": "publico.directorio",
+      "ruta": "/directorio",
+      "permisos": [
+        "visitante"
+      ]
+    },
+    {
+      "id": "publico.propuestas",
+      "ruta": "/comunidad?tab=propuestas",
+      "permisos": [
+        "visitante"
+      ]
+    },
+    {
+      "id": "publico.foro",
+      "ruta": "/comunidad?tab=ayuda",
+      "permisos": [
+        "visitante"
+      ]
+    },
+    {
+      "id": "publico.buzon",
+      "ruta": "/comunidad?tab=buzon",
+      "permisos": [
+        "visitante"
+      ]
+    },
+    {
+      "id": "publico.radiografia",
+      "ruta": "/comunidad?tab=radiografia",
+      "permisos": [
+        "visitante"
+      ]
+    },
+    {
+      "id": "publico.posgrados",
+      "ruta": "/posgrados",
+      "permisos": [
+        "visitante"
+      ]
+    },
+    {
+      "id": "publico.verificacion",
+      "ruta": "/verificar-certificado",
+      "permisos": [
+        "visitante"
+      ]
+    }
+  ],
+  "guias": [
+    {
+      "id": "pub-portada",
+      "modulo": "portada",
+      "archivo": "../publico/pub-portada.md",
+      "destino": "publico.portada",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "pub-registro",
+      "modulo": "cuenta",
+      "archivo": "../publico/pub-registro.md",
+      "destino": "publico.registro",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "pub-iniciar-sesion",
+      "modulo": "cuenta",
+      "archivo": "../publico/pub-iniciar-sesion.md",
+      "destino": "publico.login",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "pub-recuperar-cuenta",
+      "modulo": "cuenta",
+      "archivo": "../publico/pub-recuperar-cuenta.md",
+      "destino": "publico.recuperacion",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "pub-directorio",
+      "modulo": "directorio",
+      "archivo": "../publico/pub-directorio.md",
+      "destino": "publico.directorio",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "pub-perfil",
+      "modulo": "directorio",
+      "archivo": "../publico/pub-perfil.md",
+      "destino": "publico.directorio",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "pub-propuestas",
+      "modulo": "comunidad",
+      "archivo": "../publico/pub-propuestas.md",
+      "destino": "publico.propuestas",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "pub-foro",
+      "modulo": "comunidad",
+      "archivo": "../publico/pub-foro.md",
+      "destino": "publico.foro",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "pub-buzon",
+      "modulo": "comunidad",
+      "archivo": "../publico/pub-buzon.md",
+      "destino": "publico.buzon",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "pub-radiografia",
+      "modulo": "radiografia",
+      "archivo": "../publico/pub-radiografia.md",
+      "destino": "publico.radiografia",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "pub-posgrados",
+      "modulo": "posgrados",
+      "archivo": "../publico/pub-posgrados.md",
+      "destino": "publico.posgrados",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "pub-verificar-certificado",
+      "modulo": "verificacion",
+      "archivo": "../publico/pub-verificar-certificado.md",
+      "destino": "publico.verificacion",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "err-publico-acceso",
+      "modulo": "cuenta",
+      "archivo": "../errores/publico/err-publico-acceso.md",
+      "destino": "publico.login",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    },
+    {
+      "id": "err-publico-verificacion",
+      "modulo": "verificacion",
+      "archivo": "../errores/publico/err-publico-verificacion.md",
+      "destino": "publico.verificacion",
+      "permisos": [
+        "visitante"
+      ],
+      "version": "1.0.0",
+      "estado": "pendiente_aprobacion"
+    }
+  ]
+}

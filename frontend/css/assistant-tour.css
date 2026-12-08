@@ -1,0 +1,15 @@
+.ra-tour-ring { position: fixed; z-index: 925; pointer-events: none; border: 3px solid #a2384b; border-radius: 9px; box-shadow: 0 0 0 180vmax #141e3652; }
+.ra-tour-card { position: fixed; bottom: 12px; right: 12px; z-index: 930; width: min(365px, calc(100vw - 24px)); max-height: min(440px, 50dvh); overflow: auto; padding: 15px; border: 1px solid #b9c2d0; border-top: 4px solid #7a1f2b; border-radius: 12px; background: #fff; color: #14213d; box-shadow: 0 12px 35px #14213d35; }
+.ra-tour-card[hidden], .ra-tour-ring[hidden], .ra-tour-card.ra-tour-obscured, .ra-tour-card [hidden] { display: none !important; }
+.ra-tour-card h2 { margin: 3px 0 6px; font-size: 19px; }
+.ra-tour-card p { margin: 4px 0 9px; font-size: 14px; }
+.ra-tour-card .ra-tour-progress { color: #7a1f2b; font-weight: 700; font-size: 13px; }
+.ra-tour-card .ra-tour-hint { color: #4e586c; font-size: 12px; }
+.ra-tour-controls { display: flex; gap: 5px; flex-wrap: wrap; }
+.ra-tour-controls button { min-height: 32px; padding: 4px 7px; border: 1px solid #c2cbd9; border-radius: 6px; background: #fff; color: #14213d; }
+.ra-tour-controls .ra-tour-primary { background: #7a1f2b; color: #fff; }
+.ra-tour-controls button:disabled { opacity: .55; }
+.ra-tour-controls button:focus-visible { outline: 2px solid #a2384b; outline-offset: 2px; }
+.ra-tour-help { display: flex; gap: 6px; flex-wrap: wrap; margin: 7px 0; }
+.ra-tour-help .btn { font-size: 12px; white-space: normal; }
+.ra-tour-note { display: block; margin-top: 5px; color: #4e586c; }
