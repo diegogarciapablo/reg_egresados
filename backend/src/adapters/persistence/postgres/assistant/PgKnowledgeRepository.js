@@ -48,4 +48,12 @@ export class PgKnowledgeRepository {
     `, [id, hash, this.evaluation]);
     return rows;
   }
+
+  async guide(id) {
+    const { rows } = await this.pool.query(`
+      SELECT heading,content FROM ${this.view}
+      WHERE id=$1 AND ($2::boolean OR editorial_status='aprobada')
+      ORDER BY ordinal LIMIT 25`, [id, this.evaluation]);
+    return rows;
+  }
 }

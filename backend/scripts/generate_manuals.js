@@ -20,7 +20,7 @@ const ENV_MATRIX_MD = [
   "| --- | --- | --- | --- | --- |",
   "| Sistema original | `http://127.0.0.1:8080/` | Base original (`egresados_db`, 19 migraciones) | Deshabilitado (`404`) | No disponible |",
   "| Integración original | `http://127.0.0.1:8081/` | Base original + corpus aislado solo lectura | Documental local (3 recorridos por defecto; 68 guías y 12 recorridos con `-EvaluacionLocal` opt-in) | Vista solo consulta (edición restringida a Farol) |",
-  "| Laboratorio Farol (simulado) | `http://127.0.0.1:8091/` | Base ficticia (`red_alumni_ai_ui`) + corpus (`020`–`022`) | Híbrido simulado (68 guías en evaluación, 22 Skills, 12 recorridos) | Disponible con separación editorial |",
+  "| Laboratorio Farol (simulado) | `http://127.0.0.1:8091/` | Base ficticia (`red_alumni_ai_ui`) + corpus y acciones (`020`–`028`) | Híbrido simulado con tareas de sesión y confirmaciones | Alumni Agent Studio con separación editorial |",
   "| Laboratorio Farol (documental) | `http://127.0.0.1:8092/` | Base ficticia + corpus aislado | Documental puro (regresiones) | Disponible con separación editorial |",
   "| Futuro despliegue en producción | Dominio institucional (no ejecutado) | Pendiente de aprobación institucional y permisos reales | Pendiente de validación y autorización | Pendiente de roles editoriales separados |",
 ].join("\n");
@@ -338,7 +338,7 @@ function buildManuals(corpus) {
       "",
       `> **${DRAFT_NOTICE}**`,
       "",
-      "> **Restricción vigente**: Assistant Studio está habilitado **únicamente en el laboratorio aislado Farol** (`http://127.0.0.1:8091/admin.html?entity=assistant-studio` y `8092`). En el sistema original (`8080`) y en la integración original local (`8081`) permanece deshabilitado (`HTTP 404`) hasta definir una asignación segura y separada de permisos editoriales sobre cuentas administrativas reales.",
+      "> **Disponibilidad** · La edición funciona en Farol. La integración original `8081` ofrece la vista de consulta y el sistema original `8080` mantiene el asistente deshabilitado.",
       "",
       "## 1. Disponibilidad por entorno",
       "",
@@ -373,8 +373,21 @@ function buildManuals(corpus) {
       "4. **Bandeja de aprendizaje supervisado**: agrupa señales técnicas de los últimos 30 días (sin texto libre ni datos personales): insuficiencia de evidencia, guía/Skill incompleta, intención desconocida, valoraciones negativas y recorridos incompletos o con anclas faltantes. El cierre requiere vincular una versión activa y una reevaluación aprobada ejecutada después de la activación.",
       "5. **Configuración de modelo y personalidad**: admite seleccionar `openai/gpt-oss-120b` (predeterminado) u `openai/gpt-oss-20b` (alternativa) y parámetros no secretos sujetos a aprobación. Los motores ejecutables desde Studio se limitan a **documental** e **híbrido simulado**; ninguna acción en Studio dispara llamadas a Groq.",
       "",
-      "## 4. Capturas de referencia (entorno de laboratorio Farol)",
+      "## 4. Alumni Agent Studio en Farol 8091",
       "",
+      "Abre Gestión → Assistant Studio → Alumni Agent Studio. Consulta los agentes, los esquemas MCP, los proveedores y las cuotas de referencia, los flujos, los permisos efectivos y la auditoría filtrada. El Laboratorio de agentes usa casos sintéticos fijos y registra la evaluación editorial de cada revisión.",
+      "",
+      "Para versionar un agente, selecciona Agentes, abre el agente y elige Revisar versiones editoriales. Guarda la propuesta, evalúa el borrador y envíalo a revisión. La cuenta aprobadora es distinta de la autora. La revisión activa puede ajustar el tono o pedir una verificación previa en Farol. Los permisos y las herramientas ejecutables siguen definidos en el servidor.",
+      "",
+      "Una campaña muestra los datos faltantes y pide confirmar cada borrador. Abre el comunicado guardado desde el resultado de la conversación. Completa los campos, prepara la revisión y confirma el nuevo guardado. Los borradores institucionales permanecen aislados. Los proveedores externos están deshabilitados.",
+      "",
+      "La burbuja ofrece Tareas para consultar, pausar y reanudar borradores en la sesión vigente. El micrófono dura como máximo veinte segundos y el laboratorio proporciona una transcripción sintética editable. En Gestión se puede solicitar un fondo simulado y confirmar su incorporación a la biblioteca del Studio elegido.",
+      "",
+      "## 5. Capturas de referencia (entorno de laboratorio Farol)",
+      "",
+      makeFigure("documentacion/capturas/red-alumni-ai-fases-16-17/06-comunicado-en-agent-studio.png", "Borrador de comunicado de la campaña de desarrollo web en Agent Studio."),
+      makeFigure("documentacion/capturas/red-alumni-ai-fases-16-17/08-agent-studio-movil.png", "Laboratorio de agentes en la vista móvil."),
+      makeFigure("documentacion/capturas/red-alumni-ai-fases-18-19/04-recuperada-tras-reinicio.png", "Campaña recuperada desde su sesión de Farol tras reiniciar el servicio."),
       makeFigure("documentacion/capturas/red-alumni-ai-fases-6-7-8/assistant-studio-1920.png", "Captura de laboratorio (Farol): vista principal de Assistant Studio en escritorio 1920 × 1080."),
       makeFigure("documentacion/capturas/red-alumni-ai-fases-6-7-8/laboratorio-1366.png", "Captura de laboratorio (Farol): evaluador sintético de revisiones en 1366 × 768."),
       makeFigure("documentacion/capturas/red-alumni-ai-fases-6-7-8/aprendizaje-1366.png", "Captura de laboratorio (Farol): bandeja de señales técnicas y aprendizaje supervisado en 1366 × 768."),
@@ -407,7 +420,7 @@ function buildManuals(corpus) {
       "### Topología Docker y separación de datos",
       "",
       "- **Base principal (`egresados_db`)**: PostgreSQL 16 sobre volumen `reg_egresados_colores_egresados_pg_data` con **19 migraciones** (`001` a `019`). Contiene **0 tablas ni esquemas del asistente**.",
-      "- **Base aislada del asistente (`egresados_ai_lab_db`)**: PostgreSQL 16 sobre volumen `egresados_ai_lab_data`, conectada exclusivamente a la red interna `egresados_ai_lab_net` (`Internal: true`, sin puerto publicado al host). Aloja `red_alumni_ai_lab` (migraciones `020`, `021` y `022`) y `red_alumni_ai_ui` (datos ficticios Farol).",
+      "- **Base aislada del asistente (`egresados_ai_lab_db`)** · PostgreSQL 16 en la red interna `egresados_ai_lab_net`, sin puerto publicado al host. Aloja `red_alumni_ai_lab` y `red_alumni_ai_ui`. Las migraciones aisladas `020`–`028` abarcan corpus, presupuesto, edición, acciones, flujos, memoria de trabajo y confirmación de fondos.",
       "- **Puerta de enlace original (`egresados_ai_original_local`, `127.0.0.1:8081`)**: proxy de loopback implementado en `originalAssistantGateway.js`, `originalLocalRuntime.js` y `assistantOriginalLocal.js`. Reenvía tráfico de la aplicación a `http://egresados_frontend` y atiende `/api/asistente/*` localmente con pools de solo lectura (`ai_read_publico`, `ai_read_graduados`, `ai_read_admin`).",
       "- **Control de red**: la red de borde `egresados_ai_lab_ui_net` opera con `enable_ip_masquerade=false` (sin NAT saliente) y el gateway rechaza cabeceras de proxy (`forwarded`, `x-real-ip`, `x-forwarded-*`), orígenes externos y rutas con `//` o `\\`.",
       "",
@@ -453,7 +466,7 @@ function buildManuals(corpus) {
       "- **Arquitectura recomendada**: mantener el servicio principal de Red Alumni (`egresados2-frontend`, `egresados2-backend`, `egresados2-db`) separado de la base del corpus del asistente (`red_alumni_ai_lab`) en red interna Docker sin exposición pública del puerto 5432.",
       "- **Requisitos mínimos adicionales del VPS**: +512 MB RAM dedicados para el servicio del asistente y PostgreSQL de corpus (adicionales a los límites actuales de `docker-compose.vps.yml`), 1 vCPU compartida, volumen persistente dedicado para el corpus y cifrado TLS en el proxy inverso.",
       "- **Configuración segura**: definir `CERTIFICATE_VERIFICATION_URL` con dominio HTTPS institucional, mantener `COOKIE_SECURE=true` detrás de HTTPS, restringir `ASSISTANT_ENABLED` mediante interruptor explícito, aplicar `rate-limit`, `helmet`, `Cache-Control: no-store` y prohibir cabeceras de suplantación no confiables.",
-      "- **Migraciones aisladas**: aplicar `001`–`019` exclusivamente en `egresados2-db`; aplicar `020`, `021` y `022` exclusivamente en la base separada del asistente con roles PostgreSQL de mínimo privilegio (`ai_read_*`, `ai_events`, `ai_llm_budget`, `ai_studio`).",
+      "- **Migraciones aisladas** · Aplicar `001`–`019` en la base de la aplicación y `020`–`028` exclusivamente en la base separada del asistente con roles PostgreSQL de mínimo privilegio (`ai_read_*`, `ai_events`, `ai_llm_budget`, `ai_studio`, `ai_actions`).",
       "- **Gestión de credenciales y presupuesto Groq**: almacenar `ASSISTANT_LLM_API_KEY` en variables de entorno protegidas del host (fuera del repositorio y sin exposición en logs), mantener límites estrictos de RPM/TPM y cuota diaria por ámbito en `assistant_events.llm_budget`, con degradación automática a motor documental al agotarse el saldo.",
       "- **Permisos editoriales y aprobación de conocimiento**: crear al menos dos cuentas administrativas reales verificadas con roles editoriales disjuntos (autor/evaluador vs. aprobador/activador) antes de habilitar Assistant Studio, y aprobar institucionalmente las guías por módulo antes de pasarlas de `pendiente_aprobacion` a `aprobada`.",
       "- **Actualización y recuperación**: copias de seguridad separadas por volumen (`pg_dump` de `egresados2-db` y del corpus), reindexación idempotente tras despliegues y plan de reversión inmediata deshabilitando la ruta `/api/asistente` sin afectar la plataforma principal.",
@@ -808,13 +821,14 @@ function assertNoSensitiveLeaks(content, label) {
   }
 }
 
-export async function generateAllManuals() {
+export async function generateAllManuals(only) {
   mkdirSync(mdDir, { recursive: true });
   mkdirSync(htmlDir, { recursive: true });
   mkdirSync(pdfDir, { recursive: true });
 
   const corpus = loadCorpus();
-  const manuals = buildManuals(corpus);
+  const manuals = buildManuals(corpus).filter(doc => !only || doc.slug === only);
+  if (!manuals.length) throw new Error("Manual desconocido.");
   const logos = {
     uajms: imageDataUri(path.join(rootDir, "frontend/assets/escudo-uajms.jpg")),
     informatica: imageDataUri(path.join(rootDir, "frontend/assets/logo-informatica.png")),
@@ -852,7 +866,7 @@ export async function generateAllManuals() {
     ENV_MATRIX_MD,
     "",
   ].join("\n");
-  writeFileSync(path.join(outRoot, "README.md"), indexMd, "utf8");
+  if (!only) writeFileSync(path.join(outRoot, "README.md"), indexMd, "utf8");
 
   return {
     guides: corpus.guides.length,
@@ -864,6 +878,6 @@ export async function generateAllManuals() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const summary = await generateAllManuals();
+  const summary = await generateAllManuals(process.argv[2]);
   console.log(JSON.stringify(summary, null, 2));
 }

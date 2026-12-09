@@ -2,7 +2,8 @@ import http from "node:http";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcrypt";
 import { labPassword, loadLabCorpus, prepareLab, runLabCommand } from "./assistantLab.js";
-import { assistantPool, labHost, labOwner } from "../src/adapters/persistence/postgres/assistant/roles.js";
+import { assistantPool, assertRestrictedRole, labHost, labOwner } from "../src/adapters/persistence/postgres/assistant/roles.js";
+import { ActionStore } from "../src/adapters/persistence/postgres/assistant/ActionStore.js";
 
 const modes = { simulado: 8091, documental: 8092 };
 const mode = process.argv[2];
@@ -86,8 +87,8 @@ async function main() {
   await prepareApplication();
   const appEnv = {
     NODE_ENV: "test", DB_HOST: labHost, DB_PORT: "5432", DB_NAME: appDatabase, DB_USER: appUser,
-    DB_PASSWORD: labPassword(appUser), SESSION_SECRET: randomBytes(32).toString("base64url"), COOKIE_SECURE: "false",
-    FRONTEND_URL: "http://" + host,
+    DB_PASSWORD: labPassword(appUser), SESSION_SECRET: mode === "simulado" ? labPassword("farol-cookie-simulado") : randomBytes(32).toString("base64url"), COOKIE_SECURE: "false",
+    FRONTEND_URL: "http://" + host, FAROL_BANNER_MEDIA_DIR: "/tmp/red-alumni-farol/banners",
   };
   runLabCommand({ ...env, ...appEnv }, ["backend/scripts/migrate.js"]);
   Object.assign(process.env, appEnv);
@@ -101,7 +102,11 @@ async function main() {
   });
   const { openAssistantStudio } = await import("../src/application/assistant/studioRuntime.js");
   await openAssistantStudio(runtime, env, capabilities, mode);
-  const app = createApp({ assistantRuntime: runtime, assistantWeb: createAssistantWeb() });
+  const closeActions = mode === "simulado" ? await openActions(runtime, env) : null;
+  const registry = runtime.actionStore;
+  const assistantWeb = createAssistantWeb(registry ? { registry, key: labPassword("farol-binding-simulado"),
+    restoredSessions: await registry.activeSessions() } : undefined);
+  const app = createApp({ assistantRuntime: runtime, assistantWeb });
   const origin = "http://" + host;
   const inner = http.createServer(app);
   await listen(inner, 0, "127.0.0.1");
@@ -128,10 +133,32 @@ async function main() {
   const stop = async () => {
     gateway.close();
     inner.close();
-    await Promise.all([runtime.close(), pool.end()]);
+    await Promise.all([runtime.close(), pool.end(), closeActions?.()]);
   };
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
+}
+
+async function openActions(runtime, env) {
+  const pool = assistantPool({ host: labHost, user: "ai_actions", max: 4,
+    password: env.ASSISTANT_AI_ACTIONS_PASSWORD });
+  try {
+    await assertRestrictedRole(pool, "ai_actions",
+      ["confirmations", "events", "budget", "minute_budget", "workflow_runs", "institutional_drafts", "budget_outcomes", "farol_sessions"]
+        .map(table => "assistant_actions." + table), ["assistant_actions"], true);
+    runtime.actionStore = new ActionStore(pool);
+    const expire = () => runtime.actionStore.expire().catch(error =>
+      console.warn("Limpieza de confirmaciones pendiente", error.code ?? error.name));
+    await expire();
+    const timer = setInterval(expire, 60_000).unref();
+    return () => {
+      clearInterval(timer);
+      return pool.end();
+    };
+  } catch (error) {
+    await pool.end();
+    throw error;
+  }
 }
 
 try {

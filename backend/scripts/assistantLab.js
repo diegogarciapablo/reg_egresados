@@ -8,7 +8,8 @@ import { assistantPool, corpusRole, labDatabase, labHost, labOwner } from "../sr
 
 const bootstrapPassword = process.env.ASSISTANT_LAB_BOOTSTRAP_PASSWORD;
 const isLab = process.env.NODE_ENV === "test" && Boolean(bootstrapPassword);
-const migrations = ["020_assistant_lexical", "021_assistant_llm_budget", "022_assistant_studio"];
+const migrations = ["020_assistant_lexical", "021_assistant_llm_budget", "022_assistant_studio", "023_assistant_actions", "024_assistant_specialists",
+  "025_assistant_workflows", "026_assistant_budget_metrics", "027_assistant_working_memory", "028_assistant_visual_fixture"];
 
 export function labPassword(role) {
   if (!isLab) throw new Error("Laboratorio no autorizado.");
@@ -45,7 +46,8 @@ export async function prepareLab() {
       }
     }
     const users = [...scopes.flatMap(scope => ["ingest", "eval", "read"].map(kind => corpusRole(kind, scope))),
-      "ai_events", "ai_evaluator", "ai_llm_budget", "ai_studio", "ai_studio_signal", ...scopes.map(scope => "ai_catalog_" + scope)];
+      "ai_events", "ai_evaluator", "ai_llm_budget", "ai_studio", "ai_studio_signal", "ai_actions",
+      ...scopes.map(scope => "ai_catalog_" + scope)];
     const testEnv = { PATH: process.env.PATH, NODE_ENV: "test", ASSISTANT_MODE: "laboratorio", ASSISTANT_ENABLED: "true",
       ASSISTANT_PGHOST: labHost, ASSISTANT_PGPORT: "5432",
       SESSION_SECRET: randomBytes(32).toString("base64url"), DB_HOST: "127.0.0.1",
@@ -95,6 +97,9 @@ async function regressions() {
   runLabCommand(testEnv, ["--test", "pruebas_desarrollo/assistant/assistant.web.test.mjs"]);
   runLabCommand(testEnv, ["--test", "pruebas_desarrollo/assistant/assistant.studio.test.mjs"]);
   runLabCommand(testEnv, ["--test", "pruebas_desarrollo/assistant/assistant.original.test.mjs"]);
+  runLabCommand(testEnv, ["--test", "pruebas_desarrollo/assistant/assistant.actions.test.mjs",
+    "pruebas_desarrollo/assistant/assistant.specialists.test.mjs", "pruebas_desarrollo/assistant/assistant.workflows.test.mjs",
+    "pruebas_desarrollo/assistant/assistant.advanced.test.mjs"]);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

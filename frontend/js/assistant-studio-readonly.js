@@ -1,4 +1,4 @@
-import { element } from "./assistant-render.js";
+import { element, environmentLabel } from "./assistant-render.js";
 
 function metricCard(label, value) {
   const card = element("div", "as-metric");
@@ -24,12 +24,12 @@ export async function mountAssistantStudioReadOnly(container, assistantApi) {
     return;
   }
 
-  const shell = element("div", "as-shell");
+  const shell = element("div", "as-studio");
   const head = element("header", "as-header");
   const titleWrap = element("div");
   titleWrap.append(
     element("h2", "", "Assistant Studio · Vista de solo consulta"),
-    element("p", "", "Integración local segura sobre el entorno original. Las acciones editoriales permanecen separadas."),
+    element("p", "as-environment", environmentLabel(ctx)),
   );
   head.append(titleWrap);
 

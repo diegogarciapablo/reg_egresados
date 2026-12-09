@@ -67,7 +67,11 @@ try {
     assert(regular.banners.length > 0);
     assert.deepEqual(regular.banners.map(banner => banner.id), local.banners.map(banner => banner.id));
     await page.goto(integrated + "/");
-    await page.getByText("Datos originales · asistente documental local", { exact: true }).waitFor();
+    await page.locator(".hero__slides .slide:not([hidden]):not(.hero__fallback)").first().waitFor();
+    assert.equal(await page.locator(".assistant-environment-note").count(), 0);
+    await page.getByRole("button", { name: "Abrir Red Alumni AI" }).click();
+    await page.locator("#ra-ai-environment").waitFor();
+    assert.equal((await page.locator("#ra-ai-environment").innerText()).trim(), "Datos originales · asistente documental local");
     await page.goto(integrated + "/directorio");
     await page.locator("#directoryGrid .graduate-card").first().waitFor();
     await page.goto(integrated + "/verificar-certificado");
@@ -80,6 +84,8 @@ try {
   await run("Burbuja documental, navegación autorizada y recorrido de interfaz sobre los datos originales", async (context, page) => {
     const rejected = await context.request.post(original + "/api/asistente/publico", { data: { consulta: "¿Dónde está el Directorio?" } });
     assert.equal(rejected.status(), 404);
+    const view = await context.request.get(integrated + "/api/asistente/contexto?pantalla=publico:directorio");
+    const evaluation = (await view.json()).evaluacionLocal === true;
     await page.goto(integrated + "/directorio");
     await page.getByRole("button", { name: "Abrir Red Alumni AI" }).click();
     const dialog = page.locator(".ra-ai").getByRole("dialog");
@@ -88,11 +94,17 @@ try {
     await dialog.getByRole("button", { name: "Enviar consulta" }).click();
     const answer = await (await response).json();
     assert.equal(answer.modoRespuesta, "documental");
-    assert.equal(answer.tutorialId, "tour-directorio");
     assert.equal(answer.feedbackTicket, null);
-    assert.deepEqual(answer.fuentes, []);
-    await dialog.locator("[data-tutorial='tour-directorio'] summary").click();
-    await dialog.getByRole("button", { name: "Iniciar recorrido interactivo" }).click();
+    if (evaluation) {
+      assert(answer.fuentes.some(source => source.id === "pub-directorio"));
+      await page.getByRole("button", { name: "Cerrar conversación" }).click();
+      await page.getByRole("button", { name: "Guía · Buscar graduados en el Directorio" }).click();
+    } else {
+      assert.equal(answer.tutorialId, "tour-directorio");
+      assert.deepEqual(answer.fuentes, []);
+      await dialog.locator("[data-tutorial='tour-directorio'] summary").click();
+      await dialog.getByRole("button", { name: "Iniciar recorrido interactivo" }).click();
+    }
     const tour = page.getByRole("region", { name: "Recorrido interactivo" });
     await tour.getByText("Paso 1 de 3", { exact: true }).waitFor();
     await tour.getByRole("button", { name: "Siguiente" }).click();

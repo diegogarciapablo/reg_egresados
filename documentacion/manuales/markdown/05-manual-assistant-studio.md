@@ -2,7 +2,7 @@
 
 > **BORRADOR PENDIENTE DE REVISIÓN INSTITUCIONAL — Generado desde las 68 guías base (estado: pendiente_aprobacion). No sustituye normativa oficial ni autoriza su despliegue en producción.**
 
-> **Restricción vigente**: Assistant Studio está habilitado **únicamente en el laboratorio aislado Farol** (`http://127.0.0.1:8091/admin.html?entity=assistant-studio` y `8092`). En el sistema original (`8080`) y en la integración original local (`8081`) permanece deshabilitado (`HTTP 404`) hasta definir una asignación segura y separada de permisos editoriales sobre cuentas administrativas reales.
+> **Disponibilidad** · La edición funciona en Farol. La integración original `8081` ofrece la vista de consulta y el sistema original `8080` mantiene el asistente deshabilitado.
 
 ## 1. Disponibilidad por entorno
 
@@ -10,7 +10,7 @@
 | --- | --- | --- | --- | --- |
 | Sistema original | `http://127.0.0.1:8080/` | Base original (`egresados_db`, 19 migraciones) | Deshabilitado (`404`) | No disponible |
 | Integración original | `http://127.0.0.1:8081/` | Base original + corpus aislado solo lectura | Documental local (3 recorridos por defecto; 68 guías y 12 recorridos con `-EvaluacionLocal` opt-in) | Vista solo consulta (edición restringida a Farol) |
-| Laboratorio Farol (simulado) | `http://127.0.0.1:8091/` | Base ficticia (`red_alumni_ai_ui`) + corpus (`020`–`022`) | Híbrido simulado (68 guías en evaluación, 22 Skills, 12 recorridos) | Disponible con separación editorial |
+| Laboratorio Farol (simulado) | `http://127.0.0.1:8091/` | Base ficticia (`red_alumni_ai_ui`) + corpus y acciones (`020`–`028`) | Híbrido simulado con tareas de sesión y confirmaciones | Alumni Agent Studio con separación editorial |
 | Laboratorio Farol (documental) | `http://127.0.0.1:8092/` | Base ficticia + corpus aislado | Documental puro (regresiones) | Disponible con separación editorial |
 | Futuro despliegue en producción | Dominio institucional (no ejecutado) | Pendiente de aprobación institucional y permisos reales | Pendiente de validación y autorización | Pendiente de roles editoriales separados |
 
@@ -43,7 +43,29 @@ Actualmente la base original (`egresados_db`) registra **un único administrador
 4. **Bandeja de aprendizaje supervisado**: agrupa señales técnicas de los últimos 30 días (sin texto libre ni datos personales): insuficiencia de evidencia, guía/Skill incompleta, intención desconocida, valoraciones negativas y recorridos incompletos o con anclas faltantes. El cierre requiere vincular una versión activa y una reevaluación aprobada ejecutada después de la activación.
 5. **Configuración de modelo y personalidad**: admite seleccionar `openai/gpt-oss-120b` (predeterminado) u `openai/gpt-oss-20b` (alternativa) y parámetros no secretos sujetos a aprobación. Los motores ejecutables desde Studio se limitan a **documental** e **híbrido simulado**; ninguna acción en Studio dispara llamadas a Groq.
 
-## 4. Capturas de referencia (entorno de laboratorio Farol)
+## 4. Alumni Agent Studio en Farol 8091
+
+Abre Gestión → Assistant Studio → Alumni Agent Studio. Consulta los agentes, los esquemas MCP, los proveedores y las cuotas de referencia, los flujos, los permisos efectivos y la auditoría filtrada. El Laboratorio de agentes usa casos sintéticos fijos y registra la evaluación editorial de cada revisión.
+
+Para versionar un agente, selecciona Agentes, abre el agente y elige Revisar versiones editoriales. Guarda la propuesta, evalúa el borrador y envíalo a revisión. La cuenta aprobadora es distinta de la autora. La revisión activa puede ajustar el tono o pedir una verificación previa en Farol. Los permisos y las herramientas ejecutables siguen definidos en el servidor.
+
+Una campaña muestra los datos faltantes y pide confirmar cada borrador. Abre el comunicado guardado desde el resultado de la conversación. Completa los campos, prepara la revisión y confirma el nuevo guardado. Los borradores institucionales permanecen aislados. Los proveedores externos están deshabilitados.
+
+La burbuja ofrece Tareas para consultar, pausar y reanudar borradores en la sesión vigente. El micrófono dura como máximo veinte segundos y el laboratorio proporciona una transcripción sintética editable. En Gestión se puede solicitar un fondo simulado y confirmar su incorporación a la biblioteca del Studio elegido.
+
+## 5. Capturas de referencia (entorno de laboratorio Farol)
+
+![Borrador de comunicado de la campaña de desarrollo web en Agent Studio.](../../documentacion/capturas/red-alumni-ai-fases-16-17/06-comunicado-en-agent-studio.png)
+
+*Borrador de comunicado de la campaña de desarrollo web en Agent Studio.*
+
+![Laboratorio de agentes en la vista móvil.](../../documentacion/capturas/red-alumni-ai-fases-16-17/08-agent-studio-movil.png)
+
+*Laboratorio de agentes en la vista móvil.*
+
+![Campaña recuperada desde su sesión de Farol tras reiniciar el servicio.](../../documentacion/capturas/red-alumni-ai-fases-18-19/04-recuperada-tras-reinicio.png)
+
+*Campaña recuperada desde su sesión de Farol tras reiniciar el servicio.*
 
 ![Captura de laboratorio (Farol): vista principal de Assistant Studio en escritorio 1920 × 1080.](../../documentacion/capturas/red-alumni-ai-fases-6-7-8/assistant-studio-1920.png)
 

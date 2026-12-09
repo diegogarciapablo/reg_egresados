@@ -100,6 +100,13 @@ import { adminRoutes } from "./adapters/http/routes/adminRoutes.js";
 import { voiceRoutes } from "./adapters/http/routes/voiceRoutes.js";
 import { communityHelpRoutes } from "./adapters/http/routes/communityHelpRoutes.js";
 import { assistantRoutes } from "./adapters/http/routes/assistantRoutes.js";
+import { ActionEngine } from "./application/assistant/agents/ActionEngine.js";
+import { AgentOrchestrator } from "./application/assistant/agents/AgentOrchestrator.js";
+import { createToolCatalog } from "./application/assistant/agents/catalog.js";
+import { confirmedGraduateWriter } from "./application/assistant/agents/graduateTools.js";
+import { confirmedCertificateWriter } from "./application/assistant/agents/certificateTools.js";
+import { institutionalWriter } from "./application/assistant/agents/institutionalTools.js";
+import { visualWriter } from "./application/assistant/agents/visualTools.js";
 import { makeLoadUser } from "./adapters/http/middleware/auth.js";
 import { errorHandler, notFoundHandler } from "./adapters/http/middleware/errorHandler.js";
 
@@ -180,6 +187,7 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   // --- Controladores ---
   const authController = makeAuthController({
     startSession: assistantWeb?.startSession,
+    endSession: assistantWeb?.endSession,
     registerUser,
     loginUser,
     getCurrentUser,
@@ -326,8 +334,40 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   app.locals.certificateWorker = certificateWorker;
 
   app.use("/api/auth", authRoutes(authController));
+  const bannerRepo = new PgBannerRepository(pool, withTransaction, auditLogRepository);
+  if (assistantRuntime?.actionStore && assistantWeb && env.nodeEnv === "test"
+      && env.db.database === "red_alumni_ai_ui" && env.db.user === "assistant_lab_ui") {
+    const tools = createToolCatalog({ runtime: assistantRuntime, bannerRepo,
+      graduateRepo: graduateRepository, certificateRepo: certificateStudioRepo, listTechnologies, listLanguages,
+      institutional: { async statistics() {
+        const [career, programmes] = await Promise.all([communityVoiceRepository.getCareerRadiography(),
+          postgraduateRepository.list({ limit: 1 })]);
+        return { totalGraduates: career.totalGraduates, threshold: career.threshold ?? 5,
+          trajectory: career.insufficientData ? null : career.graduatesWithExperiences,
+          coverage: career.insufficientData ? null : career.coveragePercentage, activePostgraduates: programmes.total };
+      } } });
+    const engine = new ActionEngine({ tools, enabled: true, store: assistantRuntime.actionStore,
+      saveDraft: bannerRepo.saveConfirmedDraft.bind(bannerRepo), writers: {
+        "graduate.apply_confirmed_changes": confirmedGraduateWriter({ withTransaction, audit: auditLogRepository,
+          repositoryFor: client => new PgGraduateRepository(pool, { transactionClient: client }) }),
+        "certificate.create_template_draft": confirmedCertificateWriter(certificateStudioRepo, false),
+        "certificate.prepare_template_revision": confirmedCertificateWriter(certificateStudioRepo, true),
+        "institutional.create_authorized_draft": institutionalWriter({ store: assistantRuntime.actionStore, withTransaction }),
+        "visual.save_fixture": visualWriter({ bannerRepo, certificateRepo: certificateStudioRepo }),
+        "banner.revise_draft": {
+          matches: row => row.resource === row.args?.banner?.id && row.base_version === row.args?.version && row.base_version > 0,
+          async save(row, execution) {
+            const saved = await bannerRepo.saveConfirmedRevision({ ...row.args.banner, version: row.base_version }, execution);
+            return { id: saved.id, version: saved.version, kind: "banner",
+              route: "/admin?entity=banners&draft=" + encodeURIComponent(saved.id) };
+          },
+        },
+      } });
+    assistantRuntime.actions = { engine, orchestrator: new AgentOrchestrator(engine,
+      id => assistantRuntime.catalogs.forScope("admin").agentVersions?.get(id)) };
+  }
   if (assistantRuntime) app.use("/api/asistente", assistantRoutes(assistantRuntime, assistantWeb));
-  app.use("/api/banner-studio", bannerRoutes(new PgBannerRepository(pool, withTransaction, auditLogRepository)));
+  app.use("/api/banner-studio", bannerRoutes(bannerRepo));
   app.use("/api/certificate-studio", certificateStudioRoutes(certificateStudioRepo, { worker: certificateWorker }));
   app.use("/api", publicRoutes({ directoryController, recommendationController, postgraduateController }));
   app.use("/api/me", meRoutes({ profileController, coverLetterController }));

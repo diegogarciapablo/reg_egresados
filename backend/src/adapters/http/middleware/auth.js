@@ -35,6 +35,7 @@ export function makeLoadUser(userRepository) {
           req.user = null;
         } else {
           req.user = user.toSafeObject();
+          req.authenticatedRole = user.role;
         }
       }
       next();

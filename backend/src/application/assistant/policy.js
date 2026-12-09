@@ -22,6 +22,6 @@ export class PermissionGuard {
 // La identidad la construye el adaptador HTTP después de cargar la sesión vigente.
 export function sessionPrincipal(req) {
   return req.session?.userId && req.user?.id === req.session.userId
-    ? { id: req.user.id, active: true, role: req.user.role }
+    ? { id: req.user.id, active: true, role: req.authenticatedRole ?? req.user.role }
     : null;
 }

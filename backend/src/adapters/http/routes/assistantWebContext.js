@@ -53,12 +53,20 @@ function findView(page, principal) {
   return ["publico", publicViews[view]];
 }
 
-export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000 } = {}) {
-  const key = randomBytes(32);
+export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000, upstreamSession = false,
+  key = randomBytes(32), registry, restoredSessions = [] } = {}) {
   const guard = new PermissionGuard();
+  const sessions = new Map(restoredSessions);
+  const sessionKey = nonce => nonce && (registry ? createHmac("sha256", key).update("farol-session:" + nonce).digest("hex") : nonce);
+  const current = (nonce, userId, expires) => {
+    const session = sessions.get(sessionKey(nonce));
+    const now = Date.now();
+    return session?.userId === userId && session.expires > now && expires > now;
+  };
   const identity = req => {
     const principal = sessionPrincipal(req);
-    return principal && req.session.assistantNonce
+    const nonce = req.session?.assistantNonce;
+    return principal && nonce && (upstreamSession || current(nonce, principal.id, req.session.assistantExpiry))
       ? createHmac("sha256", key).update(JSON.stringify([
         principal.id, principal.role, req.session.assistantNonce,
       ])).digest("hex") : null;
@@ -66,11 +74,38 @@ export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000 } = {}) {
   return {
     sessionMaxAge,
     startSession(req, userId) {
-      req.session = { userId, assistantNonce: randomUUID(), assistantExpiry: Date.now() + sessionMaxAge };
+      for (const [nonce, session] of sessions) if (session.expires <= Date.now()) sessions.delete(nonce);
+      const previous = sessionKey(req.session?.assistantNonce);
+      const binding = identity(req);
+      sessions.delete(previous);
+      const assistantNonce = randomUUID();
+      const assistantExpiry = Date.now() + sessionMaxAge;
+      const digest = sessionKey(assistantNonce);
+      const start = () => {
+        sessions.set(digest, { userId, expires: assistantExpiry });
+        req.session = { userId, assistantNonce, assistantExpiry };
+      };
+      return registry ? registry.changeSession(previous, { digest, userId, expires: assistantExpiry }, binding).then(start) : start();
+    },
+    endSession(req) {
+      const nonce = sessionKey(req.session?.assistantNonce);
+      const binding = identity(req);
+      sessions.delete(nonce);
+      req.session = null;
+      return registry?.changeSession(nonce, null, binding);
     },
     checkExpiry(req, res, next) {
-      if (req.session?.userId && !(req.session.assistantExpiry > Date.now())) req.session = null;
+      if (req.session?.userId && !current(req.session.assistantNonce, req.session.userId, req.session.assistantExpiry)) req.session = null;
       next();
+    },
+    actionSession(req) {
+      const principal = sessionPrincipal(req);
+      const nonce = req.session?.assistantNonce;
+      const expires = req.session?.assistantExpiry;
+      const binding = identity(req);
+      return { principal: binding ? principal : null, binding, user: binding ? req.user : null,
+        sessionDigest: binding && registry ? sessionKey(nonce) : null,
+        isCurrent: () => Boolean(binding && current(nonce, principal.id, expires)) };
     },
     accepts(req, scope) {
       return scope === "publico" || (req.get("x-alumni-context") === identity(req) && Boolean(identity(req)));
@@ -95,6 +130,7 @@ export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000 } = {}) {
         presentacion: preference ? { nombre: preference.name, bienvenida: preference.welcome,
           nivel: preference.level, formato: preference.detail, indisponible: preference.unavailable } : null,
         studio,
+        ...(runtime.actions ? { acciones: true } : {}),
         ...(studioConsulta ? { studioConsulta } : {}),
         destinos: [...catalog.navigation.routes.values()].filter(item => item.id !== "admin.asistente" || studio || Boolean(studioConsulta))
           .map(({ id, ruta }) => ({ id, ruta })),

@@ -105,7 +105,7 @@ export async function startOriginalAssistantGateway({ runtime, upstream, port = 
     } catch {
       res.status(503).json({ error: "No se pudo verificar la sesión original." });
     }
-  }, assistantRoutes(runtime, createAssistantWeb()));
+  }, assistantRoutes(runtime, createAssistantWeb({ upstreamSession: true })));
   app.use((req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
 
   const internal = http.createServer(app);

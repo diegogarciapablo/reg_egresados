@@ -1,13 +1,27 @@
 const paths = {
-  chat: "M7 18.5 3 21V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-4.5 M8 11h.01 M12 11h.01 M16 11h.01",
   close: "m6 6 12 12 M18 6 6 18",
   minimize: "M6 12h12",
   expand: "M8 4H4v4 M16 4h4v4 M20 16v4h-4 M4 16v4h4",
   contract: "M4 8h4V4 M20 8h-4V4 M16 20v-4h4 M8 20v-4H4",
   send: "m22 2-7 20-4-9-9-4Z M22 2 11 13",
   stop: "M7 7h10v10H7z",
+  mic: "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4 M9 22h6",
   arrow: "M4 12h15 m-6-6 6 6-6 6",
 };
+
+export function environmentLabel(context) {
+  return context.entorno === "original-local" ? "Datos originales · asistente documental local"
+    : "Laboratorio de Alumni AI · perfiles y cuentas ficticios";
+}
+
+export function robotIcon() {
+  const image = element("img", "ra-ai-robot");
+  image.src = "/assets/alumni-robot.svg";
+  image.alt = "";
+  image.width = 36;
+  image.height = 36;
+  return image;
+}
 
 export function element(tag, className, value) {
   const node = document.createElement(tag);

@@ -1,12 +1,19 @@
 import { z } from "zod";
+import { passesEditorialPolicy } from "./agents/editorialBehavior.js";
 import { key, intentions, scopeSchema, skillSchema, tourSchema } from "./catalogSchemas.js";
 import { scopePermissions } from "./policy.js";
 import { SkillRegistry, TutorialRegistry } from "./registries.js";
 import { projectTour } from "./webTours.js";
 import { containsSensitiveValue } from "./text.js";
+import { agents } from "./agents/AgentOrchestrator.js";
+import { modelRegistry } from "./agents/modelRegistry.js";
 
-export const kinds = ["guia", "skill", "recorrido", "preferencias"];
+export const kinds = ["guia", "skill", "recorrido", "preferencias", "agente"];
 const safeText = limit => z.string().trim().min(1).max(limit);
+const modelNames = modelRegistry.map(item => item.provider + "/" + item.id);
+const modelId = z.enum(modelNames);
+const agentEditorial = z.strictObject({ instructions: safeText(1500), preferredModel: modelId.optional(),
+  alternatives: z.array(modelId).max(4), skills: z.array(key).max(12) });
 
 export const preferencesSchema = z.strictObject({
   name: safeText(45), welcome: safeText(220),
@@ -105,6 +112,15 @@ export function validateDraft({ scope, kind, id, payload }, catalog) {
     case "preferencias":
       if (id !== "preferencias") throw studioError(400, "La configuración tiene un identificador fijo.");
       return preferencesSchema.parse(payload);
+    case "agente": {
+      if (scope !== "admin" || !Object.hasOwn(agents, id)) throw studioError(400, "Agente fuera del registro.");
+      const value = agentEditorial.parse(payload);
+      if (!passesEditorialPolicy(value.instructions) || new Set(value.alternatives).size !== value.alternatives.length || value.alternatives.includes(value.preferredModel)
+          || value.skills.some(skill => !agents[id].skills.includes(skill))) {
+        throw studioError(400, "Las Skills y modelos deben pertenecer al catálogo del agente.");
+      }
+      return value;
+    }
     default: throw studioError(400, "Tipo sin soporte.");
   }
 }

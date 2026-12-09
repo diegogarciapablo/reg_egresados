@@ -4,9 +4,13 @@ import { z } from "zod";
 import { PermissionGuard, sessionPrincipal } from "../../../application/assistant/policy.js";
 import { getWebTour } from "../../../application/assistant/webTours.js";
 import { assistantStudioRoutes } from "./assistantStudioRoutes.js";
+import { assistantActionRoutes } from "./assistantActionRoutes.js";
+import { AppError } from "../../../shared/errors/AppError.js";
 
 const input = z.strictObject({
   consulta: z.string().trim().min(2).max(1500),
+  recurso: z.string().regex(/^farol-ai-[a-f0-9-]{36}$/).optional(),
+  tarea: z.strictObject({ id: z.guid(), revision: z.number().int().positive() }).optional(),
   modulo: z.string().regex(/^[a-z0-9][a-z0-9-]{0,60}$/).optional(),
   historial: z.array(z.string().trim().min(1).max(450)).max(3).optional(),
   preferencias: z.strictObject({
@@ -61,6 +65,7 @@ export function assistantRoutes(runtime, web = null) {
   });
   router.use(localRequest);
   if (web && runtime.studio) router.use("/studio", limiter(100), assistantStudioRoutes(runtime.studio, web));
+  if (web && runtime.actions) router.use("/acciones", limiter(40), assistantActionRoutes(runtime, web));
 
   if (web) router.get("/contexto", limiter(80), async (req, res) => {
     const page = req.query.pantalla;
@@ -103,13 +108,22 @@ export function assistantRoutes(runtime, web = null) {
         running++;
         try {
           await runtime.studio?.refresh();
+          if (web && runtime.actions) {
+            const action = await runtime.actions.orchestrator.plan(parsed.data.consulta, { ...web.actionSession(req),
+              scope, resourceHint: parsed.data.recurso, module: parsed.data.modulo,
+              taskId: parsed.data.tarea?.id, taskRevision: parsed.data.tarea?.revision });
+            if (action) return res.json(action);
+          }
           const { response } = await runtime.service.ask({
             scope, principal: sessionPrincipal(req), query: parsed.data.consulta,
             screen: parsed.data.modulo, history: parsed.data.historial,
             preferences: parsed.data.preferencias, clientIp: req.socket.remoteAddress,
           });
           return res.json(response);
-        } catch {
+        } catch (error) {
+          if (web && runtime.actions && error instanceof AppError) {
+            return res.status(error.statusCode).json({ error: error.message, details: { action: true } });
+          }
           return res.status(503).json({ error: "La consulta no está disponible en este momento." });
         } finally {
           running--;

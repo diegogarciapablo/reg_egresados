@@ -1,6 +1,8 @@
 import { bindHistory, clearHistory, maxTurns, restoreHistory, saveHistory } from "./assistant-history.js";
-import { answerCard, button, element, icon, safeDestination } from "./assistant-render.js";
+import { answerCard, button, element, environmentLabel, icon, robotIcon, safeDestination } from "./assistant-render.js";
+import { actionCard, workflowCard } from "./assistant-actions.js";
 import { mountTourEngine } from "./assistant-tour.js";
+import { mountAssistantVoice, speakLocal } from "./assistant-voice.js";
 
 const protectedScopes = new Set(["graduados", "admin"]);
 const scopeLabels = { publico: "Orientación pública", graduados: "Ayuda para graduados", admin: "Capacitación en Gestión" };
@@ -36,19 +38,22 @@ function buildView() {
   document.head.append(css);
   const root = element("aside", "ra-ai");
   root.hidden = true;
-  const launcher = button("Abrir Red Alumni AI", "ra-ai-launcher", null, "chat");
+  const launcher = button("Abrir Red Alumni AI", "ra-ai-launcher");
+  launcher.setAttribute("aria-label", "Abrir Red Alumni AI");
+  launcher.title = "Abrir Red Alumni AI";
   launcher.setAttribute("aria-controls", "ra-ai-panel");
   launcher.setAttribute("aria-expanded", "false");
-  launcher.append(element("span", "ra-ai-online"));
+  launcher.replaceChildren(robotIcon(), element("span", "ra-ai-online"));
 
   const panel = element("section", "ra-ai-panel");
   panel.id = "ra-ai-panel";
   panel.hidden = true;
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-labelledby", "ra-ai-title");
+  panel.setAttribute("aria-describedby", "ra-ai-environment");
   const header = element("header", "ra-ai-header");
   const mark = element("span", "ra-ai-mark");
-  mark.append(icon("chat"));
+  mark.append(robotIcon());
   const heading = element("div", "ra-ai-heading");
   const title = element("h2", "", "Red Alumni AI");
   title.id = "ra-ai-title";
@@ -61,8 +66,8 @@ function buildView() {
   tools.append(minimize, expand, close);
   header.append(mark, heading, tools);
 
-  const evalBanner = element("p", "ra-ai-eval-banner", "Contenido en evaluación local · guías pendientes de aprobación institucional.");
-  evalBanner.hidden = true;
+  const environment = element("p", "ra-ai-environment");
+  environment.id = "ra-ai-environment";
   const transcript = element("div", "ra-ai-transcript");
   transcript.tabIndex = 0;
   transcript.setAttribute("aria-label", "Mensajes de la conversación");
@@ -97,14 +102,18 @@ function buildView() {
   form.append(input, send, cancel);
   const notes = element("div", "ra-ai-notes");
   const clear = button("Limpiar conversación", "ra-ai-quiet");
+  const tasks = button("Tareas", "ra-ai-quiet");
+  tasks.hidden = true;
+  const taskList = element("div", "ra-ai-task-list");
+  taskList.hidden = true;
   const note = element("span", "", "Usa guías del laboratorio. Evita incluir datos personales.");
-  notes.append(note, clear);
-  footer.append(state, form, notes);
-  panel.append(header, evalBanner, transcript, footer);
+  notes.append(note, tasks, clear);
+  footer.append(state, form, notes, taskList);
+  panel.append(header, environment, transcript, footer);
   root.append(panel, launcher);
   document.body.append(root);
-  return { root, launcher, panel, scope, minimize, expand, close, evalBanner, transcript, welcomeTitle, welcomeText,
-    suggestions, messages, live, retry, form, input, send, cancel, clear, note };
+  return { root, launcher, panel, scope, minimize, expand, close, environment, transcript, welcomeTitle, welcomeText,
+    suggestions, messages, live, retry, form, input, send, cancel, clear, tasks, taskList, note };
 }
 
 function welcomeCopy(scope) {
@@ -137,8 +146,9 @@ function observeImmersion(root, onChange) {
     const enteredEditor = editor && !root.classList.contains("ra-ai-editor");
     root.classList.toggle("ra-ai-editor", editor);
     const suspended = Boolean(document.fullscreenElement || bannerExpanded || document.querySelector(
-      "#certificateStudioSection.cs-studio-expanded, #editDialog:not([hidden]), #printModal:not(.hidden), " +
-      "#topbarNav.is-open, .admin-nav-menu[open], .notif-dropdown:not([hidden]), dialog[open], .modal-overlay.active"
+      "#certificateStudioSection.cs-studio-expanded, #editDialog:not([hidden]), #printModal:not(.hidden), #cvPreviewModal:not([hidden]), " +
+      "#topbarNav.is-open, .admin-nav-menu[open], .notif-dropdown:not([hidden]), dialog[open], .modal-overlay.active, " +
+      "#creditsModal, #termsModal"
     ));
     root.classList.toggle("ra-ai-suspended", suspended);
     onChange(enteredEditor);
@@ -179,6 +189,8 @@ export async function mountAssistant(client) {
   let unsaved = false;
   let panelAnimation;
   let moduleHelp;
+  let activeTask;
+  let voice;
   const tours = mountTourEngine(client, {
     onOpen() {
       if (!view) return;
@@ -195,6 +207,7 @@ export async function mountAssistant(client) {
     pending = null;
     failed = null;
     turns = [];
+    activeTask = null;
     if (view) setBusy(false);
   };
   const clearSession = () => {
@@ -207,6 +220,8 @@ export async function mountAssistant(client) {
       toggle(false, false);
       view.root.hidden = true;
       view.messages.replaceChildren();
+      view.taskList.replaceChildren();
+      view.taskList.hidden = true;
       view.input.value = "";
     }
   };
@@ -222,6 +237,7 @@ export async function mountAssistant(client) {
       scrollToEnd();
       return;
     }
+    voice?.close();
     const hidePanel = () => {
       view.panel.hidden = true;
       view.launcher.hidden = false;
@@ -241,8 +257,11 @@ export async function mountAssistant(client) {
   }
 
   function renderContext() {
+    view.tasks.hidden = !(context.acciones && context.ambito === "admin");
+    if (voice) voice.control.hidden = !context.acciones;
     const originalEval = context.entorno === "original-local" && context.evaluacionLocal === true;
-    view.evalBanner.hidden = !originalEval;
+    view.environment.textContent = environmentLabel(context) + (originalEval ? " · Guías en evaluación" : "");
+    view.environment.classList.toggle("ra-ai-environment--lab", context.entorno === "laboratorio");
     view.note.textContent = originalEval
       ? "Evaluación documental local (sin guardar conversaciones). Evita datos personales."
       : context.entorno === "original-local"
@@ -290,6 +309,147 @@ export async function mountAssistant(client) {
   const actions = {
     navigate,
     tour: id => void tours.start(id),
+    async openDraft(id) {
+      if (!/^farol-ai-[a-f0-9-]{36}$/.test(id)) return;
+      const existing = context;
+      const fresh = await refresh(true);
+      if (!fresh || fresh.identidad !== existing?.identidad || fresh.ambito !== "admin" || !fresh.acciones) return;
+      const frame = document.querySelector("iframe.banner-studio-frame");
+      if (frame?.contentWindow?.studioCanLeave?.() === false) return;
+      if (unsaved && !window.confirm("Hay cambios sin guardar. ¿Abrir el borrador?")) return;
+      location.assign("/admin.html?entity=banners&draft=" + encodeURIComponent(id));
+    },
+    async openCertificate(id) {
+      const existing = context;
+      if (existing?.ambito !== "admin" || !/^[a-f0-9-]{36}$/i.test(id)) return;
+      const fresh = await refresh(true);
+      if (fresh?.identidad !== existing.identidad || !fresh?.acciones) return;
+      if (unsaved && !window.confirm("Hay cambios sin guardar. ¿Abrir la plantilla?")) return;
+      location.assign("/admin?entity=certificate-studio&templateDraft=" + encodeURIComponent(id));
+    },
+    async openInstitutional(id) {
+      const existing = context;
+      if (existing?.ambito !== "admin" || !/^[a-f0-9-]{36}$/i.test(id)) return;
+      const fresh = await refresh(true);
+      if (fresh?.identidad !== existing.identidad || !fresh?.acciones) return;
+      if (unsaved && !window.confirm("Hay cambios sin guardar. ¿Abrir el borrador institucional?")) return;
+      location.assign("/admin?entity=assistant-studio&agentView=flujos&proposal=" + encodeURIComponent(id));
+    },
+    async openVisual(target) {
+      const existing = context;
+      const entity = target === "banner" ? "banners" : target === "certificate" ? "certificate-studio" : null;
+      if (!entity || existing?.ambito !== "admin") return;
+      const fresh = await refresh(true);
+      if (fresh?.identidad !== existing.identidad || !fresh.acciones) return;
+      if (unsaved && !window.confirm("Hay cambios sin guardar. ¿Abrir el Studio?")) return;
+      location.assign("/admin?entity=" + entity);
+    },
+    async refreshWorkflow(turn, cancel = false, redraw = true) {
+      const identity = context?.identidad;
+      if (!identity || !turn.answer?.workflow || turn.workflowBusy) return;
+      turn.workflowBusy = true;
+      try {
+        const current = await client.workflow(identity, turn.answer.workflow.id, cancel, AbortSignal.timeout(8000));
+        if (context?.identidad === identity) {
+          turn.workflowState = current;
+          if (activeTask?.id === current.id) activeTask = current.closed ? null : current;
+          if (redraw) renderMessages();
+        }
+      } catch {
+        if (context?.identidad === identity) notice("No se pudo actualizar el estado del flujo.");
+      } finally { turn.workflowBusy = false; }
+    },
+    async reviseTask(turn, command, step) {
+      const identity = context?.identidad;
+      const current = turn.workflowState ?? turn.answer.workflow;
+      if (!identity || !current.revision || turn.workflowBusy) return;
+      turn.workflowBusy = true;
+      try {
+        const updated = await client.reviseTask(identity, current.id, { command, revision: current.revision, ...(step ? { step } : {}) }, AbortSignal.timeout(8000));
+        if (context?.identidad !== identity) return;
+        turn.workflowState = updated;
+        activeTask = updated;
+        renderMessages();
+      } catch (error) { if (context?.identidad === identity) notice(error.message); }
+      finally { turn.workflowBusy = false; }
+    },
+    async openSection(section) {
+      const existing = context;
+      if (existing?.ambito !== "graduados" || !["resumen", "tecnologias", "experiencia", "formacion", "cv"].includes(section)) return;
+      const fresh = await refresh(true);
+      if (fresh?.identidad !== existing.identidad || !fresh?.acciones) return;
+      if (unsaved && !window.confirm("Hay cambios sin guardar. ¿Abrir Mi ficha?")) return;
+      location.assign("/fichapersonal?assistantSection=" + encodeURIComponent(section));
+    },
+    async replan(turn, tool, args, status, control) {
+      const identity = context?.identidad;
+      if (!identity || turn.settling) return;
+      const old = turn.answer.accion.confirmation?.id;
+      control.disabled = true;
+      turn.settling = true;
+      status.textContent = "Validando propuesta…";
+      try {
+        const next = await client.planAction(identity, { tool, args }, AbortSignal.timeout(8500));
+        if (!next.confirmation) throw new Error("La propuesta no requiere cambios.");
+        if (old) await client.settle(identity, { id: old, decision: "cancel" }, AbortSignal.timeout(5000));
+        if (context?.identidad !== identity) return;
+        turn.answer.accion = next;
+        turn.actionResult = null;
+        renderMessages();
+      } catch (error) {
+        status.textContent = error.details?.action ? error.message : "No se pudo actualizar la propuesta.";
+      } finally {
+        turn.settling = false;
+        control.disabled = false;
+      }
+    },
+    async prepareImport(turn, id, file, status, control) {
+      const identity = context?.identidad;
+      if (!identity || file.size > 45000) {
+        status.textContent = "Selecciona un CSV o XLSX de hasta 45 KB para el ensayo.";
+        return;
+      }
+      control.disabled = true;
+      status.textContent = "Validando participantes localmente…";
+      try {
+        const base64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(",")[1]);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        const proposal = await client.planAction(identity, { tool: "certificate.preview_batch",
+          args: { id, file: { fileName: file.name, base64 } } }, AbortSignal.timeout(8500));
+        if (context?.identidad !== identity) return;
+        turn.imported = proposal.result;
+        renderMessages();
+      } catch (error) {
+        status.textContent = error.details?.action ? error.message : "No se pudo preparar la importación.";
+      } finally { control.disabled = false; }
+    },
+    async settle(turn, decision, status, row) {
+      if (turn.settling || !turn.answer?.accion?.confirmation || !context?.identidad) return;
+      const identity = context.identidad;
+      turn.settling = true;
+      turn.actionRetry = null;
+      for (const control of row.querySelectorAll("button")) control.disabled = true;
+      status.textContent = decision === "cancel" ? "Cancelando…" : "Ejecutando y verificando el guardado…";
+      try {
+        turn.actionResult = await client.settle(identity, { id: turn.answer.accion.confirmation.id, decision },
+          AbortSignal.timeout(8500));
+        if (context?.identidad === identity && turn.actionResult.status === "completed" && decision === "confirm") {
+          notice("Guardado verificado en Farol.");
+          if (typeof window.showToast === "function") window.showToast("Guardado verificado en Farol.", "success");
+        }
+        if (context?.identidad === identity && turn.workflowParent) await actions.refreshWorkflow(turn.workflowParent, false, false);
+      } catch (error) {
+        turn.actionResult = { status: "failed" };
+        if (!error.status || error.status >= 500 || error.status === 429) turn.actionRetry = decision;
+      } finally {
+        turn.settling = false;
+        if (context?.identidad === identity) renderMessages();
+      }
+    },
     async copy(answer, steps) {
       const content = [answer.texto, answer.aclaracion, ...steps.map((step, index) => `${index + 1}. ${step.texto}`)]
         .filter(Boolean).join("\n\n");
@@ -327,7 +487,17 @@ export async function mountAssistant(client) {
     const fragment = document.createDocumentFragment();
     for (const turn of turns) {
       fragment.append(element("p", "ra-ai-user", turn.question));
-      if (turn.answer) fragment.append(answerCard(turn.answer, context, turn, actions));
+      if (turn.answer?.workflow) fragment.append(workflowCard(turn.answer.workflow, context, turn, actions));
+      else if (turn.answer?.accion) fragment.append(actionCard(turn.answer.accion, context, turn, actions));
+      else if (turn.answer) {
+        const answer = answerCard(turn.answer, context, turn, actions);
+        if (context.acciones && context.ambito === "publico" && turn.answer.fuentes?.length && window.speechSynthesis) {
+          answer.append(button("Leer con voz local", "ra-ai-link", () => {
+            if (!speakLocal(turn.answer.texto)) notice("Este dispositivo no tiene una voz local en español disponible.");
+          }));
+        }
+        fragment.append(answer);
+      }
     }
     view.messages.replaceChildren(fragment);
     if (forceScroll || nearBottom) scrollToEnd();
@@ -348,11 +518,14 @@ export async function mountAssistant(client) {
     turns = [...turns, turn].slice(-maxTurns);
     view.input.value = "";
     setBusy(true);
-    notice("Consultando las guías…");
+    notice(existing.acciones ? "Analizando solicitud…" : "Consultando las guías…");
     renderMessages(true);
     try {
+      const draftId = existing.acciones && existing.modulo === "banners" ? new URLSearchParams(location.search).get("draft") : null;
       const answer = await client.ask(existing.ambito, existing.identidad, {
         consulta: query, modulo: existing.modulo, historial: history,
+        ...(activeTask?.revision ? { tarea: { id: activeTask.id, revision: activeTask.revision } } : {}),
+        ...(/^farol-ai-[a-f0-9-]{36}$/.test(draftId ?? "") ? { recurso: draftId } : {}),
         preferencias: { nivel: existing.presentacion?.nivel ?? "principiante",
           ...(existing.presentacion?.formato === "breve" ? { formato: "breve" } : {}),
           dispositivo: matchMedia("(max-width: 600px)").matches ? "movil" : "escritorio" },
@@ -360,14 +533,26 @@ export async function mountAssistant(client) {
       if (pending !== job) return;
       if (typeof answer?.texto !== "string") throw new Error("Respuesta inválida");
       turn.answer = answer;
+      if (answer.workflow) {
+        activeTask = answer.workflow;
+        turns = turns.filter(item => item === turn || item.answer?.workflow?.id !== activeTask.id);
+      }
       if (answer.evaluacionLocal === true && context.entorno !== "original-local") {
         saveHistory(context, turns.filter(item => item.answer?.evaluacionLocal === true || item.restored));
       }
-      notice("Respuesta disponible en la conversación.");
+      notice(answer.workflow ? "Revisa cada resultado de la campaña y confirma por separado."
+        : answer.accion?.confirmation ? "Propuesta lista. Revisa los cambios antes de confirmar." : "Respuesta disponible en la conversación.");
       renderMessages();
     } catch (error) {
       if (pending !== job) return;
       turns = turns.filter(item => item !== turn);
+      if (error.details?.action) {
+        turn.answer = { texto: error.message, estado: "denegada", enlaces: [], fuentes: [] };
+        turns = [...turns, turn].slice(-maxTurns);
+        notice(error.message);
+        renderMessages();
+        return;
+      }
       if ([401, 403, 409].includes(error.status)) {
         clearSession();
         void refresh(true);
@@ -393,6 +578,9 @@ export async function mountAssistant(client) {
 
   function connectView() {
     view = buildView();
+    voice = mountAssistantVoice(view.input, notice);
+    view.form.insertBefore(voice.control, view.send);
+    view.form.after(voice.panel);
     view.launcher.addEventListener("click", () => toggle(true));
     view.minimize.addEventListener("click", () => toggle(false));
     view.close.addEventListener("click", () => { if (expanded) resize(); toggle(false); });
@@ -421,6 +609,28 @@ export async function mountAssistant(client) {
       renderMessages();
       notice("Conversación limpiada.");
       view.input.focus();
+    });
+    view.tasks.addEventListener("click", async () => {
+      const identity = context?.identidad;
+      if (!view.taskList.hidden) { view.taskList.hidden = true; return; }
+      try {
+        const tasks = await client.tasks(identity, AbortSignal.timeout(5000));
+        if (context?.identidad !== identity) return;
+        view.taskList.hidden = false;
+        view.taskList.replaceChildren(...tasks.map(task => button(task.topic + " · " + task.status.replaceAll("_", " "),
+          "ra-ai-link", async () => {
+            try {
+              const workflow = await client.workflow(identity, task.id, false, AbortSignal.timeout(5000));
+              if (context?.identidad !== identity) return;
+              activeTask = workflow.closed ? null : workflow;
+              view.taskList.hidden = true;
+              const turn = { question: workflow.topic ?? task.topic, answer: { workflow } };
+              turns = [...turns.filter(item => item.answer?.workflow?.id !== task.id), turn].slice(-maxTurns);
+              renderMessages(true);
+            } catch (error) { if (context?.identidad === identity) notice(error.message); }
+          })));
+        if (!tasks.length) view.taskList.textContent = "Todavía no hay tareas en esta sesión.";
+      } catch (error) { if (context?.identidad === identity) notice(error.message); }
     });
     view.root.addEventListener("keydown", event => {
       if (event.key === "Escape" && opened) { event.stopPropagation(); toggle(false); }
@@ -475,6 +685,7 @@ export async function mountAssistant(client) {
 
   const changed = () => {
     if (screen() === displayedPage) return;
+    voice?.close();
     if (view && context && protectedScopes.has(context.ambito)) view.root.hidden = true;
     void refresh();
   };
@@ -491,9 +702,11 @@ export async function mountAssistant(client) {
     channel.onmessage = event => { if (event.data === "changed") sessionChanged(); };
   }
   document.addEventListener("visibilitychange", () => {
+    if (document.hidden) voice?.close();
     if (view && context && protectedScopes.has(context.ambito)) view.root.hidden = true;
     if (!document.hidden) void refresh(true);
   });
+  window.addEventListener("pagehide", () => voice?.close());
   document.addEventListener("input", event => {
     if (context && protectedScopes.has(context.ambito) && !view?.root.contains(event.target)) unsaved = true;
   }, true);

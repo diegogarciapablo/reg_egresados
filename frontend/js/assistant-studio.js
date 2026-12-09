@@ -1,6 +1,7 @@
-import { button, element } from "./assistant-render.js";
+import { button, element, environmentLabel } from "./assistant-render.js";
 import { draftForm, field, markdownPreview } from "./studio-editor.js";
 import { laboratory, learningDesk } from "./studio-learning.js";
+import { mountAgentDesk } from "./agent-studio.js";
 
 const views = [
   ["resumen", "Centro de control"], ["guia", "Conocimiento"], ["skill", "Skills"],
@@ -90,7 +91,8 @@ export async function mountAssistantStudio(root, api) {
   if (!stylesheet.isConnected) document.head.append(stylesheet);
   const layout = element("div", "as-studio");
   const header = element("header", "as-header");
-  header.append(element("h2", "", "Assistant Studio"), element("p", "", "Corpus, capacitación y revisión humana · Laboratorio local"));
+  const environment = element("p", "as-environment");
+  header.append(element("h2", "", "Assistant Studio"), environment);
   const nav = element("nav", "as-nav");
   nav.setAttribute("aria-label", "Secciones de Assistant Studio");
   const scopeInput = field("Ámbito de trabajo", "publico", { values: scopes });
@@ -100,6 +102,9 @@ export async function mountAssistantStudio(root, api) {
   layout.append(header, nav, scopeInput.node, status, content);
   root.replaceChildren(layout);
   const state = { scope: "publico", view: "resumen", context: null, summary: null, sequence: 0 };
+  const params = new URLSearchParams(location.search);
+  const proposal = params.get("proposal");
+  let agentView = params.get("agentView");
   let draftDirty = false;
 
   function message(value, error = false) {
@@ -151,6 +156,7 @@ export async function mountAssistantStudio(root, api) {
     draftDirty = false;
     state.scope = scope;
     state.view = next;
+    scopeInput.control.value = scope;
     void render();
   }
   for (const [id, name] of views) {
@@ -158,6 +164,10 @@ export async function mountAssistantStudio(root, api) {
     control.dataset.section = id;
     nav.append(control);
   }
+  const agentTab = button("Alumni Agent Studio", "as-tab", () => select("agentes", "admin"));
+  agentTab.dataset.section = "agentes";
+  agentTab.hidden = true;
+  nav.append(agentTab);
   scopeInput.control.addEventListener("change", () => select(state.view, scopeInput.read()));
 
   async function render() {
@@ -168,7 +178,20 @@ export async function mountAssistantStudio(root, api) {
       const data = await get("/resumen");
       if (signal.aborted || number !== state.sequence) return;
       state.summary = data;
-      if (state.view === "resumen") content.replaceChildren(showOverview(state));
+      agentTab.hidden = !state.context?.acciones;
+      if (state.view === "agentes") {
+        const inventory = await api.agentInventory(state.context.identidad, signal);
+        if (signal.aborted || number !== state.sequence) return;
+        mountAgentDesk(content, {
+          inventory, api, identity: state.context.identidad, signal, table, initial: agentView,
+          openProposal: proposal && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(proposal) ? proposal : null,
+          edit: (id, agent) => {
+            state.agentBase = { id, payload: { instructions: agent.instructions, alternatives: [], skills: agent.skills } };
+            agentView = "agentes";
+            select("agente", "admin");
+          },
+        });
+      } else if (state.view === "resumen") content.replaceChildren(showOverview(state));
       else if (state.view === "laboratorio") await laboratory(content, tools, table, () => number === state.sequence && !signal.aborted);
       else if (state.view === "aprendizaje") await learningDesk(content, tools, table, () => number === state.sequence && !signal.aborted);
       else await collection(number);
@@ -183,7 +206,7 @@ export async function mountAssistantStudio(root, api) {
     const registered = await get("/versiones", { kind });
     if (signal.aborted || number !== state.sequence) return;
     const section = element("section", "as-card");
-    section.append(element("h2", "", views.find(([id]) => id === kind)[1]));
+    section.append(element("h2", "", kind === "agente" ? "Versiones de " + state.agentBase.id : views.find(([id]) => id === kind)[1]));
     const filtering = field("Buscar por ID, título o módulo", "", { required: false });
     const editorial = element("div");
     const registeredList = element("div");
@@ -193,7 +216,11 @@ export async function mountAssistantStudio(root, api) {
     const filters = field("Estado editorial", "", { required: false,
       values: [["", "Todos"], "borrador", "revision", "aprobado_local", "retirado"] });
     acting.append(filtering.node, filters.node);
-    if (can("editar") && kind !== "preferencias") acting.append(button("Nuevo borrador", "btn btn-primary", () => editor(null, 0)));
+    if (kind === "agente") {
+      acting.append(button("Volver al inventario", "btn btn-secondary", () => select("agentes", "admin")));
+      if (can("configurar") && can("editar")) acting.append(button("Nuevo borrador", "btn btn-primary", () =>
+        editor(state.agentBase, latest(state.agentBase.id))));
+    } else if (can("editar") && kind !== "preferencias") acting.append(button("Nuevo borrador", "btn btn-primary", () => editor(null, 0)));
     if (can("editar") && can("configurar") && kind === "preferencias") acting.append(button("Editar configuración", "btn btn-primary",
       () => editor({ id: "preferencias", payload: catalog.preferences }, latest("preferencias"))));
     if (can("publicar") && kind === "guia") acting.append(button("Reindexar", "btn btn-secondary", async () => {
@@ -236,6 +263,13 @@ export async function mountAssistantStudio(root, api) {
           element("pre", "as-raw", JSON.stringify(row.payload, null, 2)));
         const options = element("div", "as-actions");
         if (can("editar")) options.append(button("Editar como nueva revisión", "btn btn-secondary", () => editor(row, latest(row.id))));
+        if (kind === "agente" && can("evaluar")) options.append(button("Evaluar borrador de agente", "btn btn-secondary", async () => {
+          try {
+            const result = await ask("/agentes/evaluar", "POST", versionRef(row));
+            inner.querySelector(".agent-evaluation")?.remove();
+            inner.append(element("pre", "as-raw agent-evaluation", JSON.stringify(result, null, 2)));
+          } catch (error) { message(error.message, true); }
+        }));
         const neighbours = registered.filter(item => item.id === row.id && item.revision !== row.revision);
         if (neighbours.length) {
           const other = field("Comparar con revisión", String(neighbours[0].revision),
@@ -281,9 +315,11 @@ export async function mountAssistantStudio(root, api) {
     function renderLists() {
       editorial.replaceChildren(element("h3", "", "Versiones de Assistant Studio"));
       registeredList.replaceChildren(table(["Identificador", "Revisión", "Estado", "Activa", "Actualizada", "Acción"],
-        registered.filter(row => included(row.id, row.state) && (!filters.read() || row.state === filters.read())).map(row =>
+        registered.filter(row => (kind !== "agente" || row.id === state.agentBase.id) &&
+          included(row.id, row.state) && (!filters.read() || row.state === filters.read())).map(row =>
           [row.id, row.revision, row.state, row.active ? "Sí" : "—", toDate(row.changed_at),
             button("Consultar revisión", "btn btn-secondary", () => void openVersion(row))])));
+      if (kind === "agente") return;
       if (kind === "preferencias") {
         baseList.replaceChildren(element("p", "", "Motor " + catalog.preferences.engine + " · modelo candidato " + catalog.preferences.model));
         return;
@@ -334,6 +370,8 @@ export async function mountAssistantStudio(root, api) {
   try {
     state.context = await api.context("admin:assistant-studio", signal);
     if (!state.context.studio) return blocked();
+    environment.textContent = environmentLabel(state.context);
+    if (agentView && state.context.acciones) { select("agentes", "admin"); return; }
     await render();
   } catch { blocked(); }
 }

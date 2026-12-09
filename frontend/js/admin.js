@@ -342,7 +342,9 @@ function selectEntity(entity) {
     clearTimeout(searchTimer);
     if (!studio.querySelector("iframe")) {
       const iframe = document.createElement("iframe");
-      iframe.src = "/banner-studio/studio.html?v=20261201_fase4";
+      const draft = new URLSearchParams(location.search).get("draft");
+      iframe.src = "/banner-studio/studio.html?v=20261201_fase4" +
+        (/^farol-ai-[a-f0-9-]{36}$/.test(draft ?? "") ? "&draft=" + encodeURIComponent(draft) : "");
       iframe.title = "Banner Studio — Gestión de publicaciones";
       iframe.className = "banner-studio-frame";
       iframe.scrolling = "no";

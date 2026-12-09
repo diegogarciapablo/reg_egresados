@@ -7989,16 +7989,3 @@ main.container:has(#editorSection) {
     flex: 1 1 auto;
   }
 }
-.assistant-environment-note {
-  padding: 6px 14px;
-  border-bottom: 1px solid #d4dde9;
-  background: #edf2f8;
-  color: #233b56;
-  font-size: .8rem;
-  text-align: center;
-}
-.assistant-environment-note--lab {
-  border-color: #eccf96;
-  background: #fff5dd;
-  color: #634615;
-}

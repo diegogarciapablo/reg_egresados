@@ -3,6 +3,7 @@
 .as-header { padding:24px clamp(16px,4vw,34px); border-radius:14px 14px 0 0; border-bottom: 4px solid var(--as-wine); background:var(--as-navy); color:#fff; }
 .as-header h2 { margin:0 0 6px;color:inherit;font-size:clamp(23px,4vw,34px); }
 .as-header p { margin:0;color:#e2e6ef; }
+.as-header .as-environment { margin-top: 2px; color: #ffe3bb; font-size: .875rem; line-height: 1.4; }
 .as-nav { display:flex; gap:6px; flex-wrap:wrap; padding:10px; background:#fff;border:1px solid var(--as-border);border-radius:0 0 12px 12px;margin:0 0 14px; }
 .as-tab { border:1px solid transparent; padding:7px 10px; border-radius:7px; color:var(--as-navy);background:#f5f6f8; }
 .as-tab[aria-pressed="true"] { color:#fff;background:var(--as-wine); }

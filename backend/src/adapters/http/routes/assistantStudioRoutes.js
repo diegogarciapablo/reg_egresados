@@ -60,7 +60,7 @@ export function assistantStudioRoutes(studio, web) {
   }));
   router.post("/version", route("editar", (req, actor, allowed) => {
     const input = draftSchema.parse(req.body);
-    if (input.kind === "preferencias" && !allowed.has("configurar")) throw studioError(403, "Configuración restringida.");
+    if (["preferencias", "agente"].includes(input.kind) && !allowed.has("configurar")) throw studioError(403, "Configuración restringida.");
     return studio.store.draft(input, actor, studio.validate);
   }));
   router.post("/validar", route("evaluar", async req => {
@@ -70,7 +70,7 @@ export function assistantStudioRoutes(studio, web) {
   }));
   router.post("/transicion", route("consultar", async (req, actor, allowed) => {
     const { action, version } = z.strictObject({ action: actionSchema, version: refSchema }).parse(req.body);
-    if (!allowed.has(actionPermission[action]) || (version.kind === "preferencias" && !allowed.has("configurar"))) {
+    if (!allowed.has(actionPermission[action]) || (["preferencias", "agente"].includes(version.kind) && !allowed.has("configurar"))) {
       throw studioError(403, "La transición requiere un permiso específico.");
     }
     const result = await studio.store.transition(version, action, actor, studio.validate);
@@ -107,6 +107,19 @@ export function assistantStudioRoutes(studio, web) {
     evaluating++;
     try { return await studio.run(item, request.mode, request.candidate, actor); }
     finally { evaluating--; }
+  }));
+  router.post("/agentes/evaluar", route("evaluar", async (req, actor) => {
+    if (evaluating >= 2) throw studioError(429, "El laboratorio está ocupado.");
+    const version = refSchema.parse(req.body);
+    if (version.kind !== "agente" || version.scope !== "admin") throw studioError(400, "Referencia de agente inválida.");
+    await studio.store.get(version);
+    const item = { scope: "admin", module: "gestion", question: "Validación sintética del catálogo de un agente.",
+      synthetic: true, expected: { refuse: true } };
+    evaluating++;
+    try {
+      const caseId = await studio.store.saveCase(item, actor);
+      return await studio.run({ ...item, id: caseId }, "simulado", version, actor);
+    } finally { evaluating--; }
   }));
   router.get("/aprendizaje", route("auditar", req => studio.store.learning(scopeSchema.parse(req.query.scope))));
   router.post("/aprendizaje", route("auditar", (req, actor, allowed) => {

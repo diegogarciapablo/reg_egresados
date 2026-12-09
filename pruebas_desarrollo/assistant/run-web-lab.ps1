@@ -51,6 +51,9 @@ if ($containers -notcontains $name) {
         '--mount'
         "type=bind,source=$source,target=/usr/src/app/$folder,readonly"
     }
+    $mediaRoot = Join-Path $rootPath '.assistant-lab/media'
+    New-Item -ItemType Directory -Path $mediaRoot -Force | Out-Null
+    $mounts += @('--mount', "type=bind,source=$mediaRoot,target=/tmp/red-alumni-farol")
     $env:ASSISTANT_LAB_BOOTSTRAP_PASSWORD = $envLine.Split('=',2)[1]
     try {
         docker create --pull never --name $name --network $network --memory 512m --cpus 1 `
@@ -62,6 +65,11 @@ if ($containers -notcontains $name) {
     }
 }
 
+$mountsInfo = (docker inspect --type container --format '{{json .Mounts}}' $name) | ConvertFrom-Json
+Assert-Docker
+if (-not ($mountsInfo | Where-Object { $_.Destination -eq '/tmp/red-alumni-farol' })) {
+    Write-Warning "El contenedor existente $name no tiene montado .assistant-lab/media en /tmp/red-alumni-farol; si se reemplaza el contenedor, respalda primero /tmp/red-alumni-farol en .assistant-lab/media."
+}
 $mode = docker inspect --type container --format '{{.HostConfig.NetworkMode}}' $name
 Assert-Docker
 $bindings = (docker inspect --type container --format '{{json .HostConfig.PortBindings}}' $name) | ConvertFrom-Json

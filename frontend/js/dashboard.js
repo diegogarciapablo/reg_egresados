@@ -1975,6 +1975,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         },
       })
     : null;
+  const alumniSection = new URLSearchParams(location.search).get("assistantSection");
+  const stepBySection = { resumen: 0, tecnologias: 1, experiencia: 3, formacion: 5 };
+  if (Object.hasOwn(stepBySection, alumniSection)) wizard?.goTo(stepBySection[alumniSection], { scroll: true });
 
   function renderReviewSummaryGrid(metas, dirtyCount) {
     const grid = document.getElementById("reviewSummaryGrid");
@@ -2232,7 +2235,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       cvPreviewModal.hidden = true;
     };
 
-    exportCvBtn.addEventListener("click", async () => {
+    const showCv = async () => {
       const originalText = exportCvBtn.textContent;
       try {
         exportCvBtn.disabled = true;
@@ -2253,7 +2256,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         exportCvBtn.disabled = false;
         exportCvBtn.textContent = originalText;
       }
-    });
+    };
+    exportCvBtn.addEventListener("click", showCv);
+    if (alumniSection === "cv") void showCv();
 
     closeCvModalBtn?.addEventListener("click", closeCv);
 

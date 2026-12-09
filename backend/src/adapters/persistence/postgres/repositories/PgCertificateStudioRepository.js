@@ -1,4 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import { assertFarolActor } from "../../../../application/assistant/agents/actionPolicy.js";
 import { ConflictError, AppError, NotFoundError } from "../../../../shared/errors/AppError.js";
 import { validateParticipants } from "../../../../application/certificate-studio/participants.js";
 import { VERIFICATION_CODE_FIELD } from "../../../../../../frontend/certificate-studio/system-fields.js";
@@ -146,10 +148,46 @@ export class PgCertificateStudioRepository {
     return rows[0];
   }
 
-  async saveTemplate(id, input, actor) {
+  async ownsAssistantDraft(id, actorId) {
+    const { rowCount } = await this.pool.query(`
+      SELECT 1 FROM certificate_studio_templates t WHERE id=$1 AND created_by=$2 AND t.status='archived'
+        AND is_demo AND EXISTS (SELECT 1 FROM audit_logs a WHERE a.entity_id=t.id::text AND a.user_id=$2
+          AND a.action='alumni_ai_template_verified')`, [id, actorId]);
+    return Boolean(rowCount);
+  }
+
+  async saveTemplate(id, input, actor, confirmed = null) {
     return this.transaction(async (client) => {
       let revision = 1;
-      if (id) {
+      if (confirmed) {
+        await assertFarolActor(client, actor.id, "admin", confirmed.isCurrent);
+        const { rows: [current] } = await client.query(`
+          SELECT created_by,status,is_demo,current_revision FROM certificate_studio_templates WHERE id=$1 FOR UPDATE`, [confirmed.id]);
+        if (current) {
+          if (current.created_by !== actor.id || current.status !== "archived" || !current.is_demo) {
+            throw new ConflictError("El borrador de plantilla ya no está autorizado.");
+          }
+          const { rows: [receipt] } = await client.query(`
+            SELECT 1 FROM audit_logs WHERE user_id=$1 AND entity_id=$2
+              AND action='alumni_ai_template_verified' AND details=$3`, [actor.id, confirmed.id, confirmed.operationId]);
+          if (receipt) {
+            const saved = await this.getTemplate(confirmed.id, null, client);
+            if (saved.revision === input.revision + 1 && saved.name === input.name && isDeepStrictEqual(saved.document, input.document)) return saved;
+            throw new ConflictError("La plantilla cambió después de la operación confirmada.");
+          }
+          const owned = await client.query(`
+            SELECT 1 FROM audit_logs WHERE user_id=$1 AND entity_id=$2 AND action='alumni_ai_template_verified'`,
+          [actor.id, confirmed.id]);
+          if (!id || !owned.rowCount || current.current_revision !== input.revision) throw new ConflictError("La plantilla cambió.");
+          revision = input.revision + 1;
+        } else {
+          if (id) throw new NotFoundError("Plantilla no encontrada.");
+          await client.query(`
+            INSERT INTO certificate_studio_templates (id,name,category,is_demo,created_by,status,archived_at)
+            VALUES ($1,$2,$3,true,$4,'archived',now())`, [confirmed.id, input.name, input.category, actor.id]);
+          id = confirmed.id;
+        }
+      } else if (id) {
         const { rows } = await client.query(
           "SELECT current_revision FROM certificate_studio_templates WHERE id = $1 FOR UPDATE",
           [id],
@@ -174,8 +212,8 @@ export class PgCertificateStudioRepository {
       ])];
       const matching = await client.query(
         `SELECT count(*)::int AS count, coalesce(sum(octet_length(content)), 0)::int AS bytes
-         FROM certificate_studio_assets WHERE id = ANY($1::uuid[])`,
-        [assets],
+         FROM certificate_studio_assets WHERE id = ANY($1::uuid[]) AND (NOT $2::boolean OR archived_at IS NULL)`,
+        [assets, Boolean(confirmed)],
       );
       if (matching.rows[0].count !== assets.length) throw new AppError("La plantilla usa recursos inexistentes.");
       if (matching.rows[0].bytes > 16 * 1024 * 1024) throw new AppError("Los recursos de una plantilla no pueden sumar más de 16 MB.");
@@ -203,7 +241,14 @@ export class PgCertificateStudioRepository {
         [id, input.name, input.category ?? null, input.isDemo ?? null, revision],
       );
       await this.record(client, actor, "certificate_template", id, revision === 1 ? "create" : "update", { revision });
-      return this.getTemplate(id, revision, client);
+      const saved = await this.getTemplate(id, revision, client);
+      if (confirmed) {
+        if (!confirmed.isCurrent() || saved.status !== "archived" || !saved.isDemo || saved.name !== input.name
+            || !isDeepStrictEqual(saved.document, input.document)) throw new ConflictError("No se pudo verificar el borrador de plantilla.");
+        await this.audit.create({ userId: actor.id, userEmail: actor.email, userRole: "admin", entityType: "certificate_template",
+          entityId: id, action: "alumni_ai_template_verified", details: confirmed.operationId }, client);
+      }
+      return saved;
     });
   }
 
@@ -294,15 +339,24 @@ export class PgCertificateStudioRepository {
     return rows;
   }
 
-  async saveAsset(input, content, meta, actor) {
+  async saveAsset(input, content, meta, actor, confirmed) {
     return this.transaction(async (client) => {
+      if (confirmed) await assertFarolActor(client, actor.id, "admin", confirmed.isCurrent);
       const { rows: [asset] } = await client.query(
-        `INSERT INTO certificate_studio_assets (name, kind, mime_type, content, width, height, byte_size, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `INSERT INTO certificate_studio_assets (name, kind, mime_type, content, width, height, byte_size, created_by, id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, coalesce($9::uuid, gen_random_uuid())) ON CONFLICT (id) DO NOTHING
          RETURNING id, name, kind, mime_type AS "mimeType", width, height, byte_size AS "byteSize", created_at AS "createdAt"`,
-        [input.name, input.kind, meta.mime, content, meta.width, meta.height, content.length, actor.id],
+        [input.name, input.kind, meta.mime, content, meta.width, meta.height, content.length, actor.id, confirmed?.id ?? null],
       );
-      await this.record(client, actor, "certificate_asset", asset.id, "create", { kind: asset.kind, mime: meta.mime });
+      if (!asset) {
+        const { rows: [existing] } = await client.query(`SELECT id,name,kind,mime_type AS "mimeType",width,height,
+          byte_size AS "byteSize",created_at AS "createdAt" FROM certificate_studio_assets
+          WHERE id=$1 AND created_by=$2 AND kind=$3 AND content=$4`, [confirmed?.id, actor.id, input.kind, content]);
+        if (!existing) throw new ConflictError("El fondo existente no coincide con la propuesta.");
+        return { ...existing, usageCount: 0 };
+      }
+      await this.record(client, actor, "certificate_asset", asset.id, "create", { kind: asset.kind, mime: meta.mime,
+        ...(confirmed ? { provenance: confirmed.provenance } : {}) });
       return { ...asset, usageCount: 0 };
     });
   }

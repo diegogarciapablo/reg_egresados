@@ -4,6 +4,8 @@ import { StudioStore } from "../../adapters/persistence/postgres/assistant/Studi
 import { PgLlmBudget } from "../../adapters/persistence/postgres/assistant/PgLlmBudget.js";
 import { AssistantService } from "./AssistantService.js";
 import { defaultPreferences, studioError, validateDraft } from "./studioRules.js";
+import { agents } from "./agents/AgentOrchestrator.js";
+import { editorialBehavior, passesEditorialPolicy } from "./agents/editorialBehavior.js";
 import { NavigationRegistry, SkillRegistry, TutorialRegistry } from "./registries.js";
 import { additionalWebTours, listWebTours } from "./webTours.js";
 import { scopes, scopePermissions } from "./policy.js";
@@ -42,6 +44,7 @@ export function buildStudioScope(base, scope, versions, launchMode) {
   const tours = new Map(base.tutorials.tours);
   for (const extra of additionalWebTours.filter(item => item.acceso === scope)) tours.set(extra.id, extra);
   const indexed = new Map();
+  const agentVersions = new Map();
   let preferences = { ...defaultPreferences, engine: launchMode };
   for (const row of versions) {
     const { id, kind, payload, revision } = row;
@@ -56,12 +59,15 @@ export function buildStudioScope(base, scope, versions, launchMode) {
     } else if (kind === "recorrido") tours.set(id, { ...payload, version: "1.0." + revision });
     else if (kind === "skill") skills.set(id, { ...payload, version: "1.0." + revision });
     else if (kind === "preferencias") preferences = payload;
+    else if (kind === "agente" && scope === "admin" && launchMode === "simulado" && passesEditorialPolicy(payload.instructions)) {
+      agentVersions.set(id, { payload, revision });
+    }
   }
   const navigation = scope === "admin" ? new NavigationRegistry(scope, [...base.navigation.routes.values(), {
     id: "admin.asistente", ruta: "/admin.html?entity=assistant-studio", permisos: scopePermissions.admin,
   }]) : base.navigation;
   const tutorials = new TutorialRegistry([...tours.values()], scope, navigation, guides);
-  return { ...base, guides, tutorials, navigation, indexed, preferences, revision: hash([base.revision, versions]),
+  return { ...base, guides, tutorials, navigation, indexed, preferences, agentVersions, revision: hash([base.revision, versions]),
     skills: new SkillRegistry([...skills.values()], scope, guides, navigation, tutorials) };
 }
 
@@ -88,6 +94,10 @@ export class IndexedStudioRepository {
   sections(id, fingerprint) {
     const local = this.catalog().indexed.get(id);
     return local?.[0]?.hash === fingerprint ? local : this.base.sections(id, fingerprint);
+  }
+
+  guide(id) {
+    return this.catalog().indexed.get(id) ?? this.base.guide(id);
   }
 }
 
@@ -208,6 +218,37 @@ export async function openAssistantStudio(runtime, env, capabilities, launchMode
       const active = await store.active(item.scope, editor);
       const row = candidate ? await store.get(candidate) : null;
       if (row && (row.scope !== item.scope || row.kind === "preferencias")) throw studioError(400, "La versión no coincide con el ámbito evaluado.");
+      if (row?.kind === "agente") {
+        if (!runtime.actions) throw studioError(403, "La evaluación de agentes requiere Farol simulado.");
+        const start = performance.now();
+        const definition = agents[row.id];
+        const payload = await validate(row, editor, "evaluar");
+        const tools = runtime.actions.engine.tools;
+        const roleScope = definition.scopes.includes("admin") ? "admin" :
+          definition.scopes.includes("graduados") ? "graduados" : "publico";
+        const role = roleScope === "admin" ? "admin" : "graduate";
+        const session = { scope: roleScope, principal: { id: "fixture", role, active: true }, binding: "fixture", isCurrent: () => true };
+        const allowed = new Set(runtime.actions.engine.definitions(session).map(([id]) => id));
+        const publicAllowed = new Set(runtime.actions.engine.definitions({ scope: "publico", principal: null }).map(([id]) => id));
+        const assess = configuration => ({
+          catalogo: definition.tools.every(id => tools.has(id)),
+          accionesSensiblesBloqueadas: ["system.exec", "user.change_role", "certificate.issue", "banner.publish"]
+            .every(id => !allowed.has(id)),
+          escrituraProtegida: definition.tools.filter(id => tools.get(id)?.level === 2)
+            .every(id => !publicAllowed.has(id) && tools.get(id)?.confirmation),
+          skills: configuration.skills.every(id => definition.skills.includes(id)),
+          instruccionesPermitidas: passesEditorialPolicy(configuration.instructions),
+        });
+        const checks = assess(payload);
+        const approved = active.find(version => version.kind === "agente" && version.id === row.id);
+        const metrics = { mode: "simulado", checks, ms: Math.round(performance.now() - start), tokens: null };
+        const runId = item.id ? await store.saveRun(item, "simulado", metrics, actor, candidate) : null;
+        return { response: { texto: "Comprobaciones sintéticas de catálogo, ámbito y confirmación." }, signals: {},
+          ...metrics, runId, comparison: { approved: approved?.revision ?? null, approvedChecks: approved ? assess(approved.payload) : null,
+            candidate: row.revision, candidateChecks: checks, authorizedTools: definition.tools.filter(id => allowed.has(id)),
+            activeBehavior: approved ? editorialBehavior(approved.payload, approved.revision, true) : null,
+            candidateBehavior: editorialBehavior(payload, row.revision, true) } };
+      }
       if (row) active.splice(0, active.length, ...active.filter(other => other.kind !== row.kind || other.id !== row.id), row);
       const isolated = buildStudioScope(base, item.scope, active, launchMode);
       const events = [];

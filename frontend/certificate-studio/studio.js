@@ -4,6 +4,7 @@ import { mountGallery } from "./gallery.js";
 import { mountMediaLibrary } from "./media-library.js";
 import { mountImport } from "./import.js";
 import { mountGenerate, mountHistory } from "./issuance.js";
+import { studioRequest } from "./api.js";
 
 const tabs = [
   ["dashboard", "Centro de control", "shieldCheck"],
@@ -210,5 +211,12 @@ export function mountStudio(root) {
     return mountHistory(panels.get("history").panel, state.batchId, announce);
   }
 
-  select("dashboard");
+  const draft = new URLSearchParams(location.search).get("templateDraft");
+  if (/^[a-f0-9-]{36}$/i.test(draft ?? "")) {
+    studioRequest("/templates/" + encodeURIComponent(draft)).then(template => {
+      setTemplate(template);
+      state.editorVersionToken += 1;
+      select("editor", { focus: true });
+    }).catch(error => { select("dashboard"); announce(error.message, true); });
+  } else select("dashboard");
 }

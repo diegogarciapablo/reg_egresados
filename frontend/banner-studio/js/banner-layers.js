@@ -1165,6 +1165,9 @@ function applyStructuralHtmlLayers(slide, banner, options) {
     if (positioned) {
       if(res.alignmentCustomized) el.dataset.layerAlign = res.textAlign;
       if (res.sizeCustomized) el.setAttribute('data-layer-sized','');
+      if (!res.sizeCustomized && id.startsWith("titleLine") && banner.id?.startsWith("farol-ai-")) {
+        el.style.setProperty("--layer-font", String(res.fontScale));
+      }
     }
     if (activeInteractive && res.effectiveVisible) {
       el.classList.toggle('is-selected', id === selectedLayerId);

@@ -815,12 +815,6 @@ function initPasswordToggles(root = document) {
 document.addEventListener("DOMContentLoaded", () => {
   initPasswordToggles();
   if (window === window.top && location.hostname === "127.0.0.1" && ["8081", "8091", "8092"].includes(location.port)) {
-    const original = location.port === "8081";
-    const scopeNote = el("div", {
-      class: "assistant-environment-note" + (original ? "" : " assistant-environment-note--lab"),
-      text: original ? "Datos originales · asistente documental local" : "Laboratorio de Alumni AI · perfiles y cuentas ficticios",
-    });
-    document.getElementById("topbar")?.after(scopeNote);
     import("/js/assistant.js").then(({ mountAssistant }) => mountAssistant(api.assistant)).catch(() => {});
   }
 });

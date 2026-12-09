@@ -59,7 +59,15 @@ export function draftForm({ kind, item, scope, catalog, save, validate, message,
     { readOnly: Boolean(item?.id) || kind === "preferencias" });
   let value;
   let preview;
-  if (kind === "guia") {
+  if (kind === "agente") {
+    const instructions = input("Instrucciones propuestas", model.instructions ?? "", { rows: 5 });
+    const preferred = input("Modelo preferido (proveedor/modelo)", model.preferredModel ?? "", { required: false });
+    const alternatives = input("Modelos alternativos separados por coma", model.alternatives?.join(", "), { required: false });
+    const skills = input("Skills autorizadas separadas por coma", model.skills?.join(", "), { required: false });
+    value = () => ({ instructions: instructions(), ...(preferred().trim() ? { preferredModel: preferred().trim() } : {}),
+      alternatives: split(alternatives()), skills: split(skills()) });
+    preview = () => markdownPreview(instructions());
+  } else if (kind === "guia") {
     const title = input("Título", model.title);
     const module = input("Módulo", model.module ?? modules[0], { values: modules });
     const destination = input("Destino autorizado", model.destination ?? destinations[0]?.[0], { values: destinations });

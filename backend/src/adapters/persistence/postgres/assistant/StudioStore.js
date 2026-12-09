@@ -120,6 +120,11 @@ export class StudioStore {
       "WHERE c.scope=$1 ORDER BY c.created_at DESC LIMIT 120", [scope]);
   }
 
+  latestRuns() {
+    return rows(this.pool, "SELECT created_at,actual_mode,candidate,checks,elapsed_ms,estimated_tokens " +
+      "FROM assistant_studio.runs ORDER BY created_at DESC LIMIT 12");
+  }
+
   saveCase(item, actor) {
     return this.transaction(async db => {
       const id = randomUUID();

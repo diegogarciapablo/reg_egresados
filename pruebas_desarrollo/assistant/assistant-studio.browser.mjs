@@ -12,7 +12,7 @@ const binary = [process.env.ASSISTANT_BROWSER_EXECUTABLE, chromium.executablePat
 assert(binary, "Instala Chromium o indica su ejecutable.");
 const origin = "http://127.0.0.1:8091";
 const lab = origin + "/api/asistente";
-const captures = path.join(root, "documentacion/capturas/red-alumni-ai-fases-6-7-8");
+const captures = path.resolve(root, process.env.ASSISTANT_BROWSER_CAPTURES ?? "documentacion/capturas/red-alumni-ai-fases-6-7-8");
 mkdirSync(captures, { recursive: true });
 const browser = await chromium.launch({ executablePath: binary, headless: true });
 const capture = (page, name) => page.screenshot({ path: path.join(captures, name + ".png"), animations: "disabled" });

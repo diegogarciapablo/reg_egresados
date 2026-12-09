@@ -11,12 +11,13 @@ export function makeAuthController({
   resetPassword,
   userRepository,
   startSession = (req, userId) => { req.session.userId = userId; },
+  endSession = req => { req.session = null; },
 }) {
   return {
     async register(req, res, next) {
       try {
         const result = await registerUser(req.validatedBody);
-        startSession(req, result.user.id);
+        await startSession(req, result.user.id);
         res.status(201).json(result);
       } catch (err) {
         next(err);
@@ -26,16 +27,18 @@ export function makeAuthController({
     async login(req, res, next) {
       try {
         const user = await loginUser(req.validatedBody);
-        startSession(req, user.id);
+        await startSession(req, user.id);
         res.json({ user });
       } catch (err) {
         next(err);
       }
     },
 
-    async logout(req, res) {
-      req.session = null;
-      res.status(204).end();
+    async logout(req, res, next) {
+      try {
+        await endSession(req);
+        res.status(204).end();
+      } catch (error) { next(error); }
     },
 
     async me(req, res, next) {
