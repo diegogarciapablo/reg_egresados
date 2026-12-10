@@ -13,6 +13,7 @@ import { Carousel } from "./carousel.js";
       }
 
       document.documentElement.toggleAttribute("data-static-editor", Boolean(options.interactiveLayers));
+      document.documentElement.toggleAttribute("data-assistant-preview", Boolean(options.assistantPreview));
       const hero = document.querySelector("#preview-hero");
       const backdrops = document.querySelector("#preview-fondos");
 

@@ -230,7 +230,7 @@ export async function mountGenerate(panel, state, announce, openHistory, onSelec
             <span class="cs-preview-studio-title">${icon("eye", 14)} Vista previa con datos reales</span>
             <span class="cs-preview-studio-badge" data-preview-who>Individual</span>
           </div>
-          <div class="cs-live-preview-stage" data-preview-stage></div>
+          <div class="cs-live-preview-stage" data-preview-stage data-tour-id="excel.previa"></div>
           <p class="cs-preview-studio-note">El PDF conserva los elementos vectoriales. La exportación PNG se rasteriza a 300 DPI.</p>
         </div>
       </div>

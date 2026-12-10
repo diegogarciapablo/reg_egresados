@@ -1,0 +1,524 @@
+{
+  "version": "1.0.0",
+  "acceso": "publico",
+  "skills": [
+    {
+      "id": "publico.navegacion",
+      "nombre": "Navegación",
+      "descripcion": "Ofrece enlaces a pantallas públicas verificadas.",
+      "version": "1.0.0",
+      "intenciones": [
+        "navegacion"
+      ],
+      "modulos": [
+        "portada",
+        "cuenta"
+      ],
+      "acceso": "publico",
+      "permisos": [
+        "visitante"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "pub-portada",
+        "pub-iniciar-sesion",
+        "pub-registro"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Dónde entro a mi cuenta?",
+          "respuesta": "Abre Iniciar sesión y usa Ingresar al sistema.",
+          "referencias": [
+            "pub-iniciar-sesion"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.portada"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.login"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.registro"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Dónde entro a mi cuenta?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "publico.comunicacion",
+      "nombre": "Comunicación y adaptación",
+      "descripcion": "Ajusta el grado de detalle conservando hechos, citas y permisos.",
+      "version": "1.0.0",
+      "intenciones": [
+        "informativa",
+        "aclarar"
+      ],
+      "modulos": [
+        "portada",
+        "verificacion"
+      ],
+      "acceso": "publico",
+      "permisos": [
+        "visitante"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "pub-portada",
+        "pub-verificar-certificado"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "Explícame el QR como a principiante.",
+          "respuesta": "Es el dibujo cuadrado del certificado. Abre su enlace con la cámara para consultar el estado.",
+          "referencias": [
+            "pub-verificar-certificado"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.portada"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.verificacion"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "Explícame el QR como a principiante.",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "publico.directorio",
+      "nombre": "Directorio",
+      "descripcion": "Ayuda a encontrar perfiles públicos con filtros.",
+      "version": "1.0.0",
+      "intenciones": [
+        "informativa",
+        "navegacion"
+      ],
+      "modulos": [
+        "directorio"
+      ],
+      "acceso": "publico",
+      "permisos": [
+        "visitante"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "pub-directorio",
+        "pub-perfil"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Cómo filtro por promoción?",
+          "respuesta": "Usa Año desde y Año hasta en Directorio y pulsa Buscar.",
+          "referencias": [
+            "pub-directorio"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.directorio"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Cómo filtro por promoción?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "publico.comunidad",
+      "nombre": "Comunidad",
+      "descripcion": "Orienta sobre lectura del foro y las propuestas, y sobre el Buzón.",
+      "version": "1.0.0",
+      "intenciones": [
+        "informativa",
+        "navegacion"
+      ],
+      "modulos": [
+        "comunidad"
+      ],
+      "acceso": "publico",
+      "permisos": [
+        "visitante"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "pub-propuestas",
+        "pub-foro",
+        "pub-buzon"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Dónde leo soluciones técnicas?",
+          "respuesta": "En Foro de ayuda técnica abre una consulta y revisa las respuestas.",
+          "referencias": [
+            "pub-foro"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.propuestas"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.foro"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.buzon"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Dónde leo soluciones técnicas?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "publico.radiografia",
+      "nombre": "Radiografía Laboral",
+      "descripcion": "Explica los indicadores y la falta de muestra.",
+      "version": "1.0.0",
+      "intenciones": [
+        "informativa",
+        "navegacion"
+      ],
+      "modulos": [
+        "radiografia"
+      ],
+      "acceso": "publico",
+      "permisos": [
+        "visitante"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "pub-radiografia"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Por qué aparece muestra insuficiente?",
+          "respuesta": "La pantalla reserva indicadores si la muestra es insuficiente. Comprueba el estado en Radiografía laboral.",
+          "referencias": [
+            "pub-radiografia"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.radiografia"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Por qué aparece muestra insuficiente?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "publico.posgrados",
+      "nombre": "Posgrados",
+      "descripcion": "Guía la búsqueda y los enlaces de las fichas de oferta.",
+      "version": "1.0.0",
+      "intenciones": [
+        "informativa",
+        "navegacion"
+      ],
+      "modulos": [
+        "posgrados"
+      ],
+      "acceso": "publico",
+      "permisos": [
+        "visitante"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "pub-posgrados"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Dónde se hace el pre-registro?",
+          "respuesta": "Abre el detalle del programa y pulsa Pre-registro en Línea si está publicado.",
+          "referencias": [
+            "pub-posgrados"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.posgrados"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Dónde se hace el pre-registro?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "publico.verificacion",
+      "nombre": "Verificación de certificados",
+      "descripcion": "Orienta hacia el verificador e interpreta sus estados.",
+      "version": "1.0.0",
+      "intenciones": [
+        "informativa",
+        "navegacion",
+        "tecnica"
+      ],
+      "modulos": [
+        "verificacion"
+      ],
+      "acceso": "publico",
+      "permisos": [
+        "visitante"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "pub-verificar-certificado",
+        "err-publico-verificacion"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿El folio sirve como código?",
+          "respuesta": "El verificador pide el código UAJ. También puedes escanear el QR del documento.",
+          "referencias": [
+            "pub-verificar-certificado"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.verificacion"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿El folio sirve como código?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "publico.errores",
+      "nombre": "Solución de errores públicos",
+      "descripcion": "Guía la resolución de fallos públicos con orientación curada.",
+      "version": "1.0.0",
+      "intenciones": [
+        "tecnica"
+      ],
+      "modulos": [
+        "cuenta",
+        "verificacion"
+      ],
+      "acceso": "publico",
+      "permisos": [
+        "visitante"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "err-publico-acceso",
+        "err-publico-verificacion"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "El enlace de recuperación ya no abre.",
+          "respuesta": "Solicita otro enlace en Recuperar contraseña y usa el correo que registraste.",
+          "referencias": [
+            "err-publico-acceso"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.login"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.recuperacion"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "publico.verificacion"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "El enlace de recuperación ya no abre.",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    }
+  ]
+}

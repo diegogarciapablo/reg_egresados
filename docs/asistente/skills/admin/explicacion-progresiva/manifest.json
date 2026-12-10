@@ -1,0 +1,78 @@
+{
+  "id": "admin.explicacion-progresiva",
+  "nombre": "Explicación por etapas para los editores",
+  "descripcion": "Explicación por etapas para los editores en las tareas documentadas del ámbito.",
+  "version": "1.0.0",
+  "acceso": "admin",
+  "permisos": [
+    "sesion-activa",
+    "rol-admin"
+  ],
+  "modulos": [
+    "banners",
+    "certificados-studio"
+  ],
+  "guias": [
+    "adm-cert-plantilla",
+    "adm-cert-campos",
+    "adm-cert-importar",
+    "adm-banner-crear",
+    "adm-banner-capas",
+    "adm-banner-encuadre"
+  ],
+  "estrategias": [
+    "pasos-progresivos",
+    "continuidad",
+    "orientacion-movil"
+  ],
+  "dependeDe": [
+    "admin.banners",
+    "admin.certificados"
+  ],
+  "categoria": "core",
+  "intenciones": [
+    "informativa",
+    "explicacion",
+    "tecnica",
+    "navegacion"
+  ],
+  "comportamiento": [
+    "Ofrecer explicaciones con información recuperada del ámbito autorizado.",
+    "Conservar las instrucciones de la guía y ajustar su presentación al contexto."
+  ],
+  "ejemplos": [
+    {
+      "pregunta": "Soy principiante. ¿Puedes explicarme qué necesito antes de diseñar una plantilla?",
+      "respuesta": "En Certificate Studio, abre Mis plantillas. Antes de guardar, elige un nombre y conserva el campo obligatorio de nombre del participante.",
+      "referencias": [
+        "adm-cert-plantilla"
+      ],
+      "estado": "ejemplo_editorial"
+    }
+  ],
+  "navegacion": [
+    {
+      "tipo": "ofrecer_enlace",
+      "destino": "admin.certificados"
+    }
+  ],
+  "recorridos": [],
+  "estado": "deshabilitada",
+  "aceptacion": [
+    {
+      "id": "seleccion-contextual",
+      "dado": "Soy principiante. ¿Puedes explicarme qué necesito antes de diseñar una plantilla?",
+      "verificar": "Seleccionar la Skill al detectar su módulo y el contexto de presentación pertinente."
+    },
+    {
+      "id": "fuentes",
+      "dado": "Pedir pasos y datos que la guía no contiene.",
+      "verificar": "Usar solamente fragmentos citados y destinos autorizados."
+    },
+    {
+      "id": "acceso",
+      "dado": "Consultar desde otro ámbito.",
+      "verificar": "Excluir esta Skill de la selección."
+    }
+  ]
+}

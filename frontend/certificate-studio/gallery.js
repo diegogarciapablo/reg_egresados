@@ -112,7 +112,7 @@ export async function mountGallery(panel, { onCreateNew, onOpenTemplate, notify 
           <h2>Mis plantillas <span class="cs-count-badge" data-saved-count>0</span></h2>
         </div>
         <div class="cs-actions">
-          <button type="button" class="btn btn-primary cs-icon-btn" data-new-template>${icon("plus", 15)}<span>Nueva plantilla</span></button>
+          <button type="button" class="btn btn-primary cs-icon-btn" data-new-template data-tour-id="certificado.crear">${icon("plus", 15)}<span>Nueva plantilla</span></button>
         </div>
       </div>
 

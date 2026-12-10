@@ -1,0 +1,417 @@
+{
+  "version": "1.0.0",
+  "acceso": "admin",
+  "skills": [
+    {
+      "id": "admin.gestion",
+      "nombre": "Gestión administrativa",
+      "descripcion": "Orienta por las entradas del panel y los permisos vigentes.",
+      "version": "1.0.0",
+      "intenciones": [
+        "administrativa",
+        "navegacion",
+        "informativa"
+      ],
+      "modulos": [
+        "gestion",
+        "usuarios",
+        "perfiles",
+        "catalogos",
+        "registros",
+        "comentarios",
+        "posgrados",
+        "comunidad",
+        "notificaciones",
+        "auditoria"
+      ],
+      "acceso": "admin",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "adm-navegacion",
+        "adm-usuarios",
+        "adm-moderar-ficha",
+        "adm-perfiles-editar",
+        "adm-tecnologias",
+        "adm-habilidades-personales",
+        "adm-proyectos",
+        "adm-experiencias",
+        "adm-adjuntos",
+        "adm-cartas",
+        "adm-comentarios",
+        "adm-notificaciones",
+        "adm-auditoria",
+        "adm-posgrados-programa",
+        "adm-posgrados-imagenes",
+        "adm-posgrados-avisar",
+        "adm-comunidad-triaje",
+        "adm-comunidad-propuesta"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Dónde reviso una ficha pendiente?",
+          "respuesta": "Abre Gestión, entra a Perfiles y usa Revisar Ficha en la fila que corresponde.",
+          "referencias": [
+            "adm-moderar-ficha"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.usuarios"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.perfiles"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.tecnologias"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.habilidades"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.proyectos"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.experiencias"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.adjuntos"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.cartas"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.comentarios"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.notificaciones"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.auditoria"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.posgrados"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.comunidad"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Dónde reviso una ficha pendiente?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "admin.banners",
+      "nombre": "Banner Studio",
+      "descripcion": "Guía creación, publicación, biblioteca, conversión, encuadres y capas.",
+      "version": "1.0.0",
+      "intenciones": [
+        "administrativa",
+        "informativa",
+        "tutorial",
+        "tecnica"
+      ],
+      "modulos": [
+        "banners"
+      ],
+      "acceso": "admin",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "adm-banner-crear",
+        "adm-banner-encuadre",
+        "adm-banner-capas",
+        "adm-banner-listado",
+        "adm-banner-media",
+        "adm-banner-conversor",
+        "adm-banner-carrusel",
+        "err-adm-banner-version"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Cómo practico sin publicar el banner?",
+          "respuesta": "En Revisión y publicación, usa Guardar como inactivo cuando estés autorizado a guardar el borrador.",
+          "referencias": [
+            "adm-banner-crear"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.banners"
+        }
+      ],
+      "recorridos": [
+        "tour-banner"
+      ],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Cómo practico sin publicar el banner?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "admin.certificados",
+      "nombre": "Certificate Studio",
+      "descripcion": "Orienta en plantillas, biblioteca, campos e importación, emisión e historial.",
+      "version": "1.0.0",
+      "intenciones": [
+        "administrativa",
+        "informativa",
+        "tutorial",
+        "tecnica"
+      ],
+      "modulos": [
+        "certificados-studio"
+      ],
+      "acceso": "admin",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "adm-cert-galeria",
+        "adm-cert-plantilla",
+        "adm-cert-campos",
+        "adm-cert-capas",
+        "adm-cert-media",
+        "adm-cert-importar",
+        "adm-cert-emision-individual",
+        "adm-cert-emision-lote",
+        "adm-cert-historial",
+        "adm-cert-revocar",
+        "err-adm-cert-carga",
+        "err-adm-cert-legibilidad"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Cómo descargo un lote ya emitido?",
+          "respuesta": "En Historial, abre el lote y pulsa Descargar ZIP si está disponible.",
+          "referencias": [
+            "adm-cert-historial"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.certificados"
+        }
+      ],
+      "recorridos": [
+        "tour-cert-plantilla",
+        "tour-cert-excel"
+      ],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Cómo descargo un lote ya emitido?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "admin.errores",
+      "nombre": "Solución de errores de Gestión",
+      "descripcion": "Distingue validaciones y conflictos de los estudios.",
+      "version": "1.0.0",
+      "intenciones": [
+        "tecnica"
+      ],
+      "modulos": [
+        "banners",
+        "certificados-studio"
+      ],
+      "acceso": "admin",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "err-adm-banner-version",
+        "err-adm-cert-carga",
+        "err-adm-cert-legibilidad"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "El Excel me marca duplicados.",
+          "respuesta": "Abre Duplicados, revisa las filas y corrige o desmarca las que no correspondan. Revalida antes de confirmar.",
+          "referencias": [
+            "err-adm-cert-carga"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.banners"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "admin.certificados"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "El Excel me marca duplicados.",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "admin.aprendizaje",
+      "nombre": "Aprendizaje supervisado",
+      "descripcion": "Explica cómo preparar una propuesta de documentación a partir de una laguna.",
+      "version": "1.0.0",
+      "intenciones": [
+        "informativa",
+        "administrativa",
+        "fuera_alcance"
+      ],
+      "modulos": [
+        "gestion"
+      ],
+      "acceso": "admin",
+      "permisos": [
+        "sesion-activa",
+        "rol-admin"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación.",
+        "Explicar el flujo diseñado. El asistente carece de capacidad de registrar, aprobar o publicar conocimiento por conversación."
+      ],
+      "guias": [
+        "adm-navegacion",
+        "adm-auditoria"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Cómo convierto una duda frecuente en una guía?",
+          "respuesta": "El proceso diseñado usa una descripción desidentificada para preparar una guía. La guía requiere evidencia y aprobación antes de indexarse. El canal oficial está pendiente de confirmación.",
+          "referencias": [
+            "@aprendizaje"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Cómo convierto una duda frecuente en una guía?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    }
+  ]
+}

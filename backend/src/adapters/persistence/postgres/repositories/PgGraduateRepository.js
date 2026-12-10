@@ -73,12 +73,14 @@ const UPDATABLE_FIELDS = {
 };
 
 export class PgGraduateRepository extends GraduateRepository {
-  constructor(pool) {
+  constructor(pool, { transactionClient = null } = {}) {
     super();
-    this.pool = pool;
+    this.pool = transactionClient ?? pool;
+    this.transactionClient = transactionClient;
   }
 
   async _withTransaction(callback) {
+    if (this.transactionClient) return callback(this.transactionClient);
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
@@ -407,11 +409,7 @@ export class PgGraduateRepository extends GraduateRepository {
       await client.query("DELETE FROM projects WHERE graduate_id = $1", [graduateId]);
       let order = 0;
       for (const project of projects) {
-        await client.query(
-          `INSERT INTO projects (graduate_id, title, description, url, repository_url, display_order)
-           VALUES ($1, $2, $3, $4, $5, $6)`,
-          [graduateId, project.title, project.description ?? null, project.url ?? null, project.repositoryUrl ?? null, order]
-        );
+        await this.insertProject(client, graduateId, project, order);
         order += 1;
       }
       await client.query(
@@ -422,12 +420,39 @@ export class PgGraduateRepository extends GraduateRepository {
     });
   }
 
+  async insertProject(client, graduateId, project, order) {
+    await client.query(
+      `INSERT INTO projects (graduate_id,title,description,url,repository_url,display_order)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [graduateId, project.title, project.description ?? null, project.url ?? null, project.repositoryUrl ?? null, order]);
+  }
+
+  async appendProject(graduateId, project) {
+    return this._withTransaction(async client => {
+      const { rows: [{ order }] } = await client.query(
+        "SELECT coalesce(max(display_order)+1,0) AS \"order\" FROM projects WHERE graduate_id=$1", [graduateId]);
+      await this.insertProject(client, graduateId, project, order);
+    });
+  }
+
   async setExperiences(graduateId, experiences) {
     return this._withTransaction(async (client) => {
       await client.query("DELETE FROM experiences WHERE graduate_id = $1", [graduateId]);
       let order = 0;
       for (const exp of experiences) {
-        await client.query(
+        await this.insertExperience(client, graduateId, exp, order);
+        order += 1;
+      }
+      await client.query(
+        "UPDATE graduates SET visibility = 'private', moderation_status = 'draft', updated_at = NOW() WHERE id = $1",
+        [graduateId]
+      );
+      return experiences;
+    });
+  }
+
+  async insertExperience(client, graduateId, exp, order) {
+    await client.query(
           `INSERT INTO experiences (graduate_id, position, organization, category, start_date, end_date, date_format, is_current, description, display_order, it_relation, non_it_reason)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
           [
@@ -444,14 +469,14 @@ export class PgGraduateRepository extends GraduateRepository {
             exp.itRelation || exp.it_relation || "software_it",
             exp.nonItReason || exp.non_it_reason || null,
           ]
-        );
-        order += 1;
-      }
-      await client.query(
-        "UPDATE graduates SET visibility = 'private', moderation_status = 'draft', updated_at = NOW() WHERE id = $1",
-        [graduateId]
-      );
-      return experiences;
+    );
+  }
+
+  async appendExperience(graduateId, experience) {
+    return this._withTransaction(async client => {
+      const { rows: [{ order }] } = await client.query(
+        "SELECT coalesce(max(display_order)+1,0) AS \"order\" FROM experiences WHERE graduate_id=$1", [graduateId]);
+      await this.insertExperience(client, graduateId, experience, order);
     });
   }
 
@@ -460,21 +485,7 @@ export class PgGraduateRepository extends GraduateRepository {
       await client.query("DELETE FROM certificates WHERE graduate_id = $1", [graduateId]);
       let order = 0;
       for (const cert of certificates) {
-        await client.query(
-          `INSERT INTO certificates (graduate_id, title, formation_type, issuer, issue_date, credential_url, file_url, file_name, display_order)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-          [
-            graduateId,
-            cert.title,
-            cert.formationType || "courses",
-            cert.issuer ?? null,
-            cert.issueDate ?? null,
-            cert.credentialUrl ?? null,
-            cert.fileUrl ?? null,
-            cert.fileName ?? null,
-            order,
-          ]
-        );
+        await this.insertCertificate(client, graduateId, cert, order);
         order += 1;
       }
       await client.query(
@@ -482,6 +493,22 @@ export class PgGraduateRepository extends GraduateRepository {
         [graduateId]
       );
       return certificates;
+    });
+  }
+
+  async insertCertificate(client, graduateId, cert, order) {
+    await client.query(
+      `INSERT INTO certificates (graduate_id,title,formation_type,issuer,issue_date,credential_url,file_url,file_name,display_order)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [graduateId, cert.title, cert.formationType || "courses", cert.issuer ?? null, cert.issueDate ?? null,
+        cert.credentialUrl ?? null, cert.fileUrl ?? null, cert.fileName ?? null, order]);
+  }
+
+  async appendCertificate(graduateId, cert) {
+    return this._withTransaction(async client => {
+      const { rows: [{ order }] } = await client.query(
+        "SELECT coalesce(max(display_order)+1,0) AS \"order\" FROM certificates WHERE graduate_id=$1", [graduateId]);
+      await this.insertCertificate(client, graduateId, cert, order);
     });
   }
 
@@ -502,6 +529,17 @@ export class PgGraduateRepository extends GraduateRepository {
         [graduateId]
       );
       return languages;
+    });
+  }
+
+  async appendLanguage(graduateId, language) {
+    return this._withTransaction(async client => {
+      const { rowCount } = await client.query(`
+        INSERT INTO graduate_languages (graduate_id, language_id, level, display_order)
+        SELECT $1,l.id,$3,coalesce((SELECT max(display_order)+1 FROM graduate_languages WHERE graduate_id=$1),0)
+        FROM languages l WHERE l.id=$2 AND l.is_active ON CONFLICT (graduate_id,language_id) DO NOTHING
+      `, [graduateId, language.languageId, language.level]);
+      return Boolean(rowCount);
     });
   }
 

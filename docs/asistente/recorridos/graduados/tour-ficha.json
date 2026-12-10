@@ -1,0 +1,140 @@
+{
+  "id": "tour-ficha",
+  "titulo": "Completar una ficha profesional",
+  "modulo": "ficha",
+  "acceso": "graduados",
+  "inicio": "graduados.ficha",
+  "rutaInicial": "/fichapersonal",
+  "permisos": [
+    "sesion-activa",
+    "titular-cuando-aplica"
+  ],
+  "guias": [
+    "grad-editar-ficha",
+    "grad-foto",
+    "grad-habilidades",
+    "grad-experiencias",
+    "grad-proyectos",
+    "grad-formacion",
+    "grad-publicar-ficha"
+  ],
+  "resultado": "La persona revisó la ficha y, si lo decidió, guardó un borrador privado. Toda solicitud de publicación corresponde a una acción aparte del visitante autenticado.",
+  "pasos": [
+    {
+      "id": "ficha.datos",
+      "superficie": "documento",
+      "elemento": "data-tour-id:ficha.datos",
+      "anclaActual": "#firstName",
+      "codigo": "frontend/dashboard.html",
+      "titulo": "Datos generales",
+      "instrucciones": "Completa Nombres, Apellidos, Año de graduación y Correo personal / profesional. Añade el mes si vas a participar en Comunidad.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "ficha.foto",
+      "superficie": "documento",
+      "elemento": "data-tour-id:ficha.foto",
+      "anclaActual": "#photoSelectBtn",
+      "codigo": "frontend/dashboard.html",
+      "titulo": "Fotografía",
+      "instrucciones": "Usa Subir foto o Encuadrar foto. Ajusta el recorte y pulsa Guardar foto si corresponde.",
+      "posicion": "derecha",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "ficha.habilidades",
+      "superficie": "documento",
+      "elemento": "data-tour-id:ficha.habilidades",
+      "anclaActual": "#saveTechnologiesBtn",
+      "codigo": "frontend/dashboard.html",
+      "titulo": "Habilidades e idiomas",
+      "instrucciones": "Avanza con Continuar → hasta Habilidades Técnicas y Personales. Guarda cada selección. Repite en Idiomas si tienes información que añadir.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "ficha.experiencias",
+      "superficie": "documento",
+      "elemento": "data-tour-id:ficha.experiencias",
+      "anclaActual": "#saveExperiencesBtn",
+      "codigo": "frontend/dashboard.html",
+      "titulo": "Experiencias",
+      "instrucciones": "Usa + Agregar laboral, + Agregar académica o + Agregar pre-graduación. Comprueba fechas antes de Guardar experiencias.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "ficha.proyectos",
+      "superficie": "documento",
+      "elemento": "data-tour-id:ficha.proyectos",
+      "anclaActual": "#saveProjectsBtn",
+      "codigo": "frontend/dashboard.html",
+      "titulo": "Proyectos",
+      "instrucciones": "Añade proyectos con título y guarda mediante Guardar proyectos si registraste alguno.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "ficha.formacion",
+      "superficie": "documento",
+      "elemento": "data-tour-id:ficha.formacion",
+      "anclaActual": "#saveCertificatesBtn",
+      "codigo": "frontend/dashboard.html",
+      "titulo": "Formación",
+      "instrucciones": "Usa + Agregar formación, completa el título y pulsa Guardar formación académica si hiciste cambios.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "ficha.revision",
+      "superficie": "documento",
+      "elemento": "data-tour-id:ficha.revision",
+      "anclaActual": "#wizardSkipToReviewBtn",
+      "codigo": "frontend/dashboard.html",
+      "titulo": "Revisar la ficha",
+      "instrucciones": "Usa Ir a revisión cuando esté visible, o Continuar → en la última etapa. Comprueba los apartados antes de guardar.",
+      "posicion": "superior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "ficha.guardado",
+      "superficie": "documento",
+      "elemento": "data-tour-id:ficha.guardado",
+      "anclaActual": "#confirmSavePrivateBtn",
+      "codigo": "frontend/dashboard.html",
+      "titulo": "Guardar si corresponde",
+      "instrucciones": "En Guardar todas las modificaciones de la ficha, elige Guardar y mantener la ficha como privada si quieres practicar el guardado. Puedes finalizar sin enviar a revisión.",
+      "posicion": "superior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "cerrar_sin_cambios"
+    }
+  ],
+  "version": "1.0.0",
+  "estado": "deshabilitado",
+  "modo": "interactivo",
+  "ejecutaAcciones": false
+}

@@ -1,0 +1,139 @@
+{
+  "id": "tour-cert-plantilla",
+  "titulo": "Diseñar una plantilla de certificado",
+  "modulo": "certificados-studio",
+  "acceso": "admin",
+  "inicio": "admin.certificados",
+  "rutaInicial": "/admin.html?entity=certificate-studio",
+  "permisos": [
+    "sesion-activa",
+    "rol-admin"
+  ],
+  "guias": [
+    "adm-cert-galeria",
+    "adm-cert-plantilla",
+    "adm-cert-campos",
+    "adm-cert-media"
+  ],
+  "resultado": "El administrador revisó con datos ficticios una composición con campo de nombre, elementos opcionales y QR. Si guardó la plantilla en un entorno de prueba, se reconoce su revisión.",
+  "pasos": [
+    {
+      "id": "certificado.galeria",
+      "superficie": "documento",
+      "elemento": "data-tour-id:certificado.galeria",
+      "anclaActual": "#cs-tab-templates",
+      "codigo": "frontend/certificate-studio/studio.js",
+      "titulo": "Abrir Mis plantillas",
+      "instrucciones": "Selecciona Mis plantillas desde la barra del estudio.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "panel_visible",
+        "clave": "certificado.galeria"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "certificado.crear",
+      "superficie": "documento",
+      "elemento": "data-tour-id:certificado.crear",
+      "anclaActual": "#cs-panel-templates [data-new-template]",
+      "codigo": "frontend/certificate-studio/gallery.js",
+      "titulo": "Crear plantilla",
+      "instrucciones": "Pulsa Nueva plantilla y verifica que se abre el Editor.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "panel_visible",
+        "clave": "certificado.editor"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "certificado.formato",
+      "superficie": "documento",
+      "elemento": "data-tour-id:certificado.formato",
+      "anclaActual": "[data-drawer-toggle=\"document\"]",
+      "codigo": "frontend/certificate-studio/editor.js",
+      "titulo": "Nombre y formato",
+      "instrucciones": "Escribe el nombre de la plantilla, abre Documento y ajusta formato y márgenes.",
+      "posicion": "derecha",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "certificado.campos",
+      "superficie": "documento",
+      "elemento": "data-tour-id:certificado.campos",
+      "anclaActual": "[data-drawer-toggle=\"fields\"]",
+      "codigo": "frontend/certificate-studio/editor.js",
+      "titulo": "Campos dinámicos",
+      "instrucciones": "Confirma que existe el campo de nombre del participante. Inserta su capa y el campo automático de código de verificación.",
+      "posicion": "derecha",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "certificado.recursos",
+      "superficie": "documento",
+      "elemento": "data-tour-id:certificado.recursos",
+      "anclaActual": "[data-drawer-toggle=\"images\"]",
+      "codigo": "frontend/certificate-studio/editor.js",
+      "titulo": "Recursos",
+      "instrucciones": "Usa Imágenes, logos y marcos para añadir material de práctica o continúa sin ese elemento.",
+      "posicion": "derecha",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "certificado.qr",
+      "superficie": "documento",
+      "elemento": "data-tour-id:certificado.qr",
+      "anclaActual": "[data-layer=\"qr\"]",
+      "codigo": "frontend/certificate-studio/editor.js",
+      "titulo": "QR",
+      "instrucciones": "Inserta una capa visible de QR y revisa dónde queda en el lienzo.",
+      "posicion": "derecha",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "certificado.previa",
+      "superficie": "documento",
+      "elemento": "data-tour-id:certificado.previa",
+      "anclaActual": "[data-action=\"preview\"]",
+      "codigo": "frontend/certificate-studio/editor.js",
+      "titulo": "Vista previa",
+      "instrucciones": "Abre Vista previa y revisa la composición con datos ficticios.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "certificado.guardar",
+      "superficie": "documento",
+      "elemento": "data-tour-id:certificado.guardar",
+      "anclaActual": ".cs-btn-save",
+      "codigo": "frontend/certificate-studio/editor.js",
+      "titulo": "Guardar la revisión de prueba",
+      "instrucciones": "Si estás trabajando en un entorno autorizado para pruebas, pulsa Guardar y lee el número de revisión.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "cerrar_sin_cambios"
+    }
+  ],
+  "version": "1.0.0",
+  "estado": "deshabilitado",
+  "modo": "practica_sintetica",
+  "ejecutaAcciones": false
+}

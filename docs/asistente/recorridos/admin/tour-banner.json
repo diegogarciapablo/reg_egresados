@@ -1,0 +1,125 @@
+{
+  "id": "tour-banner",
+  "titulo": "Crear un banner desde cero",
+  "modulo": "banners",
+  "acceso": "admin",
+  "inicio": "admin.banners",
+  "rutaInicial": "/admin.html?entity=banners",
+  "permisos": [
+    "sesion-activa",
+    "rol-admin"
+  ],
+  "guias": [
+    "adm-banner-crear",
+    "adm-banner-encuadre",
+    "adm-banner-capas"
+  ],
+  "resultado": "El administrador pudo revisar el banner de práctica en los tres tamaños. Si lo guardó por decisión propia en un entorno de prueba, figura como inactivo.",
+  "pasos": [
+    {
+      "id": "banner.inicio",
+      "superficie": "iframe_banner_studio",
+      "elemento": "data-tour-id:banner.inicio",
+      "anclaActual": "#btn-quick-create",
+      "codigo": "frontend/banner-studio/studio.html",
+      "titulo": "Empezar un banner",
+      "instrucciones": "En Mis banners, usa Nuevo banner.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "panel_visible",
+        "clave": "banner.contenido"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "banner.contenido",
+      "superficie": "iframe_banner_studio",
+      "elemento": "data-tour-id:banner.contenido",
+      "anclaActual": "#step-panel-1",
+      "codigo": "frontend/banner-studio/studio.html",
+      "titulo": "Mensaje",
+      "instrucciones": "Completa categoría, primera línea y descripción. Avanza con Siguiente paso.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "estado_validado",
+        "clave": "banner.fotografia"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "banner.fotografia",
+      "superficie": "iframe_banner_studio",
+      "elemento": "data-tour-id:banner.fotografia",
+      "anclaActual": "#btn-open-media-modal",
+      "codigo": "frontend/banner-studio/studio.html",
+      "titulo": "Fotografía y encuadre",
+      "instrucciones": "Selecciona un recurso disponible o carga una imagen de práctica. Ajusta escritorio, tablet y móvil.",
+      "posicion": "derecha",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "banner.botones",
+      "superficie": "iframe_banner_studio",
+      "elemento": "data-tour-id:banner.botones",
+      "anclaActual": "#step-panel-3",
+      "codigo": "frontend/banner-studio/studio.html",
+      "titulo": "Botones y destino",
+      "instrucciones": "Configura el botón principal o elige Sin botón. Si añades una acción, usa un destino local autorizado para la práctica.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "banner.apariencia",
+      "superficie": "iframe_banner_studio",
+      "elemento": "data-tour-id:banner.apariencia",
+      "anclaActual": "#btn-go-visual-editor",
+      "codigo": "frontend/banner-studio/studio.html",
+      "titulo": "Apariencia y capas",
+      "instrucciones": "Ajusta el tema. Entra al Editor Visual si necesitas mover elementos o elige Omitir editor e ir a Revisión (Paso 6).",
+      "posicion": "superior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "banner.dispositivos",
+      "superficie": "iframe_banner_studio",
+      "elemento": "data-tour-id:banner.dispositivos",
+      "anclaActual": "#btn-device-mobile",
+      "codigo": "frontend/banner-studio/studio.html",
+      "titulo": "Revisión",
+      "instrucciones": "Compara Escritorio, Tablet y Móvil y usa Probar animación si lo deseas.",
+      "posicion": "inferior",
+      "avance": {
+        "tipo": "panel_visible",
+        "clave": "banner.revision"
+      },
+      "siFalta": "mostrar_paso_textual"
+    },
+    {
+      "id": "banner.inactivo",
+      "superficie": "iframe_banner_studio",
+      "elemento": "data-tour-id:banner.inactivo",
+      "anclaActual": "#btn-save-inactive",
+      "codigo": "frontend/banner-studio/studio.html",
+      "titulo": "Concluir la práctica",
+      "instrucciones": "En un entorno de prueba, puedes elegir Guardar como inactivo. Guardar y publicar queda fuera del recorrido.",
+      "posicion": "superior",
+      "avance": {
+        "tipo": "confirmacion_usuario"
+      },
+      "siFalta": "cerrar_sin_cambios"
+    }
+  ],
+  "version": "1.0.0",
+  "estado": "deshabilitado",
+  "modo": "practica_sintetica",
+  "ejecutaAcciones": false
+}

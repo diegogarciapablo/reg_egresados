@@ -2752,7 +2752,19 @@ function showToast(message, type = "info") {
 window.studioCanLeave = () => !bannerCommit && (!state.wizard.isDirty || confirm("Tienes cambios sin guardar. ¿Deseas descartarlos?"));
 document.addEventListener("DOMContentLoaded", async () => {
   const status = document.getElementById("studio-load-status");
-  if (window.parent === window) { location.replace("/admin?entity=banners"); return; }
-  try { await init(); status.hidden = true; }
+  const draft = new URLSearchParams(location.search).get("draft");
+  if (window.parent === window) {
+    location.replace("/admin?entity=banners" + (/^farol-ai-[a-f0-9-]{36}$/.test(draft ?? "") ? "&draft=" + encodeURIComponent(draft) : ""));
+    return;
+  }
+  try {
+    await init();
+    status.hidden = true;
+    if (draft) {
+      const banner = state.banners.find(item => item.id === draft && !item.active);
+      if (banner) openWizardToEdit(banner);
+      else showToast("El borrador solicitado ya no está disponible.", "error");
+    }
+  }
   catch (error) { status.textContent = "No se pudo iniciar Banner Studio: " + error.message; console.error(error); }
 });

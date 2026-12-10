@@ -285,6 +285,7 @@ function renderEntityTabs() {
 function selectEntity(entity) {
   const studio = document.getElementById("bannerStudioSection");
   const certificateStudio = document.getElementById("certificateStudioSection");
+  const assistantStudio = document.getElementById("assistantStudioSection");
   const frame = studio?.querySelector("iframe");
   if (activeDefinition?.key === "banners" && entity !== "banners" && frame) {
     if (frame.contentWindow?.studioCanLeave && !frame.contentWindow.studioCanLeave()) {
@@ -300,16 +301,32 @@ function selectEntity(entity) {
   const url = new URL(window.location.href);
   url.searchParams.set("entity", activeDefinition.key);
   window.history.replaceState({}, "", url);
+  window.dispatchEvent(new Event("alumni:screen-change"));
   document.getElementById("entityTitle").textContent = `Sección actual: ${fixLabel(activeDefinition.label)}`;
   document.getElementById("tableTitle").textContent = fixLabel(activeDefinition.label);
   document.getElementById("entitySearch").value = "";
 
   const isStudio = activeDefinition.key === "banners";
   const isCertificateStudio = activeDefinition.key === "certificate-studio";
-  document.querySelector(".admin-table-card").hidden = isStudio || isCertificateStudio;
-  document.querySelector(".admin-page").classList.toggle("admin-page--studio", isStudio || isCertificateStudio);
+  const isAssistantStudio = activeDefinition.key === "assistant-studio";
+  document.querySelector(".admin-table-card").hidden = isStudio || isCertificateStudio || isAssistantStudio;
+  document.querySelector(".admin-page").classList.toggle("admin-page--studio", isStudio || isCertificateStudio || isAssistantStudio);
   studio.hidden = !isStudio;
   certificateStudio.hidden = !isCertificateStudio;
+  assistantStudio.hidden = !isAssistantStudio;
+  if (isAssistantStudio) {
+    clearTimeout(searchTimer);
+    requestVersion += 1;
+    renderEntityTabs();
+    if (activeDefinition.readOnly) {
+      import("/js/assistant-studio-readonly.js").then(({ mountAssistantStudioReadOnly }) => mountAssistantStudioReadOnly(assistantStudio, api.assistant))
+        .catch(() => { assistantStudio.textContent = "No se pudo abrir la vista de consulta de Assistant Studio."; });
+    } else {
+      import("/js/assistant-studio.js").then(({ mountAssistantStudio }) => mountAssistantStudio(assistantStudio, api.assistant))
+        .catch(() => { assistantStudio.textContent = "No se pudo abrir Assistant Studio."; });
+    }
+    return;
+  }
   if (isCertificateStudio) {
     clearTimeout(searchTimer);
     requestVersion += 1;
@@ -325,7 +342,9 @@ function selectEntity(entity) {
     clearTimeout(searchTimer);
     if (!studio.querySelector("iframe")) {
       const iframe = document.createElement("iframe");
-      iframe.src = "/banner-studio/studio.html?v=20261201_fase4";
+      const draft = new URLSearchParams(location.search).get("draft");
+      iframe.src = "/banner-studio/studio.html?v=20261201_fase4" +
+        (/^farol-ai-[a-f0-9-]{36}$/.test(draft ?? "") ? "&draft=" + encodeURIComponent(draft) : "");
       iframe.title = "Banner Studio — Gestión de publicaciones";
       iframe.className = "banner-studio-frame";
       iframe.scrolling = "no";
@@ -2013,6 +2032,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   entityDefinitions.push({key: "banners", label: "Banner Studio", columns: [], fields: [], creatable: false});
   entityDefinitions.push({key: "certificate-studio", label: "Certificate Studio", columns: [], fields: [], creatable: false});
+  if (location.hostname === "127.0.0.1" && ["8081", "8091", "8092"].includes(location.port)) {
+    const access = await api.assistant.context("admin:assistant-studio").catch(() => null);
+    if (access?.studio) entityDefinitions.push({ key: "assistant-studio", label: "Assistant Studio", columns: [], fields: [], creatable: false });
+    else if (access?.studioConsulta) entityDefinitions.push({ key: "assistant-studio", label: "Assistant Studio (consulta)", columns: [], fields: [], creatable: false, readOnly: true });
+  }
 
   const gradDef = entityDefinitions.find((def) => def.key === "graduates");
   if (gradDef && !gradDef.columns.some((c) => c.key === "visibility")) {

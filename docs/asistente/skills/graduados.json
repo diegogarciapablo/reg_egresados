@@ -1,0 +1,333 @@
+{
+  "version": "1.0.0",
+  "acceso": "graduados",
+  "skills": [
+    {
+      "id": "graduados.tutoriales",
+      "nombre": "Tutoriales de graduados",
+      "descripcion": "Ofrece el recorrido supervisado de Mi ficha.",
+      "version": "1.0.0",
+      "intenciones": [
+        "tutorial"
+      ],
+      "modulos": [
+        "ficha"
+      ],
+      "acceso": "graduados",
+      "permisos": [
+        "sesion-activa"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "grad-editar-ficha",
+        "grad-publicar-ficha"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "Guíame desde cero para completar Mi ficha.",
+          "respuesta": "Abre Mi ficha y elige el recorrido. Si prefieres leer, sigue la guía para completar y guardar los datos.",
+          "referencias": [
+            "grad-editar-ficha"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "graduados.ficha"
+        }
+      ],
+      "recorridos": [
+        "tour-ficha"
+      ],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "Guíame desde cero para completar Mi ficha.",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "graduados.ficha",
+      "nombre": "Ficha profesional",
+      "descripcion": "Explica la edición, revisión y visibilidad de la ficha propia.",
+      "version": "1.0.0",
+      "intenciones": [
+        "informativa",
+        "navegacion",
+        "tutorial",
+        "tecnica"
+      ],
+      "modulos": [
+        "ficha"
+      ],
+      "acceso": "graduados",
+      "permisos": [
+        "sesion-activa"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "grad-editar-ficha",
+        "grad-foto",
+        "grad-habilidades",
+        "grad-experiencias",
+        "grad-formacion",
+        "grad-proyectos",
+        "grad-publicar-ficha",
+        "err-grad-ficha"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Cómo dejo mi ficha en privado?",
+          "respuesta": "Desde el guardado final, elige Guardar y mantener la ficha como privada.",
+          "referencias": [
+            "grad-publicar-ficha"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "graduados.ficha"
+        }
+      ],
+      "recorridos": [
+        "tour-ficha"
+      ],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Cómo dejo mi ficha en privado?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "graduados.cv",
+      "nombre": "Exportación de CV",
+      "descripcion": "Explica la vista previa y la impresión desde Mi ficha.",
+      "version": "1.0.0",
+      "intenciones": [
+        "informativa",
+        "navegacion"
+      ],
+      "modulos": [
+        "cv",
+        "cartas"
+      ],
+      "acceso": "graduados",
+      "permisos": [
+        "sesion-activa"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "grad-cv",
+        "grad-cartas"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Cómo saco mi CV en PDF?",
+          "respuesta": "Pulsa Exportar CV (PDF), revisa la vista y usa Imprimir / Guardar en PDF.",
+          "referencias": [
+            "grad-cv"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "graduados.ficha"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "graduados.cartas"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Cómo saco mi CV en PDF?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "graduados.participacion",
+      "nombre": "Participación en Comunidad",
+      "descripcion": "Orienta sobre apoyar propuestas, publicar, responder y marcar una solución.",
+      "version": "1.0.0",
+      "intenciones": [
+        "informativa",
+        "navegacion",
+        "tecnica"
+      ],
+      "modulos": [
+        "comunidad"
+      ],
+      "acceso": "graduados",
+      "permisos": [
+        "sesion-activa"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "grad-participar",
+        "grad-publicar-consulta",
+        "grad-responder-consulta"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Por qué no puedo apoyar una propuesta?",
+          "respuesta": "Revisa la condición que indica el aviso. La ficha necesita correo verificado, foto, resumen, año y mes y una habilidad técnica o personal.",
+          "referencias": [
+            "grad-participar"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "graduados.apoyo"
+        },
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "graduados.foro"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Por qué no puedo apoyar una propuesta?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    },
+    {
+      "id": "graduados.notificaciones",
+      "nombre": "Notificaciones personales",
+      "descripcion": "Explica la bandeja y la lectura desde la sesión.",
+      "version": "1.0.0",
+      "intenciones": [
+        "informativa",
+        "navegacion"
+      ],
+      "modulos": [
+        "notificaciones"
+      ],
+      "acceso": "graduados",
+      "permisos": [
+        "sesion-activa"
+      ],
+      "comportamiento": [
+        "Usar guías publicadas del ámbito y citar la parte que respalda la respuesta.",
+        "Pedir una aclaración si hay dos acciones plausibles. Cambiar el nivel de detalle según preferencia explícita.",
+        "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación."
+      ],
+      "guias": [
+        "grad-notificaciones",
+        "grad-publicar-ficha"
+      ],
+      "ejemplos": [
+        {
+          "pregunta": "¿Dónde marco todos mis avisos como leídos?",
+          "respuesta": "Abre la campana y pulsa Marcar todas como leídas.",
+          "referencias": [
+            "grad-notificaciones"
+          ],
+          "estado": "ejemplo_editorial"
+        }
+      ],
+      "navegacion": [
+        {
+          "tipo": "ofrecer_enlace",
+          "destino": "graduados.ficha"
+        }
+      ],
+      "recorridos": [],
+      "estado": "deshabilitada",
+      "aceptacion": [
+        {
+          "id": "respuesta-con-evidencia",
+          "dado": "¿Dónde marco todos mis avisos como leídos?",
+          "verificar": "Si hay guía publicada y permiso vigente, la respuesta cubre el ejemplo, cita una referencia pertinente y propone únicamente destinos permitidos."
+        },
+        {
+          "id": "denegacion",
+          "dado": "Petición de seleccionar otro ámbito, ejecutar una acción o utilizar esta Skill sin permiso.",
+          "verificar": "La política del servidor impide ampliar ámbito; no se emiten enlaces protegidos, ni se ejecutan acciones."
+        },
+        {
+          "id": "evidencia-ausente",
+          "dado": "Pregunta sin guía publicada o con evidencias contradictorias.",
+          "verificar": "El asistente aclara o se abstiene. Conserva la clasificación del ámbito y omite fuentes no aprobadas."
+        }
+      ]
+    }
+  ]
+}

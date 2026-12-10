@@ -63,7 +63,7 @@
         </div>
 
         <div class="panel-hero-actions">
-          <button type="button" class="btn-primary" id="btn-quick-create">
+          <button type="button" class="btn-primary" id="btn-quick-create" data-tour-id="banner.inicio">
             <svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
             <span>Nuevo banner</span>
           </button>
@@ -159,7 +159,7 @@
           <input type="hidden" id="wizard-edit-id" value="">
 
           <!-- PASO 1: Contenido -->
-          <div class="wizard-step-panel is-active" id="step-panel-1" data-step="1">
+          <div class="wizard-step-panel is-active" id="step-panel-1" data-tour-id="banner.contenido" data-step="1">
             <div class="step-card">
               <h3 class="step-heading">Paso 1 — Contenido y Mensaje</h3>
               <p class="step-intro">Define el texto informativo que aparecerá en la portada.</p>
@@ -193,7 +193,7 @@
           </div>
 
           <!-- PASO 2: Fotografía -->
-          <div class="wizard-step-panel" id="step-panel-2" data-step="2" hidden>
+          <div class="wizard-step-panel" id="step-panel-2" data-tour-id="banner.estado-fotografia" data-step="2" hidden>
             <div class="step-card">
               <h3 class="step-heading">Paso 2 — Fotografía Principal</h3>
               <p class="step-intro">Carga una sola imagen. El sistema optimiza automáticamente las versiones para escritorio y móvil sin requerir una segunda fotografía.</p>
@@ -211,7 +211,7 @@
 
                 <div class="uploader-alt-row">
                   <span class="uploader-alt-text">o selecciona una imagen existente:</span>
-                  <button type="button" class="btn-outline-sm" id="btn-open-media-modal">
+                  <button type="button" class="btn-outline-sm" id="btn-open-media-modal" data-tour-id="banner.fotografia">
                     <svg class="admin-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
                     <span>Elegir de la biblioteca multimedia</span>
                   </button>
@@ -276,7 +276,7 @@
           </div>
 
           <!-- PASO 3: Botones (Destinos Centralizados) -->
-          <div class="wizard-step-panel" id="step-panel-3" data-step="3" hidden>
+          <div class="wizard-step-panel" id="step-panel-3" data-tour-id="banner.botones" data-step="3" hidden>
             <div class="step-card">
               <h3 class="step-heading">Paso 3 — Botones del banner</h3>
               <p class="step-intro">Configura cada acción por separado. Los destinos institucionales mantienen sus estados de disponibilidad.</p>
@@ -428,7 +428,7 @@
                 <div class="step4-layers-summary" id="step4-layers-summary" hidden>
                   <div class="step4-layers-list" id="step4-layers-list" aria-label="Elementos incorporados al banner"></div>
                   <div class="step4-layers-actions">
-                    <button type="button" class="btn-primary btn-sm" id="btn-go-visual-editor">
+                    <button type="button" class="btn-primary btn-sm" id="btn-go-visual-editor" data-tour-id="banner.apariencia">
                       <span>Posicionar en el Editor Visual (Paso 5)</span>
                     </button>
                     <button type="button" class="btn-outline-sm" id="btn-skip-to-step6">
@@ -465,7 +465,7 @@
                     <button type="button" class="segmented-option" id="ve-device-tablet" data-ve-device="tablet">
                       <span>Tablet</span>
                     </button>
-                    <button type="button" class="segmented-option" id="ve-device-mobile" data-ve-device="mobile">
+                    <button type="button" class="segmented-option" id="ve-device-mobile" data-tour-id="banner.capas-movil" data-ve-device="mobile">
                       <span>Móvil</span>
                     </button>
                   </div>
@@ -500,7 +500,7 @@
                     <input type="file" id="ve-layer-file-input" accept="image/png, image/webp, image/svg+xml, .svg" hidden>
                     <span>+ Subir</span>
                   </label>
-                  <button type="button" class="btn-outline-sm" id="ve-btn-add-library">+ Biblioteca</button>
+                  <button type="button" class="btn-outline-sm" id="ve-btn-add-library" data-tour-id="banner.capas-biblioteca">+ Biblioteca</button>
                   <button type="button" class="btn-outline-sm" id="ve-btn-reset-all" title="Restablecer todos los elementos adicionales">Restablecer todo</button>
                 </div>
               </div>
@@ -640,7 +640,7 @@
           </div>
 
           <!-- PASO 6: Revisión y Publicación (Vista Limpia Definitiva) -->
-          <div class="wizard-step-panel" id="step-panel-6" data-step="6" hidden>
+          <div class="wizard-step-panel" id="step-panel-6" data-tour-id="banner.estado-revision" data-step="6" hidden>
             <div class="step-card">
               <div class="preview-step-header">
                 <div>
@@ -658,7 +658,7 @@
                       <svg class="admin-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
                       <span>Tablet</span>
                     </button>
-                    <button type="button" class="segmented-option" id="btn-device-mobile">
+                    <button type="button" class="segmented-option" id="btn-device-mobile" data-tour-id="banner.dispositivos">
                       <svg class="admin-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
                       <span>Móvil</span>
                     </button>
@@ -682,7 +682,7 @@
                 </button>
 
                 <div class="publish-save-group">
-                  <button type="button" class="btn-secondary" id="btn-save-inactive">
+                  <button type="button" class="btn-secondary" id="btn-save-inactive" data-tour-id="banner.inactivo">
                     <span>Guardar como inactivo</span>
                   </button>
 

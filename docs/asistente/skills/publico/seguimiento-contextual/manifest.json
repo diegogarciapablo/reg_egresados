@@ -1,0 +1,72 @@
+{
+  "id": "publico.seguimiento-contextual",
+  "nombre": "Seguimiento de una tarea pública",
+  "descripcion": "Seguimiento de una tarea pública en las tareas documentadas del ámbito.",
+  "version": "1.0.0",
+  "acceso": "publico",
+  "permisos": [
+    "visitante"
+  ],
+  "modulos": [
+    "verificacion",
+    "posgrados",
+    "directorio"
+  ],
+  "guias": [
+    "pub-verificar-certificado",
+    "pub-posgrados",
+    "pub-directorio"
+  ],
+  "estrategias": [
+    "continuidad"
+  ],
+  "dependeDe": [
+    "publico.comunicacion"
+  ],
+  "categoria": "core",
+  "intenciones": [
+    "informativa",
+    "explicacion",
+    "tecnica",
+    "navegacion"
+  ],
+  "comportamiento": [
+    "Ofrecer explicaciones con información recuperada del ámbito autorizado.",
+    "Conservar las instrucciones de la guía y ajustar su presentación al contexto."
+  ],
+  "ejemplos": [
+    {
+      "pregunta": "¿Y cómo hago eso?",
+      "respuesta": "Si hablamos del certificado, puedes abrir el enlace del QR con la cámara o usar Verificar código en la página de verificación.",
+      "referencias": [
+        "pub-verificar-certificado"
+      ],
+      "estado": "ejemplo_editorial"
+    }
+  ],
+  "navegacion": [
+    {
+      "tipo": "ofrecer_enlace",
+      "destino": "publico.verificacion"
+    }
+  ],
+  "recorridos": [],
+  "estado": "deshabilitada",
+  "aceptacion": [
+    {
+      "id": "seleccion-contextual",
+      "dado": "¿Y cómo hago eso?",
+      "verificar": "Seleccionar la Skill al detectar su módulo y el contexto de presentación pertinente."
+    },
+    {
+      "id": "fuentes",
+      "dado": "Pedir pasos y datos que la guía no contiene.",
+      "verificar": "Usar solamente fragmentos citados y destinos autorizados."
+    },
+    {
+      "id": "acceso",
+      "dado": "Consultar desde otro ámbito.",
+      "verificar": "Excluir esta Skill de la selección."
+    }
+  ]
+}

@@ -807,6 +807,7 @@ button {
   z-index: var(--layer-z, 1);
 }
 .slide__title-line1.banner-structural-layer { display: block; }
+.slide__title .banner-structural-layer { font-size: calc(var(--title-size) * var(--layer-font, 1)); }
 .banner-structural-layer[data-layer-sized] { scale: var(--layer-scale, 1); transform-origin:center; }
 
 .slide__description[data-layer-sized], .slide__subtitle[data-layer-sized] { overflow-wrap: anywhere; }

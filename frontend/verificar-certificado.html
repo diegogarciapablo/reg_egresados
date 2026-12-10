@@ -35,17 +35,17 @@
           <div class="cs-verify-state-copy">
             <span id="verification-badge" class="cs-verify-badge" data-tone="idle">Verificación oficial</span>
             <h1>Verificación pública de certificados</h1>
-            <p id="verification-status" class="cs-verify-status" role="status">Escanea el código QR del certificado para verificarlo.</p>
+            <p id="verification-status" data-tour-id="verificacion.resultado" class="cs-verify-status" role="status">Escanea el código QR del certificado para verificarlo.</p>
             <p id="verification-detail" class="cs-verify-detail"></p>
           </div>
         </div>
 
         <dl id="verification-result" class="cs-verify-dl" hidden></dl>
 
-        <form id="verification-code-form" class="cs-verify-form" novalidate>
+        <form id="verification-code-form" data-tour-id="verificacion.formulario" class="cs-verify-form" novalidate>
           <label for="verification-code-input">Código de verificación UAJ</label>
           <div class="cs-verify-input-row">
-            <input id="verification-code-input" type="text" placeholder="UAJ-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" aria-describedby="verification-code-hint">
+            <input id="verification-code-input" data-tour-id="verificacion.codigo" type="text" placeholder="UAJ-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" aria-describedby="verification-code-hint">
             <button type="submit" class="btn btn-primary">Verificar código</button>
           </div>
           <p class="cs-verify-form-hint" id="verification-code-hint">Busca «Código de verificación» junto al QR o al pie del certificado. Empieza por UAJ-. El folio UAJMS o DEMO identifica el documento. Si escaneas el QR, la consulta se abre automáticamente.</p>

@@ -106,7 +106,7 @@ export async function mountImport(panel, state, announce, openGenerate, onSelect
             ? `<span class="cs-qr-status-pill is-ready">${icon("shieldCheck", 13)} QR verificable listo</span>`
             : `<span class="cs-qr-status-pill is-missing">${icon("alertTriangle", 13)} Falta capa QR visible</span>`}
         </div>
-        <div class="cs-import-models" aria-label="Descargar modelos para la plantilla seleccionada">
+        <div class="cs-import-models" data-tour-id="excel.modelo" aria-label="Descargar modelos para la plantilla seleccionada">
           <a class="cs-text-action" href="/api/certificate-studio/admin/templates/${template.id}/sample-csv">${icon("download", 14)} Modelo CSV</a>
           <a class="cs-text-action" href="/api/certificate-studio/admin/templates/${template.id}/sample-xlsx">${icon("download", 14)} Modelo Excel</a>
         </div>
@@ -130,7 +130,7 @@ export async function mountImport(panel, state, announce, openGenerate, onSelect
       <div class="cs-dropzone cs-import-dropzone" data-file-drop>
         <div class="cs-upload-emblem">${icon("upload", 24)}</div>
         <h3 class="cs-dropzone-title">Arrastra tu archivo aquí</h3>
-        <label class="cs-file-label">
+        <label class="cs-file-label" data-tour-id="excel.archivo">
           ${icon("upload", 15)} Seleccionar CSV o Excel
           <input type="file" accept=".csv,.xlsx">
         </label>
@@ -140,15 +140,15 @@ export async function mountImport(panel, state, announce, openGenerate, onSelect
       </div>
     </section>
 
-    <section data-step hidden class="cs-step-panel">
+    <section data-step hidden class="cs-step-panel" data-tour-id="excel.estado-mapeo">
       <div class="cs-step-intro">
         <h3>Asignación de columnas a campos del certificado</h3>
         <p class="cs-templates-subtitle">Vincula cada campo dinámico con una columna del archivo o establece un valor constante aplicable a todo el lote.</p>
       </div>
-      <div class="cs-mapping-grid" data-mapping></div>
+      <div class="cs-mapping-grid" data-mapping data-tour-id="excel.mapeo"></div>
     </section>
 
-    <section data-step hidden class="cs-step-panel">
+    <section data-step hidden class="cs-step-panel" data-tour-id="excel.estado-validacion">
       <div class="cs-import-stats-strip" data-import-stats></div>
       <div class="cs-filter-dock cs-filter-dock--tight">
         <div class="cs-search-field">
@@ -163,14 +163,14 @@ export async function mountImport(panel, state, announce, openGenerate, onSelect
         <div class="cs-actions">
           <button type="button" class="btn btn-secondary cs-btn-sm" data-trim-all>Limpiar espacios</button>
           <button type="button" class="btn btn-secondary cs-btn-sm" data-add-row>${icon("plus", 14)} Añadir fila</button>
-          <button type="button" class="btn btn-secondary cs-btn-sm" data-revalidate>${icon("check", 14)} Revalidar</button>
+          <button type="button" class="btn btn-secondary cs-btn-sm" data-revalidate data-tour-id="excel.validar">${icon("check", 14)} Revalidar</button>
         </div>
       </div>
       <div data-validation></div>
       <div class="cs-pagination" data-pagination></div>
     </section>
 
-    <section data-step hidden class="cs-step-panel">
+    <section data-step hidden class="cs-step-panel" data-tour-id="excel.estado-resumen">
       <div class="cs-step-intro">
         <h3>Resumen previo a la emisión</h3>
         <p class="cs-templates-subtitle">Verifica los indicadores finales y confirma la lista para pasar al módulo de generación de certificados.</p>
@@ -182,7 +182,7 @@ export async function mountImport(panel, state, announce, openGenerate, onSelect
     <div class="cs-step-footer">
       <button class="btn btn-secondary" type="button" data-prev>Anterior</button>
       <button type="button" class="btn btn-secondary cs-btn-sm cs-icon-btn" data-save-draft hidden>${icon("save", 14)}<span>Guardar borrador</span></button>
-      <button class="btn btn-primary" type="button" data-next>Continuar</button>
+      <button class="btn btn-primary" type="button" data-next data-tour-id="excel.confirmar">Continuar</button>
     </div>
   `;
 

@@ -99,12 +99,23 @@ import { bannerRoutes } from "./adapters/http/routes/bannerRoutes.js";
 import { adminRoutes } from "./adapters/http/routes/adminRoutes.js";
 import { voiceRoutes } from "./adapters/http/routes/voiceRoutes.js";
 import { communityHelpRoutes } from "./adapters/http/routes/communityHelpRoutes.js";
+import { assistantRoutes } from "./adapters/http/routes/assistantRoutes.js";
+import { ActionEngine } from "./application/assistant/agents/ActionEngine.js";
+import { AgentOrchestrator } from "./application/assistant/agents/AgentOrchestrator.js";
+import { createToolCatalog } from "./application/assistant/agents/catalog.js";
+import { confirmedGraduateWriter } from "./application/assistant/agents/graduateTools.js";
+import { confirmedCertificateWriter } from "./application/assistant/agents/certificateTools.js";
+import { institutionalWriter } from "./application/assistant/agents/institutionalTools.js";
+import { visualWriter } from "./application/assistant/agents/visualTools.js";
 import { makeLoadUser } from "./adapters/http/middleware/auth.js";
 import { errorHandler, notFoundHandler } from "./adapters/http/middleware/errorHandler.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export function createApp() {
+export function createApp({ assistantRuntime = null, assistantWeb = null } = {}) {
+  if (assistantWeb && (env.nodeEnv !== "test" || !assistantRuntime)) {
+    throw new Error("La interfaz del asistente requiere el laboratorio configurado.");
+  }
   const app = express();
 
   // --- Repositorios ---
@@ -175,6 +186,8 @@ export function createApp() {
 
   // --- Controladores ---
   const authController = makeAuthController({
+    startSession: assistantWeb?.startSession,
+    endSession: assistantWeb?.endSession,
     registerUser,
     loginUser,
     getCurrentUser,
@@ -281,19 +294,21 @@ export function createApp() {
   const bannerJson = express.json({ limit: "256kb" });
   app.use((req,res,next) => {
     if (req.path.startsWith("/api/certificate-studio/")) return next();
+    if (assistantRuntime && req.path.startsWith("/api/asistente/")) return next();
     if (!req.path.startsWith("/api/banner-studio/admin/")) return normalJson(req,res,next);
     return bannerJson(req,res,error => error ? res.status(error.status === 413 ? 413 : 400).json({error:"Solicitud de Banner Studio inválida o demasiado grande."}) : next());
   });
   app.use(
     cookieSession({
-      name: "session",
+      name: assistantWeb ? "alumni_lab_session" : "session",
       secret: env.sessionSecret,
       httpOnly: true,
       sameSite: "lax",
       secure: env.cookieSecure,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: assistantWeb?.sessionMaxAge ?? 7 * 24 * 60 * 60 * 1000,
     })
   );
+  if (assistantWeb) app.use(assistantWeb.checkExpiry);
   app.use(makeLoadUser(userRepository));
 
   const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
@@ -319,7 +334,40 @@ export function createApp() {
   app.locals.certificateWorker = certificateWorker;
 
   app.use("/api/auth", authRoutes(authController));
-  app.use("/api/banner-studio", bannerRoutes(new PgBannerRepository(pool, withTransaction, auditLogRepository)));
+  const bannerRepo = new PgBannerRepository(pool, withTransaction, auditLogRepository);
+  if (assistantRuntime?.actionStore && assistantWeb && env.nodeEnv === "test"
+      && env.db.database === "red_alumni_ai_ui" && env.db.user === "assistant_lab_ui") {
+    const tools = createToolCatalog({ runtime: assistantRuntime, bannerRepo,
+      graduateRepo: graduateRepository, certificateRepo: certificateStudioRepo, listTechnologies, listLanguages,
+      institutional: { async statistics() {
+        const [career, programmes] = await Promise.all([communityVoiceRepository.getCareerRadiography(),
+          postgraduateRepository.list({ limit: 1 })]);
+        return { totalGraduates: career.totalGraduates, threshold: career.threshold ?? 5,
+          trajectory: career.insufficientData ? null : career.graduatesWithExperiences,
+          coverage: career.insufficientData ? null : career.coveragePercentage, activePostgraduates: programmes.total };
+      } } });
+    const engine = new ActionEngine({ tools, enabled: true, store: assistantRuntime.actionStore,
+      saveDraft: bannerRepo.saveConfirmedDraft.bind(bannerRepo), writers: {
+        "graduate.apply_confirmed_changes": confirmedGraduateWriter({ withTransaction, audit: auditLogRepository,
+          repositoryFor: client => new PgGraduateRepository(pool, { transactionClient: client }) }),
+        "certificate.create_template_draft": confirmedCertificateWriter(certificateStudioRepo, false),
+        "certificate.prepare_template_revision": confirmedCertificateWriter(certificateStudioRepo, true),
+        "institutional.create_authorized_draft": institutionalWriter({ store: assistantRuntime.actionStore, withTransaction }),
+        "visual.save_fixture": visualWriter({ bannerRepo, certificateRepo: certificateStudioRepo }),
+        "banner.revise_draft": {
+          matches: row => row.resource === row.args?.banner?.id && row.base_version === row.args?.version && row.base_version > 0,
+          async save(row, execution) {
+            const saved = await bannerRepo.saveConfirmedRevision({ ...row.args.banner, version: row.base_version }, execution);
+            return { id: saved.id, version: saved.version, kind: "banner",
+              route: "/admin?entity=banners&draft=" + encodeURIComponent(saved.id) };
+          },
+        },
+      } });
+    assistantRuntime.actions = { engine, orchestrator: new AgentOrchestrator(engine,
+      id => assistantRuntime.catalogs.forScope("admin").agentVersions?.get(id)) };
+  }
+  if (assistantRuntime) app.use("/api/asistente", assistantRoutes(assistantRuntime, assistantWeb));
+  app.use("/api/banner-studio", bannerRoutes(bannerRepo));
   app.use("/api/certificate-studio", certificateStudioRoutes(certificateStudioRepo, { worker: certificateWorker }));
   app.use("/api", publicRoutes({ directoryController, recommendationController, postgraduateController }));
   app.use("/api/me", meRoutes({ profileController, coverLetterController }));

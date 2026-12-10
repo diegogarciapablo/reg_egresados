@@ -15,6 +15,34 @@
     .preview-watermark { display:none !important; }
     .preview-controls, .hero__arrows { pointer-events:none; }
     html[data-static-editor] .masthead__access { pointer-events:none; }
+    html[data-assistant-preview] .cover {
+      --mobile-photo-height: 100svh;
+      height: 100svh;
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr);
+      overflow: hidden;
+    }
+    html[data-assistant-preview] :is(.masthead, .hero__controls, .hero__arrows, .slide__action) {
+      display: none;
+    }
+    html[data-assistant-preview] .hero {
+      padding: 0;
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    html[data-assistant-preview] .hero__stage[data-photo],
+    html[data-assistant-preview] .hero__stage {
+      padding-block: 0;
+      align-content: center;
+    }
+    html[data-assistant-preview] .slide__subtitle { font-size: .68rem; }
+    html[data-assistant-preview] .slide .slide__title {
+      --title-size: clamp(1.3rem, 7.6vw, 2rem);
+    }
+    html[data-assistant-preview] .slide__description {
+      font-size: .77rem;
+      line-height: 1.35;
+    }
     /* Estilos sutiles de marca de agua para el visor de prueba */
     .preview-watermark {
       position: absolute;
