@@ -474,7 +474,8 @@
       ],
       "guias": [
         "err-publico-acceso",
-        "err-publico-verificacion"
+        "err-publico-verificacion",
+        "pub-recuperar-cuenta"
       ],
       "ejemplos": [
         {

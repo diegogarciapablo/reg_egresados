@@ -27,6 +27,8 @@ test("las transiciones diferencian cancelación, fallos parciales y espera de in
   assert.equal(state(["completed", "failed"]), "parcialmente_completado");
   assert.equal(state(["completed", "cancelled"]), "parcialmente_completado");
   assert.equal(state(["cancelled", "cancelled"]), "cancelado");
+  assert.equal(state(["cancelled"], { closed: true, failed_steps: ["revision"] }), "cancelado");
+  assert.equal(state(["completed", "cancelled"], { closed: true, failed_steps: ["revision"] }), "parcialmente_completado");
   assert.equal(state(["expired"], { failed_steps: ["revision"] }), "fallido");
 });
 

@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { randomUUID } from "node:crypto";
+import { CertificateConversation } from "../../backend/src/application/assistant/agents/CertificateConversation.js";
+
+test("prepara el CSV, confirma el traspaso una vez y respeta sesión, vigencia y revisión", async () => {
+  const id = randomUUID();
+  const other = randomUUID();
+  const field = { key: "nombre", label: "Nombre completo", required: true };
+  const template = { id, name: "Curso de prueba", revision: 1, status: "active", document: { fields: [field] } };
+  let authorized = true;
+  let now = 100;
+  const owner = { binding: "gestion-a", principal: { id: "gestora" }, authorizeActor: async () => authorized };
+  const anotherSession = { ...owner, binding: "gestion-b" };
+  const repo = { listTemplates: async () => [template, { ...template, id: other, name: "Otra activa" }],
+    async getTemplate(templateId) {
+      if (templateId === other) return { ...template, id: other, status: "archived" };
+      if (templateId === id) return template;
+      return null;
+    } };
+  const conversation = new CertificateConversation(repo, () => now);
+  const ask = (query, input = {}, session = owner) => conversation.turn(query, input, session);
+  const started = (await ask("Quiero preparar certificados para los participantes de un curso")).certificados;
+  assert.equal(started.templates.length, 2);
+  assert.equal(started.template, undefined);
+  const draft = started.id;
+  const select = templateId => ask("Elegir plantilla", { id: draft, templateId });
+  await assert.rejects(select(other), { statusCode: 404 });
+  await assert.rejects(select(randomUUID()), { statusCode: 404 });
+  assert.equal((await select(id)).certificados.template.revision, 1);
+
+  const upload = text => conversation.attach(draft, Buffer.from(text), owner);
+  await assert.rejects(upload('Nombre completo\n"Diana'), { statusCode: 400 });
+  await assert.rejects(upload("Nombre completo\n=SUMA(1)"), { statusCode: 400 });
+  await assert.rejects(conversation.attach(draft, Buffer.alloc(600_000), owner), { statusCode: 413 });
+  const missing = (await upload("Apellido\nPérez")).certificados;
+  assert.deepEqual(missing.summary.missing, [field.label]);
+  const duplicates = (await upload("Nombre completo\nDiana Pérez\nDiana Pérez")).certificados;
+  assert.equal(duplicates.summary.valid, 1);
+  assert.equal(duplicates.summary.duplicates, 1);
+  assert.match(duplicates.summary.issues[0], /Duplicado/);
+  const advice = await ask("Corrige los duplicados", { id: draft });
+  assert.match(advice.texto, /corregir o excluir cada fila/i);
+  assert.equal(advice.certificados.version, duplicates.version);
+  const complete = (await upload("Nombre completo\nDiana Pérez\nErnesto Pérez")).certificados;
+  assert.equal(complete.summary.valid, 2);
+  assert.equal(complete.summary.total, 2);
+  assert(!JSON.stringify(complete).includes("Ernesto"));
+  await assert.rejects(conversation.confirm(draft, duplicates.version, owner), { statusCode: 409 });
+  const confirm = () => conversation.confirm(draft, complete.version, owner);
+  const { ticket } = await confirm();
+  await assert.rejects(confirm(), { statusCode: 409 });
+  await assert.rejects(conversation.claim(ticket, anotherSession), { statusCode: 404 });
+  authorized = false;
+  await assert.rejects(conversation.claim(ticket, owner), { statusCode: 403 });
+  authorized = true;
+  template.revision++;
+  await assert.rejects(conversation.claim(ticket, owner), { statusCode: 409 });
+  template.revision--;
+  const claimed = await conversation.claim(ticket, owner);
+  assert.deepEqual(claimed.rows, [["Diana Pérez"], ["Ernesto Pérez"]]);
+  await assert.rejects(conversation.claim(ticket, owner), { statusCode: 404 });
+
+  const cancelled = (await ask("Preparar certificados")).certificados.id;
+  assert((await ask("Cancela eso", { id: cancelled })).certificados.cancelled);
+  await assert.rejects(conversation.attach(cancelled, Buffer.from("nombre\nDiana"), owner), { statusCode: 404 });
+  const expired = (await ask("Preparar certificados")).certificados.id;
+  now += 16 * 60_000;
+  await assert.rejects(ask("Revisar lote", { id: expired }), { statusCode: 404 });
+  assert.equal(await ask("¿Cómo preparo certificados para un curso?"), null);
+  assert.equal(await ask("Quiero preparar una plantilla de certificados"), null);
+});

@@ -39,3 +39,4 @@
   .as-studio .as-actions { align-items:stretch; }
   .as-studio .as-field { min-width:0; }
 }
+.as-package-value { overflow-wrap: anywhere; }

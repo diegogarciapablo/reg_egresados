@@ -1,34 +1,38 @@
 import { plainText } from "./text.js";
 import { assistantPersonality } from "./llm/config.js";
 
-const baseResponse = (intent, status, text = "") => ({
+export const baseResponse = (intent, status, text = "") => ({
   texto: text, intencion: intent, estado: status, informacionInsuficiente: status === "sin_evidencia",
   fuentes: [], enlaces: [], pasos: [], tutorialId: null, tutorial: null, accionesSugeridas: [], aclaracion: null,
   modoRespuesta: "documental", sugerenciasRelacionadas: [],
 });
 
-const suggestions = {
-  banners: [
-    ["adm-banner-crear", "Crear un banner"], ["adm-banner-capas", "Añadir una capa"],
-    ["adm-banner-encuadre", "Ajustar el encuadre en móvil"], ["adm-banner-listado", "Publicar un diseño"],
-  ],
-  "certificados-studio": [
-    ["adm-cert-plantilla", "Crear una plantilla"], ["adm-cert-campos", "Añadir campos dinámicos"],
-    ["adm-cert-importar", "Importar desde Excel"], ["adm-cert-historial", "Consultar la verificación en el historial"],
-  ],
-  ficha: [
-    ["grad-editar-ficha", "Completar Mi ficha"], ["grad-experiencias", "Registrar experiencia"],
-    ["grad-formacion", "Registrar formación académica"], ["grad-cv", "Exportar el CV"],
-  ],
-  verificacion: [["pub-verificar-certificado", "Verificar un certificado"]],
-};
+function cite(response, { id, title, version, section }) {
+  const source = response.fuentes.find(item => item.id === id);
+  if (!source) response.fuentes.push({ id, titulo: title, version, secciones: [section] });
+  else if (!source.secciones.includes(section)) source.secciones.push(section);
+}
+
+function addExcerpts(response, excerpts) {
+  for (const excerpt of excerpts) {
+    response.texto = [response.texto, plainText(excerpt.content)].filter(Boolean).join("\n\n");
+    cite(response, excerpt);
+  }
+}
 
 export class ContextBuilder {
+  constructor(suggestions = {}) {
+    this.suggestions = suggestions;
+  }
+
   build({ scope, intent, evidence, catalog, skills, module, evaluation }) {
     const destination = evidence && catalog.navigation.get(evidence.best.destination);
     const tour = evidence && intent.intent === "tutorial" ? this.pickTutorial(catalog, skills, evidence, evaluation) : null;
     const evidenceLinks = new Map((evidence?.related ?? []).map(source => [source.id, catalog.navigation.get(source.destination)]));
-    const related = (suggestions[module ?? intent.modules[0]] ?? []).flatMap(([id, label]) => {
+    const topic = module ?? intent.modules[0];
+    const suggestionsForModule = intent.reason !== "practica_banner" && Object.hasOwn(this.suggestions, topic)
+      ? this.suggestions[topic] : [];
+    const related = suggestionsForModule.flatMap(([id, label]) => {
       const guide = catalog.guides.get(id);
       const route = guide && catalog.navigation.get(guide.destino);
       return route && (guide.estado === "aprobada" || (evaluation && guide.estado === "pendiente_aprobacion"))
@@ -66,16 +70,21 @@ export class ResponseBuilder {
         ? "El asistente puede orientarte con instrucciones documentadas. Las operaciones se realizan desde la pantalla autorizada."
         : "No puedo ampliar los permisos de esta consulta ni mostrar información restringida.");
     }
-    if (intent.reason === "assistant_studio_pendiente") {
+    if (intent.reason === "assistant_studio_pendiente" && !evidence) {
       if (context.studioDestination) {
         const { id, ruta } = context.studioDestination;
-        return { ...baseResponse(type, "respondida", "Abre Assistant Studio en Gestión. En Aprendizaje, revisa la señal y vincula un borrador. Evalúa el cambio con un caso sintético antes de enviarlo a aprobación."),
+        return { ...baseResponse(type, "respondida", "En Assistant Studio, abre Aprendizaje, revisa la señal y vincula un borrador. Evalúa el cambio con un caso sintético y envíalo a revisión humana. Falta una guía aprobada vinculada a esta consulta."),
           enlaces: [{ id, ruta, titulo: "Assistant Studio" }], accionesSugeridas: [{ tipo: "ofrecer_enlace", destino: id }] };
       }
-      if (context.originalLocal) {
-        return baseResponse(type, "respondida", "Assistant Studio conserva sus permisos editoriales en el laboratorio separado.");
-      }
-      return baseResponse(type, "respondida", "Assistant Studio aún no está disponible. El flujo previsto es registrar una señal sin datos personales, preparar una guía con evidencia, someterla a revisión humana e indexarla solo después de su aprobación. Después se evalúa si la guía resuelve la consulta.");
+      return baseResponse(type, "respondida", "El flujo editorial parte de una duda desidentificada y un borrador con evidencia. La revisión humana precede a la aprobación, la indexación y la evaluación. Falta una guía aprobada que detalle este procedimiento.");
+    }
+    const { grounding } = context;
+    if (grounding && !grounding.comparison && !grounding.partial) {
+      const answer = baseResponse(type, grounding.excerpts.length ? "respondida" : "sin_evidencia");
+      addExcerpts(answer, grounding.excerpts);
+      answer.texto = [answer.texto, grounding.notice].filter(Boolean).join("\n\n");
+      answer.informacionInsuficiente = Boolean(grounding.notice);
+      return answer;
     }
     if (!evidence && context.interfaceHelp) {
       const { destination: route, tour: guide, title } = context.interfaceHelp;
@@ -96,11 +105,14 @@ export class ResponseBuilder {
         sugerenciasRelacionadas: type === "fuera_alcance" ? [] : context.related,
       };
     }
-    const { best, sections, desired } = evidence;
+    const { best, sections, desired, linkedStep } = evidence;
     const from = name => sections.filter(section => section.section === name);
     const procedures = from("procedimiento").flatMap(section =>
       [...section.content.matchAll(/^\s*\d+\. +(.+(?:\n(?!\s*\d+\. +).+)*)/gm)].map(match => plainText(match[1]))
     ).filter(Boolean).slice(0, 8).map((text, index) => ({ numero: index + 1, texto: text }));
+    const practice = intent.reason === "practica_banner";
+    const preview = practice ? procedures.findIndex(step => /probar animaci[oó]n/i.test(step.texto)) : -1;
+    if (practice && preview < 0) return baseResponse(type, "sin_evidencia", personality.noEvidence);
     const section = type === "navegacion" || type === "orientacion"
       ? from("descripcion")[0]
       : (from(desired === "procedimiento" ? "descripcion" : desired)[0] ?? sections[0]);
@@ -109,13 +121,17 @@ export class ResponseBuilder {
     const concise = (input.preferences?.formato === "breve" || intent.brief || intent.simplification) && type !== "tutorial";
     const simpler = intent.simplification ? from("resultado-esperado").find(item => item.content !== section?.content) : null;
     const progress = intent.finishedStep > 0 && intent.finishedStep <= procedures.length;
-    const shownSteps = progress ? procedures.slice(intent.finishedStep, intent.finishedStep + 1) : concise ? [] : procedures;
+    const shownSteps = progress ? procedures.slice(intent.finishedStep, intent.finishedStep + 1)
+      : practice ? procedures.slice(0, preview + 1)
+      : concise || linkedStep?.position === "before" ? [] : procedures;
     const content = progress
       ? (shownSteps.length ? "Este es el siguiente paso de la guía." : "Has indicado que completaste el último paso de la guía.")
-      : simpler?.content ?? (concise ? section?.content ?? best.content : overview);
+      : practice && shownSteps.length
+        ? "Practica con contenido ficticio. Revisa la vista previa en Banner Studio y termina el ejercicio antes del guardado."
+        : simpler?.content ?? (concise ? section?.content ?? best.content : overview);
     const result = baseResponse(type, "respondida", plainText(content).slice(0, 1800));
     result.sugerenciasRelacionadas = context.related;
-    const usedSections = [progress ? null : (simpler?.section ?? section?.section), concise || progress ? null : validation?.section,
+    const usedSections = [progress || practice ? null : (simpler?.section ?? section?.section), concise || progress || practice ? null : validation?.section,
       progress || shownSteps.length ? "procedimiento" : null].filter(Boolean);
     result.fuentes = [{ id: best.id, titulo: best.title, version: best.version, secciones: [...new Set(usedSections)] }];
     if (destination) {
@@ -123,6 +139,11 @@ export class ResponseBuilder {
       result.accionesSugeridas.push({ tipo: "ofrecer_enlace", destino: destination.id });
     }
     result.pasos = shownSteps;
+    if (linkedStep && !progress) {
+      if (linkedStep.position === "before") result.texto = `${linkedStep.content}\n\n${result.texto}`;
+      else if (!concise) result.pasos = [...result.pasos, { numero: result.pasos.length + 1, texto: linkedStep.content }];
+      if (linkedStep.position === "before" || !concise) cite(result, linkedStep);
+    }
     if (tour && !progress) {
       result.tutorialId = tour.id;
       result.tutorial = {
@@ -137,6 +158,18 @@ export class ResponseBuilder {
     }
     if (scope === "admin" && type === "tutorial" && !result.pasos.length) {
       result.texto = "Consulta la guía autorizada para seguir el procedimiento desde Gestión.";
+    }
+    if (grounding?.comparison) {
+      const other = grounding.comparison;
+      result.texto = `${plainText(best.title || best.id)}\n${result.texto}`;
+      addExcerpts(result, [{ ...other, content: `${other.title || other.id}\n${other.content}` }]);
+    }
+    if (grounding?.partial) {
+      addExcerpts(result, grounding.excerpts);
+      if (grounding.notice) {
+        result.texto += "\n\n" + grounding.notice;
+        result.informacionInsuficiente = true;
+      }
     }
     return result;
   }

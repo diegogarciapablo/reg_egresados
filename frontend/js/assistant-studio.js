@@ -204,6 +204,8 @@ export async function mountAssistantStudio(root, api) {
     const kind = state.view;
     const catalog = state.summary.catalog;
     const registered = await get("/versiones", { kind });
+    const packages = kind === "skill" && catalog.packagePublication ? await get("/paquetes-skill") : [];
+    const byPackage = new Map(packages.map(item => [item.id, item]));
     if (signal.aborted || number !== state.sequence) return;
     const section = element("section", "as-card");
     section.append(element("h2", "", kind === "agente" ? "Versiones de " + state.agentBase.id : views.find(([id]) => id === kind)[1]));
@@ -251,6 +253,59 @@ export async function mountAssistantStudio(root, api) {
       draftDirty = false;
       inspector.replaceChildren(element("h3", "", title), node);
       return true;
+    }
+    function inspectPackage(item) {
+      const block = element("div");
+      const props = element("dl");
+      for (const [label, value] of [
+        ["Versión", item.version], ["Ámbito", item.scope], ["Estado editorial", item.active ? "Habilitada" : item.state],
+        ["Procedencia del paquete", item.provenance?.candidate ?? item.provenance?.url ?? "Pendiente"],
+        ["Evidencia de procedencia", item.terms?.origin ?? "Pendiente"],
+        ["Evidencia de derechos de uso", item.terms?.rights ?? "Pendiente"],
+        ["Licencia o términos", item.terms?.license ?? item.license ?? "Pendiente"],
+        ["Permisos", item.declaredPermissions.join(", ")],
+        ["Verificación funcional", item.verification ? item.verification.case + " · " + toDate(item.verification.checkedAt)
+          : item.trial ? "Ensayo previo · verificación de publicación pendiente" : "Pendiente"],
+        ["Huella revisada", item.fingerprint ?? "Pendiente"],
+      ]) props.append(element("dt", "", label), element("dd", "as-package-value", value));
+      block.append(element("p", "", item.description), props);
+      if (item.blockers.length) {
+        const reasons = element("ul");
+        reasons.append(...item.blockers.map(reason => element("li", "", reason)));
+        block.append(reasons);
+      }
+      const actions = element("div", "as-actions");
+      const labels = { verificar: "Verificar paquete", enviar: "Enviar a revisión", aprobar: "Aprobar versión y huella",
+        habilitar: "Habilitar", deshabilitar: "Deshabilitar", revocar: "Revocar versión" };
+      const origin = field("Referencia de procedencia");
+      const rights = field("Referencia de autorización de uso");
+      const license = field("Términos documentados", "", { values: [["", "Selecciona una opción"],
+        ["uso-interno-documentado", "Uso interno documentado"], "MIT", "Apache-2.0", "BSD-3-Clause"] });
+      if (item.actions.includes("enviar")) block.append(origin.node, rights.node, license.node);
+      for (const action of item.actions) {
+        const control = button(labels[action], "btn btn-secondary", async () => {
+          const request = { scope: item.scope, id: item.id, action };
+          if (action !== "verificar") request.revision = item.revision;
+          if (action === "enviar") {
+            if (origin.read().trim().length < 10 || rights.read().trim().length < 10 || !license.read()) {
+              message("Completa las dos referencias y selecciona los términos de uso.", true);
+              return;
+            }
+            request.terms = { origin: origin.read(), rights: rights.read(), license: license.read() };
+          }
+          if (action !== "verificar" && !confirm("¿" + labels[action] + "?")) return;
+          control.disabled = true;
+          try {
+            await ask("/paquetes-skill", "POST", request);
+            message("Cambio editorial registrado.");
+            await render();
+          } catch (error) { message(error.message, true); }
+          finally { control.disabled = false; }
+        });
+        actions.append(control);
+      }
+      block.append(actions);
+      inspectTitle(item.name, block);
     }
     async function openVersion(meta) {
       try {
@@ -339,8 +394,10 @@ export async function mountAssistantStudio(root, api) {
         })])));
       if (kind === "skill") baseList.append(table(["Skill", "Categoría", "Estado", "Dependencias", "Acción"], catalog.skills
         .filter(skill => included(skill.id, skill.nombre, skill.categoria, ...skill.modulos))
-        .map(skill => [skill.nombre, skill.categoria, skill.estado, skill.dependeDe.join(", ") || "—",
+        .map(skill => [skill.nombre, skill.categoria, byPackage.get(skill.id)?.active ? "habilitada" : byPackage.get(skill.id)?.state ?? skill.estado,
+          skill.dependeDe.join(", ") || "—",
           button("Consultar Skill", "btn btn-secondary", () => {
+            if (byPackage.has(skill.id)) return inspectPackage(byPackage.get(skill.id));
             const block = element("div");
             block.append(element("p", "", skill.descripcion), element("pre", "as-raw", JSON.stringify(skill, null, 2)));
             if (can("editar")) block.append(button("Proponer revisión", "btn btn-secondary", () =>

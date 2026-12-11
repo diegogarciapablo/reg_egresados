@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { scenarioCorpus, scenarioSystem } from "./syntheticPhase31.js";
-import { tokenBudget } from "./providerWire.js";
+import { contextSize } from "./providerWire.js";
 
 // Este corpus ficticio se mantiene aparte del corpus institucional.
 export const syntheticSample = Object.freeze({
@@ -37,7 +37,7 @@ export function authorizeFixturePacket(packet, fixture) {
       fragmentos: syntheticSample.fragments.map((text, index) => ({ id: "F" + (index + 1), texto: text })),
     }) }),
   ]);
-  const result = Object.freeze({ ...packet, messages });
+  const result = Object.freeze({ ...packet, messages, ...contextSize(messages) });
   approved.add(result);
   return result;
 }
@@ -58,7 +58,7 @@ export function authorizeScenarioPacket({ scenarioId, turnIndex, approval, freeP
       fragmentos: scenario.fragments.map((text, index) => ({ id: "F" + (index + 1), texto: text })),
     }) }),
   ]);
-  const packet = Object.freeze({ messages, estimatedTokens: tokenBudget(messages) });
+  const packet = Object.freeze({ messages, ...contextSize(messages) });
   approved.add(packet);
   return packet;
 }

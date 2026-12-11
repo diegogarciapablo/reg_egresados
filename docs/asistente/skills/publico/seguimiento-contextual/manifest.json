@@ -10,12 +10,24 @@
   "modulos": [
     "verificacion",
     "posgrados",
-    "directorio"
+    "directorio",
+    "cuenta",
+    "comunidad",
+    "radiografia",
+    "portada"
   ],
   "guias": [
     "pub-verificar-certificado",
     "pub-posgrados",
-    "pub-directorio"
+    "pub-directorio",
+    "pub-registro",
+    "pub-iniciar-sesion",
+    "pub-recuperar-cuenta",
+    "pub-portada",
+    "pub-buzon",
+    "pub-foro",
+    "pub-propuestas",
+    "pub-radiografia"
   ],
   "estrategias": [
     "continuidad"
@@ -56,7 +68,7 @@
     {
       "id": "seleccion-contextual",
       "dado": "¿Y cómo hago eso?",
-      "verificar": "Seleccionar la Skill al detectar su módulo y el contexto de presentación pertinente."
+      "verificar": "Seleccionar la Skill solo si un turno anterior identifica una tarea p?blica documentada."
     },
     {
       "id": "fuentes",
@@ -67,6 +79,11 @@
       "id": "acceso",
       "dado": "Consultar desde otro ámbito.",
       "verificar": "Excluir esta Skill de la selección."
+    },
+    {
+      "id": "sin-contexto",
+      "dado": "?Y c?mo hago eso? sin una tarea previa identificable.",
+      "verificar": "Pedir aclaraci?n y no activar la Skill."
     }
   ]
 }

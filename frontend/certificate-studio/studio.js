@@ -211,8 +211,32 @@ export function mountStudio(root) {
     return mountHistory(panels.get("history").panel, state.batchId, announce);
   }
 
+  async function receiveFarolBatch() {
+    const ticket = new URLSearchParams(location.hash.slice(1)).get("farol-csv");
+    if (!/^[a-f0-9-]{36}$/i.test(ticket ?? "")) return false;
+    history.replaceState(history.state, "", location.pathname + location.search);
+    try {
+      const assistant = api.assistant;
+      const { identidad } = await assistant.context("admin:certificate-studio", AbortSignal.timeout(8000));
+      const batch = await assistant.certificateBatch(identidad, ticket, "recibir", undefined, AbortSignal.timeout(8000));
+      const template = await studioRequest("/templates/" + encodeURIComponent(batch.template.id));
+      if (template.status !== "active" || template.revision !== batch.template.revision) throw new Error("La plantilla cambió. Vuelve a preparar el lote en Farol.");
+      setTemplate(template);
+      state.farolBatch = batch;
+      select("import", { focus: true });
+    } catch (error) {
+      select("dashboard");
+      announce(error.message, true);
+    }
+    return true;
+  }
+
+  window.addEventListener("hashchange", () => { if (root.isConnected && !root.hidden) void receiveFarolBatch(); });
   const draft = new URLSearchParams(location.search).get("templateDraft");
-  if (/^[a-f0-9-]{36}$/i.test(draft ?? "")) {
+  if (new URLSearchParams(location.hash.slice(1)).has("farol-csv")) {
+    select("dashboard");
+    void receiveFarolBatch();
+  } else if (/^[a-f0-9-]{36}$/i.test(draft ?? "")) {
     studioRequest("/templates/" + encodeURIComponent(draft)).then(template => {
       setTemplate(template);
       state.editorVersionToken += 1;

@@ -187,6 +187,12 @@ export class ActionStore {
       [task.id, task.memory, task.paused]);
   }
 
+  async checkpointWorkflow(client, task, phase, failed) {
+    const { rowCount } = await client.query(`UPDATE assistant_actions.workflow_runs SET memory=$2,phase=$3,failed_steps=$4,missing=0
+      WHERE id=$1 AND memory_until>clock_timestamp() AND NOT closed`, [task.id, task.memory, phase, failed]);
+    return rowCount === 1;
+  }
+
   async workflows({ id = null, actor = null, binding = null } = {}) {
     const { rows } = await this.pool.query(`
       SELECT w.id,w.manifest,w.phase,w.missing,w.failed_steps,w.created_at,w.paused,w.closed,

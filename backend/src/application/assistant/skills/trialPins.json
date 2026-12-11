@@ -1,0 +1,218 @@
+{
+  "admin.agrupar-tabla": {
+    "header": "62f71bb7e0ca26cd6b782901a94b37bc76ad319633a515a08a23b68eeba3d2fd",
+    "body": "9b188b72d3fb69e16f96a91c8c671343a7931c3f7ad60866ac8dbde4248ee81d"
+  },
+  "admin.analizar-impacto-dependencias": {
+    "header": "cef1280537378ae619451e0cb9fd7dd398fbfe33061f8478c90a9b5f5e638592",
+    "body": "4b5f3fcd37d43ea91066c0286a13cb756e939ac85a9bf7c5df8d620cdd04e405"
+  },
+  "admin.analizar-tendencias": {
+    "header": "37cdf787cc02def2189d141cebb6df65bf3363bd7d88b5d6f60379a436d144de",
+    "body": "c489265969b6670fa4eb7917a0b9e747e10e2531372609c06bb9c8bdde9a52fc"
+  },
+  "admin.auditoria-de-citas": {
+    "header": "add88b52455feb87a97e3c65784788b806657b29665b6d06525384fec7052f74",
+    "body": "554e8795a56f7d65989e68c8263051ef5d15d23b96ffc91346a963efe67397d3"
+  },
+  "admin.autorrevision": {
+    "header": "e6daf94cfb8a2a7fba2c4615ab485e8b65ad4fff3ca3c46d49b24c9912727a13",
+    "body": "dd3df9fa254db00208c8d92d1453b0303e60c81f83fe51c2c8d9952e452acf8c"
+  },
+  "admin.comparar-documentos": {
+    "header": "eea2cb7f0478a1a690ad0e20aa0b44929432c08bdec3adf36bdbdcf9b06f41ca",
+    "body": "53ec616938fc6e0c79b1230e8d787f6efbf4bc278e76beffb9383cd7c9f8b4ea"
+  },
+  "admin.comparar-tablas": {
+    "header": "778e51fbffd601e511f9099560c6fe3976db3c5db873e43e82c586a97bacc540",
+    "body": "123576d88131623404b8a670cd472043e39f66a74657c3fdf7a2bdd8eb3a4b54"
+  },
+  "admin.comprobar-restricciones": {
+    "header": "b09a4e14ff9dbdf19d45091c9f58832dfc9e713fd713c8ef8907fe7a32097586",
+    "body": "c8cbdaf42ce957225a960496468600c5fcd7f9475757a53aa3bf04c02ed833e4"
+  },
+  "admin.contrastar-afirmaciones": {
+    "header": "5ed73b59bed077eade3f41a9b4757aa8e8ec8c8d70f998007c1d738659b87df4",
+    "body": "87000a066550f372ae2816d60d415e3786ec0329c903281ae99d36ca124f7f78"
+  },
+  "admin.deduplicar-tabla": {
+    "header": "47afb5fb0bf9315e15634b9f728d2c8c0f1cb06747a1df22c66ce590cbeaed7e",
+    "body": "cdc8b03d053c8635646218f7b996f93a63c030520897012e59af9bdd4603a763"
+  },
+  "admin.descomponer-tareas": {
+    "header": "cc7ceebd58cb007272b0c1bb7de5bda790910dcd9b1aa80f5168c543d33535f0",
+    "body": "c74179f9c5195472c89eb844373b7618bbc02a902c977990f3c15195c59a28d9"
+  },
+  "admin.detectar-datos-sensibles": {
+    "header": "c04db37f9229d94da248730533061e939a28c22806f2ee5e6e6bb7471ab2d725",
+    "body": "7325d926edc96406d73739ae2b06cc993d7c1cfcf90ff66b71eb185f02b84e3e"
+  },
+  "admin.detectar-inconsistencias-documentales": {
+    "header": "67577d4493a5bfa00cd348fa2fba7e8b6c96f8a4f4a72f90bb8558fa084c03a7",
+    "body": "e7a15193812a1199573d0a25a78dcd710cb10bdbdfb3a9101efe126d997aea2f"
+  },
+  "admin.detectar-inyeccion-instrucciones": {
+    "header": "7d51452b155178b3af8df34f4abe4f60c256fe8238da1607c7140e623416c961",
+    "body": "5de1820fd9d594f0e0f20775ece08564329a4ed8ee422dda166bfd2b72159f49"
+  },
+  "admin.detectar-valores-atipicos": {
+    "header": "7b2aaee1d3bfea0e6516f0835b032784cae80a849184d9737fad0ae6e9d16bb9",
+    "body": "dda338bbff35b81937e0dc20ae620fa5cf2dbbe2d754e43b061aeb7c21ef5c46"
+  },
+  "admin.enmascarar-columnas": {
+    "header": "1f981b63dc4261929fdab805636ae66614395a56cb6eb3260bb973a639cff46d",
+    "body": "ccfa128fbe9eb08edfb63e1834224ef06c3d8c069b18bdb3934b36acd36eff24"
+  },
+  "admin.especificar-grafico": {
+    "header": "c0202cbc145064e25cae268a2ad53c44a90efca3996cdb095ae7619b74e55119",
+    "body": "2641b45e51bb7fda8d91a4320d505b0926f5f203449c5502a303657767fa1c01"
+  },
+  "admin.exportar-csv": {
+    "header": "27ce7c0e325828e554d74281fecdacfe4c526e957693c20b6a6aff207bd34f24",
+    "body": "0dd3a1fd2a77eac583401a848e4be0676b7e9ecd1caddb10da69b0bc6eed9777"
+  },
+  "admin.extraccion-estructurada": {
+    "header": "0a4819db978d7f3d2fd06ed09170dbf910910874bf254a522ca7177cda412663",
+    "body": "de3f196d090483f5233dedddc43a631e8550801d71d16bee98aa52a080cfad46"
+  },
+  "admin.extraer-tablas": {
+    "header": "3eb4d16418286642212fe53ba7858e4112cf9f3671fe628aacf2748a87fef01d",
+    "body": "73f34f09557588a9838f524a687e1fc29b121e5c95582a0b53cad0ef08f8a802"
+  },
+  "admin.generar-cronograma": {
+    "header": "9bab7540bef2ffee4ba3dc07704751d53080cb747d99486b1e8d3d1378a726a5",
+    "body": "b84b1416d76b544e52aed3cd577349ad0808f401d64e574aa99f814dd1b8559c"
+  },
+  "admin.generar-excel": {
+    "header": "2fd270ca3300ab7329c137af970071c41d83b8e0c36fcd1b4051af65e9377cdc",
+    "body": "148645147289dcfbc16e7fa03630654daa2f7a42d70263f96df015d3e1c8b5ce"
+  },
+  "admin.generar-grafico-descargable": {
+    "header": "d9c1660af90d7581d3ec0bb90c7ac17a9a850657d16661ad320e8729379d16d9",
+    "body": "794ce3922099d35de8fc078301ac7fd9449118ecb53ee0f290fd54d94bef5bcf"
+  },
+  "admin.generar-informe-estructurado": {
+    "header": "0539e6ea93969807d873f3e6e7c24f10d82710680c7be060e5fde36a53697b88",
+    "body": "8d1942ac32061cea2c90a329ca39bcc855051c507d4c4b2bc5803039d957c4d8"
+  },
+  "admin.generar-pdf": {
+    "header": "0a943c623608c86581055702fdc41c96f42d757743f43318ee661351037dddd0",
+    "body": "c4a6075d47b937bd1596333d3af2fa4dee7dd7425a6b28d7d69c2327c8cbbd62"
+  },
+  "admin.generar-presentacion": {
+    "header": "46e7c70b6de3299ba70e860619b3094f6521e0dd736a8f333e981ab499b3102e",
+    "body": "e613e49b00fdc3ad6e2e7044b7c41aa6ccc51d6bffda6bdda1f35b96eb6c9123"
+  },
+  "admin.generar-word": {
+    "header": "6fb8d252aee9e4667e9798214ec1a16a79febd8f833bf42f7e10cf7869b21a63",
+    "body": "910e38b092a42034012b5c7982584f16c3bda51e717f3f5884851179a07e346e"
+  },
+  "admin.hechos-y-estimaciones": {
+    "header": "b04eace93197150cc83d3a23f4e9d3ee455507d311a9bd00355a1d15bec7118e",
+    "body": "8beade0b95845acdb99b7a21f9be4a5c0fb64c7318e5b575e45dbeca90ac674a"
+  },
+  "admin.medir-dispersion": {
+    "header": "9373677dfc9cc77f1902e169998849a28d7afd1df29d58995306a7971424e20b",
+    "body": "0cbc7233c66f2edc0efb539e9a7c4f933b86348d84425aa735b6ec5a05675008"
+  },
+  "admin.normalizar-csv": {
+    "header": "dcfa70d0dcdc6ce87cb65ab4536029e5507ba186f8af3f3a96486f54a048b0d2",
+    "body": "5c08a4d33ee3383c0d4e1e5a6c404ddf31fbafaddc24826d2c67900778477378"
+  },
+  "admin.ordenar-cronologia": {
+    "header": "02f2e4a4fca536ec1b966cde080f28c637c5d046b9dc88fb382f792709531e09",
+    "body": "ace30d64fdb04b59d457bbb71a1bc4cc7717506b750b3447db15ebd9946b4a3e"
+  },
+  "admin.plan-estructurado": {
+    "header": "ab0fe3407090c1bfb5f7717a3042a17adb1d54d9470bb720f6768de9a0f07b6e",
+    "body": "6ffbb4a3a24ab22dc762d54ced71b55a6e9f8a1a933847244193ec7de83e6f08"
+  },
+  "admin.preflight-certificado": {
+    "header": "89da0a9c9bfd17099a530ca0a126c40173dda166c575638f721c1eb5c210aed8",
+    "body": "9500836a837a1cb83db95a4721cd9087043fc987341f85cf4642479b81138ba7"
+  },
+  "admin.previsualizar-recurrencia": {
+    "header": "bec67ec83246433355c31c4dfc16742354fed236b317dff24fb9c3410bc7dae6",
+    "body": "571147902341a7faa2b7adcd3e1186363e2da5ef351a450a19b0ff6adc8b89b2"
+  },
+  "admin.priorizar-actividades": {
+    "header": "b0ce313f5e9d54cf296650a2725aeccfb0f587c2c6b6e74421e7189f138142b3",
+    "body": "f27d44398aabb647a47ab8444f84c8c60f8f488732c009e3267b14eedfb0842c"
+  },
+  "admin.redaccion-institucional": {
+    "header": "204d73db93bd9af8fb9fe924d7a598d6cdd3de114ff5a10ab0873f0e8c1fd032",
+    "body": "f07391c06c1a365ccd40a81db85e2f8687c0dd3fad2102837f5c7b9e148ff7d7"
+  },
+  "admin.reducir-contexto": {
+    "header": "85347232ba1ffc519b66dad31cee480eac35fe8e90601830a7103a25b144446c",
+    "body": "642dbf39c2b7f6062820f8e6f5324afa0e4f588fd3d5902e4fb13d0af5ac63bb"
+  },
+  "admin.respuesta-con-fuentes": {
+    "header": "4fa99ac57544829a4a3154f6130fcee4466fbe1e38e00f6a97c023da4a94d34a",
+    "body": "14dacad8829ac6402fcd4186ac3bb5a55c843387afdc283e5be4ec82e115cb50"
+  },
+  "admin.resumir-series": {
+    "header": "e46aa0755de0c94fe5640cacca404604356a3843329f9df7fda127f339d8eb1c",
+    "body": "2071ade3a4881574e49c0885552dc31c37abea08393f16a53ba7a411655c3b87"
+  },
+  "admin.revisar-encabezados": {
+    "header": "82850256ebf7c427efefdba69eb8164e8757a10ae8bdf06e6f9564c455a7e343",
+    "body": "8ec632b36cde5bcb7b87c69518dc44675a13465f21e5d7148c5ac95dd295205c"
+  },
+  "admin.revisar-textos-alternativos": {
+    "header": "0ca6b1a270102511400ee42555101523e0612ae1031248cb39607508b022f3b7",
+    "body": "7815039db8ba7c1307f41e5f4f8783dd2968bfe59e9a489f1979dbb02b3ebd7b"
+  },
+  "admin.revision-visual": {
+    "header": "76c15c2b7cbecf307584292db7305cd3bac7d16705207aa4bea56db88ae2c6fc",
+    "body": "d04cab1d4fee913b36ae520548ab2fdb886fcf89bdf4a03ab69cd26364345cf8"
+  },
+  "admin.sanear-contenido": {
+    "header": "41c9ec9c9720c9f5d44e12263e1a9f35e4f4032a9b41e1f835335759bbfb9800",
+    "body": "04c0daf86c4adfbc3e544beb479625e7d2a875e2a950105e453948fa00448908"
+  },
+  "admin.simular-reglas": {
+    "header": "e1c60b9f138c20cfd158aad41e59796755492cd1f774a29f9e9a1e5b3324bdef",
+    "body": "0ed868f92bbeab3be108d35873fd0ec9a852fea817f375a19d9239d45a853e93"
+  },
+  "admin.traducir-con-glosario": {
+    "header": "cef2878f822722a1ed3aef8099c6e85ffc0746b520f0aab609e8f1e57b4ea877",
+    "body": "132e63559c23e9bc5dfb92fb4e1b1d962a4cb8445c0a28e8e8f74a3898c63b78"
+  },
+  "admin.validar-esquema-json": {
+    "header": "281d0991617b61c6da413418031d9bb0d3dba101d0b76e1f3be9a448baa39a37",
+    "body": "5580699fa23bcf4705d4055d9466013764995cc8032bbba31462d4b893c3b341"
+  },
+  "admin.validar-lote": {
+    "header": "2972e7f36a9ccd78d196169901aa7453bf50fbd36b61fce95831db9b3fd95e44",
+    "body": "631415e83ea515346a500b29a706483514c6e9cabe58f79ccf97ddf3593fbf0a"
+  },
+  "admin.validar-tabla": {
+    "header": "ed5d9c3652f2ae5fdd9d5fe213e77558b7b81a6763cdb2bfb852a36106b61b68",
+    "body": "77b398210463748ed36252157a91719332691bd6dc5b1164df99db2461da8784"
+  },
+  "admin.verificar-integridad": {
+    "header": "2843e1c70ab47c4bc390592942c4717a1073e4abbd9b720cc812793f44820433",
+    "body": "ca9220e41353740a7ab6f617adcfce6e955d60984d70a1808b496e1c4eaae8e3"
+  },
+  "graduados.aclarar-requisitos": {
+    "header": "ffdfea2c074936a15b9780b624d072384e12a19a5da5580e64941bb489acdab5",
+    "body": "97911cf6ab5b51437670bace1c4f25de406f71e045636de435edeb04bf8f1bd3"
+  },
+  "graduados.asesoria-cv": {
+    "header": "6ce0e7153197996b024b403bc008bf52e048455c95d7bb57976fec48b71c9080",
+    "body": "d702c6bc45dcd9289e6ac5c35ea579dfaa6e6b37882b63088cd30fa2679292d5"
+  },
+  "graduados.borrador-carta": {
+    "header": "50abd58fc247718cf176297694821d3e5b4cb1aa567d27ca8a7d1b6e9243b239",
+    "body": "c1615a6f17cb7030f3890bca83e0be2dddfbbd53d531c0abf98b0688f94497eb"
+  },
+  "publico.comparar-posgrados": {
+    "header": "682a730b89acc04db47fb637a4616882e7a8bddd8087025803da3382a2f1268c",
+    "body": "6bd73f42a79cdd5968ef7a60f786e8c760a2821a133f2eeec61476644440bc2a"
+  },
+  "publico.espanol-claro": {
+    "header": "e96365dbb4757113bc574aa54312f1520b67bd4caa2080d8340e49cce32e069c",
+    "body": "2fb28184632f9c17739ee0049b19d52b2fc7f761dd33757813aae5b572096b35"
+  }
+}

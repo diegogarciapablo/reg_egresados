@@ -55,7 +55,8 @@ export class StudioStore {
 
   list(scope, kind) {
     return rows(this.pool, "SELECT scope,kind,object_id AS id,revision,state,active,users_authorized,external_authorized,changed_at " +
-      "FROM assistant_studio.versions WHERE scope=$1 AND kind=$2 ORDER BY changed_at DESC,object_id LIMIT 250", [scope, kind]);
+      "FROM assistant_studio.versions WHERE scope=$1 AND kind=$2 AND payload->>'type' IS DISTINCT FROM 'farol_skill_package' " +
+      "ORDER BY changed_at DESC,object_id LIMIT 250", [scope, kind]);
   }
 
   async get(input, db = this.pool) {
@@ -67,6 +68,20 @@ export class StudioStore {
   active(scope, db) {
     return rows(db, "SELECT scope,kind,object_id AS id,revision,payload FROM assistant_studio.versions " +
       "WHERE scope=$1 AND active ORDER BY kind,object_id", [scope]);
+  }
+
+  packageRows(scope, id = null, db = this.pool) {
+    return rows(db, "SELECT " + columns + " FROM assistant_studio.versions WHERE scope=$1 AND kind='skill' " +
+      "AND payload->>'type'='farol_skill_package' AND ($2::text IS NULL OR object_id=$2) ORDER BY revision DESC", [scope, id]);
+  }
+
+  async updatePackage(row, action, state, active, actor, db) {
+    if (active) await db.query("UPDATE assistant_studio.versions SET active=false,changed_at=now() WHERE " + where +
+      " AND active AND revision<>$4", ref(row));
+    await db.query("UPDATE assistant_studio.versions SET state=$5,active=$6,reviewer=COALESCE($7,reviewer),changed_at=now() WHERE " +
+      where + " AND revision=$4", [...ref(row), state, active, action === "skill_aprobar" ? actor : null]);
+    await this.audit(db, actor, action, row);
+    return this.get(row, db);
   }
 
   async createVersion(input, base, actor, db, validate, action) {
@@ -88,6 +103,7 @@ export class StudioStore {
   transition(input, action, actor, validate) {
     return this.transaction(async db => {
       const row = await this.get(input, db);
+      if (row.payload.type === "farol_skill_package") throw studioError(409, "Usa la revisión de paquetes locales.");
       if (action === "restaurar") return this.createVersion(row, null, actor, db, validate, action);
       const rule = {
         enviar: [row.state === "borrador" && row.author === actor, "revision", false],

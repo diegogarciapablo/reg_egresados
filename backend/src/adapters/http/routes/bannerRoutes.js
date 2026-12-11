@@ -4,10 +4,10 @@ import rateLimit from 'express-rate-limit';
 import path from 'node:path';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { AppError } from '../../../shared/errors/AppError.js';
-import { inspectRaster } from '../../../application/banner/rasterValidation.js';
+import { inspectRaster, maxRasterBytes } from '../../../application/banner/rasterValidation.js';
 import { mediaDir } from '../../persistence/postgres/repositories/PgBannerRepository.js';
 const wrap=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req,res)).catch(next);
-const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:3*1024*1024,files:3,fields:2,fieldSize:512,parts:5}}).fields(['desktop','tablet','mobile'].map(name=>({name,maxCount:1})));
+const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:maxRasterBytes,files:3,fields:2,fieldSize:512,parts:5}}).fields(['desktop','tablet','mobile'].map(name=>({name,maxCount:1})));
 function guardWrite(req,res,next){if(['GET','HEAD','OPTIONS'].includes(req.method))return next();if(req.get('X-Banner-Studio')!=='1'||(req.get('sec-fetch-site')&&!['same-origin','none'].includes(req.get('sec-fetch-site'))))return next(new AppError('Solicitud no autorizada.',403));if(req.get('origin')){try{if(new URL(req.get('origin')).hostname!==new URL(`http://${req.get('host')}`).hostname)return next(new AppError('Origen no autorizado.',403));}catch{return next(new AppError('Origen inválido.',403));}}next();}
 let uploads=0;
 function boundedUpload(req,res,next){if(uploads>=2)return next(new AppError('Hay otras cargas en curso. Intenta de nuevo.',429));uploads++;let done=false;const release=()=>{if(!done){done=true;uploads--;}};res.once('finish',release);res.once('close',release);upload(req,res,next);}

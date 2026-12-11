@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { z } from "zod";
 import { ActionEngine } from "../../backend/src/application/assistant/agents/ActionEngine.js";
@@ -9,6 +10,8 @@ import { FreeBudgetMode, GeminiAdapter, SimulatedGeminiAdapter, syntheticCases }
 import { createAssistantWeb } from "../../backend/src/adapters/http/routes/assistantWebContext.js";
 import { ForbiddenError } from "../../backend/src/shared/errors/AppError.js";
 import { ActionStore } from "../../backend/src/adapters/persistence/postgres/assistant/ActionStore.js";
+import { AssistantCatalogs } from "../../backend/src/application/assistant/registries.js";
+import { defaultCorpusRoot } from "../../backend/src/application/assistant/runtime.js";
 import { assistantPool } from "../../backend/src/adapters/persistence/postgres/assistant/roles.js";
 
 function setup() {
@@ -50,6 +53,8 @@ function setup() {
       actualBanners.set(args.id, args);
     }
     return { id: args.id, version: 2 };
+  }, async reconcileDraft(args) {
+    return actualBanners.has(args.id) ? { id: args.id, version: 2 } : null;
   } });
   const query = "Créame un banner cinematográfico para un taller de redes y ciberseguridad utilizando los colores institucionales";
   const context = { scope: "admin", principal: { id: "admin1", role: "admin", active: true }, binding: "sesion1",
@@ -58,6 +63,24 @@ function setup() {
   return { rows, events, tools, engine, planner, query, context, get writes() { return writes; },
     fail: value => { failLedger = value; }, revoke: () => { revoked = true; } };
 }
+
+test("28A.8 enlaza la solicitud de orientación de registro al recorrido público existente sin ejecutar el alta", async () => {
+  const catalogs = new AssistantCatalogs(defaultCorpusRoot);
+  await catalogs.reload();
+  const context = { scope: "publico", principal: null, module: "cuenta" };
+  const audited = [];
+  const runtime = { catalogs, evaluation: true };
+  const tools = createToolCatalog({ runtime });
+  const planner = new AgentOrchestrator(new ActionEngine({ tools, enabled: true,
+    store: { async audit(event) { audited.push(event); }, async propose() { assert.fail("El registro requiere acción de la persona"); } } }));
+  const guidance = await planner.plan("Guíame para completar el formulario de registro", context);
+  assert.equal(guidance?.accion?.tool, "navigation.start_tour");
+  assert.equal(guidance.accion.result.id, "tour-registro");
+  assert.equal(guidance.accion.result.route, "/registro.html");
+  assert.equal(guidance.accion.confirmation, undefined);
+  assert.equal(audited[0]?.tool, "navigation.start_tour");
+  assert.equal(await planner.plan("Completa mi formulario de registro y acepta los términos por mí", context), null);
+});
 
 test("el plan usa un especialista y vincula versión, argumentos y recurso antes de guardar", async () => {
   const setupState = setup();
@@ -113,6 +136,109 @@ test("expiración, otra sesión, cancelación y pérdida de permisos conservan c
   setupState.revoke();
   assert.equal((await engine.settle(third, "confirm", context)).status, "failed");
   assert.equal(setupState.writes, 0);
+});
+
+test("M-01 vence una herramienta que ignora la señal y conserva sus cupos hasta el cierre", async () => {
+  const { engine, tools, context, events } = setup();
+  const id = "muestra.en_espera";
+  const fast = "muestra.disponible";
+  const output = z.strictObject({ value: z.string() });
+  const definition = { level: 0, scopes: ["admin"], input: z.strictObject({}), output, timeoutMs: 15 };
+  let release;
+  const work = new Promise(resolve => { release = resolve; });
+  const signals = [];
+  tools.set(id, { ...definition, run: (_, { signal }) => { signals.push(signal); return work; } });
+  tools.set(fast, { ...definition, timeoutMs: 500, run: () => ({ value: "lista" }) });
+  const invoke = tool => engine.execute(tool, {}, context, { agent: "design", allowed: [tool] });
+  const operations = Array.from({ length: 4 }, () => invoke(id));
+  const decisions = Promise.all(operations.map(operation => assert.rejects(operation, { name: "TimeoutError" })));
+  try {
+    await Promise.race([decisions, delay(350).then(() => assert.fail("La petición siguió esperando la herramienta vencida"))]);
+    assert.equal(signals.length, 4);
+    assert(signals.every(signal => signal.aborted));
+    assert.equal(events.filter(event => event.tool === id && event.errorCode === "TIMEOUT").length, 4);
+    await assert.rejects(invoke(fast), { statusCode: 429 });
+  } finally { release({ value: "tardía" }); }
+  await Promise.allSettled(operations);
+  await delay(0);
+  assert.deepEqual(await invoke(fast), { result: { value: "lista" } });
+  assert(!events.some(event => event.tool === id && event.status === "completada"));
+});
+
+test("M-01 cancela la espera y bloquea la delegación tardía pese al rechazo posterior", async () => {
+  const { engine, tools, context, events } = setup();
+  const root = "muestra.espera";
+  const child = "muestra.delegada";
+  const definition = { level: 0, scopes: ["admin"], input: z.strictObject({}),
+    output: z.strictObject({}), timeoutMs: 700 };
+  const controller = new AbortController();
+  let entered, release;
+  const started = new Promise(resolve => { entered = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  let invoked = 0;
+  tools.set(root, { ...definition, async run(_, { invoke }) {
+    entered();
+    await gate;
+    await assert.rejects(invoke(child, {}), { name: "AbortError" });
+    throw new Error("fallo tardío de la herramienta");
+  } });
+  tools.set(child, { ...definition, run: () => { invoked++; return {}; } });
+  const execution = engine.execute(root, {}, { ...context, requestSignal: controller.signal }, { agent: "design", allowed: [root, child] });
+  const decision = assert.rejects(execution, { name: "AbortError" });
+  await started;
+  controller.abort();
+  try {
+    await Promise.race([decision, delay(350).then(() => assert.fail("La petición cancelada siguió esperando"))]);
+    assert.equal(engine.running, 1);
+  } finally { release(); }
+  await delay(0);
+  assert.equal(invoked, 0);
+  assert.equal(engine.running, 0);
+  assert.deepEqual(events.map(event => [event.status, event.errorCode]), [["fallida", "CANCELLED"]]);
+});
+
+test("M-01 limita una espera de bloqueo real en el pool aislado de Farol", {
+  skip: process.env.ASSISTANT_ISOLATION_PG !== "true" || process.env.NODE_ENV !== "test", timeout: 5000,
+}, async () => {
+  const { labPassword } = await import("../../backend/scripts/assistantLab.js");
+  const options = { DB_HOST: "egresados_ai_lab_db", DB_NAME: "red_alumni_ai_ui", DB_USER: "assistant_lab_ui",
+    DB_PASSWORD: labPassword("assistant_lab_ui"), SESSION_SECRET: randomUUID(), FAROL_DB_DEADLINES: "true" };
+  const previous = Object.fromEntries(Object.keys(options).map(key => [key, process.env[key]]));
+  Object.assign(process.env, options);
+  let pool, blocker, waiter;
+  try {
+    ({ pool } = await import("../../backend/src/config/database.js"));
+    blocker = await pool.connect();
+    waiter = await pool.connect();
+    assert.equal((await waiter.query("SELECT current_database() AS db")).rows[0].db, "red_alumni_ai_ui");
+    const key = randomInt(100_000, 2_000_000_000);
+    const lock = "SELECT pg_advisory_xact_lock($1)";
+    await blocker.query("BEGIN");
+    await blocker.query(lock, [key]);
+    const { engine, tools, context, events } = setup();
+    const id = "muestra.bloqueo";
+    let underlying;
+    tools.set(id, { level: 0, scopes: ["admin"], input: z.strictObject({}), output: z.strictObject({}), timeoutMs: 80,
+      run() { underlying = waiter.query(lock, [key]); return underlying.then(() => ({})); } });
+    const begin = performance.now();
+    await assert.rejects(engine.execute(id, {}, context, { agent: "design", allowed: [id] }), { name: "TimeoutError" });
+    assert(performance.now() - begin < 800);
+    assert.equal(engine.running, 1);
+    assert.equal(events.at(-1).errorCode, "TIMEOUT");
+    await assert.rejects(underlying, { code: "55P03" });
+    await delay(0);
+    assert.equal(engine.running, 0);
+    await blocker.query("ROLLBACK");
+    await waiter.query(lock, [key]);
+  } finally {
+    if (blocker) { await blocker.query("ROLLBACK"); blocker.release(); }
+    waiter?.release();
+    await pool?.end();
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
 
 test("un fallo de auditoría posterior al guardado se recupera sin duplicar el borrador", async () => {

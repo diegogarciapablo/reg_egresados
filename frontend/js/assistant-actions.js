@@ -5,14 +5,75 @@ const states = {
   completed: "Completado", cancelled: "Cancelado", expired: "Confirmación vencida", failed: "Fallido",
 };
 
-function bannerPreview(value) {
+function bannerPreview(value, saved) {
   const frame = element("iframe", "ra-ai-action-preview");
   frame.title = "Vista previa de Banner Studio";
   frame.src = "/banner-studio/preview.html";
+  const preview = !saved && value.attachment?.preview;
+  const images = preview ? { desktopImage: preview, tabletImage: preview, mobileImage: preview } : {};
   frame.addEventListener("load", () => {
-    frame.contentWindow?.updatePreview?.({ ...value, active: true }, { cleanView: true, assistantPreview: true });
+    frame.contentWindow?.updatePreview?.({ ...value, ...images, active: true }, { cleanView: true, assistantPreview: true });
   }, { once: true });
   return frame;
+}
+
+export function bannerControls(turn, actions) {
+  const { banner } = turn.answer;
+  if (banner.cancelled || turn.actionResult) return null;
+  const ready = banner.missing.length === 0;
+  const panel = element("section", "ra-ai-action");
+  const form = element("form", "ra-ai-proposal-editor");
+  form.hidden = ready;
+  const status = element("p", "ra-ai-action-status");
+  status.setAttribute("role", "status");
+  const controls = element("div", "ra-ai-action-controls");
+  const inputs = {};
+  for (const [field, label, tag, maxLength] of [
+    ["title", "Título", "input", 120], ["description", "Descripción", "textarea", 1500],
+  ]) {
+    if (!ready && !banner.missing.includes(label.toLowerCase())) continue;
+    const wrapper = element("label", "", label);
+    const input = element(tag);
+    input.value = banner[field] ?? "";
+    input.maxLength = maxLength;
+    wrapper.append(input);
+    form.append(wrapper);
+    inputs[field] = input;
+  }
+  if (ready || banner.missing.includes("imagen")) {
+    const wrapper = element("label", "", ready ? "Reemplazar imagen (opcional)" : "Imagen PNG o WebP");
+    const input = element("input");
+    input.type = "file";
+    input.accept = "image/png,image/webp";
+    wrapper.append(input);
+    form.append(wrapper);
+    inputs.image = input;
+  }
+  const submit = button("Actualizar borrador", "ra-ai-link ra-ai-action-primary");
+  submit.type = "submit";
+  form.append(submit, status);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const fields = { id: banner.id };
+    for (const field of ["title", "description"]) {
+      const value = inputs[field]?.value.trim();
+      if (value && value !== banner[field]) fields[field] = value;
+    }
+    void actions.updateBanner(fields, inputs.image?.files[0], status, submit);
+  });
+  if (ready) {
+    const edit = button("Corregir datos", "ra-ai-link", () => {
+      form.hidden = !form.hidden;
+      edit.setAttribute("aria-expanded", String(!form.hidden));
+      if (!form.hidden) form.querySelector("input")?.focus();
+    });
+    edit.setAttribute("aria-expanded", "false");
+    controls.append(edit);
+  } else {
+    controls.append(button("Cancelar borrador", "ra-ai-link", () => actions.cancelBanner(banner.id)));
+  }
+  panel.append(controls, form);
+  return panel;
 }
 
 function detailsList(entries) {
@@ -35,6 +96,74 @@ function certificatePreview(result) {
     preview.append(renderDocumentThumbnail(result.document, { samplePreview: false })))
     .catch(() => { preview.textContent = "No se pudo mostrar la vista previa."; });
   return preview;
+}
+
+export function certificateBatchControls(batch, actions) {
+  const panel = element("section", "ra-ai-action");
+  const toolbar = element("div", "ra-ai-action-controls");
+  const status = element("p", "ra-ai-action-status");
+  status.setAttribute("role", "status");
+  const picker = element("select");
+  picker.setAttribute("aria-label", "Plantilla de certificados");
+  const placeholder = element("option", "", "Selecciona una plantilla");
+  placeholder.value = "";
+  placeholder.disabled = true;
+  picker.append(placeholder);
+  for (const template of batch.templates) {
+    const option = element("option", "", `${template.name} (rev. ${template.revision})`);
+    option.value = template.id;
+    picker.append(option);
+  }
+  picker.value = batch.template?.id ?? "";
+  picker.onchange = () => void actions.selectCertificateTemplate(batch.id, picker.value);
+  panel.append(picker);
+  const run = async (operation, text) => {
+    const controls = [...panel.querySelectorAll("button, select, input")];
+    controls.forEach(control => { control.disabled = true; });
+    status.textContent = text;
+    try { await operation(); }
+    catch (error) { status.textContent = error.name === "TimeoutError" ? "La revisión tardó demasiado. Vuelve a intentarlo." : error.message; }
+    finally { controls.forEach(control => { control.disabled = false; }); }
+  };
+  if (batch.template) {
+    const preview = element("details", "ra-ai-details");
+    preview.append(element("summary", "", "Vista previa de plantilla"), certificatePreview(batch.template));
+    panel.append(preview);
+    const required = batch.template.document.fields.filter(field => field.required).map(field => field.label);
+    if (required.length) panel.append(detailsList([["Campos obligatorios", required.join(", ")]]));
+    const label = element("label", "", batch.summary ? "Reemplazar CSV" : "CSV de participantes");
+    const file = element("input");
+    file.type = "file";
+    file.accept = ".csv,text/csv";
+    label.append(file);
+    panel.append(label);
+    file.onchange = () => {
+      const selected = file.files[0];
+      file.value = "";
+      if (selected) void run(() => actions.attachCertificateCsv(batch.id, selected), "Revisando archivo…");
+    };
+  }
+  const summary = batch.summary;
+  if (summary) {
+    panel.append(detailsList([["Filas válidas", `${summary.valid} de ${summary.total}`], ["Columnas", summary.headers.join(", ")],
+      ...(summary.valid !== summary.total ? [["Filas con errores", String(summary.total - summary.valid)], ["Duplicadas", String(summary.duplicates)]] : []),
+      ...(summary.missing.length ? [["Campos sin asignar", summary.missing.join(", ")]] : [])]));
+    if (summary.issues.length) {
+      const issues = element("details");
+      const list = element("ul");
+      for (const issue of summary.issues) list.append(element("li", "", issue));
+      issues.append(element("summary", "", "Ver observaciones"), list);
+      panel.append(issues);
+    }
+    panel.append(element("p", "", "La confirmación traslada el lote al importador para revisarlo. La emisión se decide por separado en Certificate Studio."));
+    const confirm = button("Confirmar y abrir importador", "ra-ai-link ra-ai-action-primary", () => void run(
+      () => actions.openCertificateImport(batch.id, batch.version), "Abriendo Certificate Studio…"));
+    confirm.dataset.certificateConfirm = "";
+    toolbar.append(confirm);
+  }
+  toolbar.append(button("Cancelar lote", "ra-ai-link", () => void actions.cancelCertificateBatch(batch.id)));
+  panel.append(toolbar, status);
+  return panel;
 }
 
 function proposalEditor(result, turn, actions, status) {
@@ -146,16 +275,63 @@ const workflowLabels = {
   pendiente: "Pendiente", preparando: "Preparando", esperando_informacion: "Esperando información",
   esperando_confirmacion: "Esperando confirmaciones", ejecutando: "Ejecutando", completado: "Completado",
   parcialmente_completado: "Parcialmente completado", cancelado: "Cancelado", fallido: "Fallido",
-  pausado: "Pausado",
+  pausado: "Pausado", interrumpido: "Interrumpido",
 };
 
-export function workflowCard(workflow, context, turn, actions) {
+const supervisedLabels = {
+  pendiente: "Pendiente", ejecutando: "Ejecutando", verificado: "Verificado",
+  requiere_aprobacion_humana: "Esperando aprobación", parcial: "Resultado parcial",
+  requiere_correccion: "Requiere corrección", bloqueado: "Bloqueado",
+  no_verificable: "Sin verificación", cancelado: "Cancelado",
+};
+const supervisedReasons = {
+  dependencia: "Dependencia sin completar", presupuesto: "Límite alcanzado", plazo: "Plazo agotado",
+  revocacion: "Acceso revocado", interrupcion: "Resultado anterior incierto", confirmacion: "Confirmación sin completar",
+  revision: "La revisión encontró observaciones",
+};
+const taskName = value => value.replace(/[-_]/g, " ");
+
+function supervisedTasks(current) {
+  const list = element("ul", "ra-ai-agent-list");
+  list.setAttribute("aria-label", "Agentes y tareas del plan");
+  for (const task of current.progress.tasks) {
+    const item = element("li", "ra-ai-agent-task");
+    const heading = element("div", "ra-ai-agent-task-head");
+    const label = task.state === "ejecutando" && task.reviewOf ? "Revisando resultados" : supervisedLabels[task.state];
+    const state = element("span", "ra-ai-agent-task-state", label);
+    state.dataset.activity = task.state === "ejecutando" ? "ejecutando" : "";
+    heading.append(element("strong", "", taskName(task.id)), state);
+    item.append(heading, element("p", "", taskName(task.agent)));
+    if (task.after.length) item.append(element("p", "", "Depende de " + task.after.map(taskName).join(", ")));
+    if (Object.hasOwn(supervisedReasons, task.reason)) item.append(element("p", "", supervisedReasons[task.reason]));
+    list.append(item);
+  }
+  return list;
+}
+
+export function workflowCard(workflow, context, turn, actions, preview = false) {
   const card = element("section", "ra-ai-workflow");
   const current = turn.workflowState ?? workflow;
-  const status = element("p", "ra-ai-action-status", workflowLabels[current.status] ?? current.status);
+  const supervised = context.farol && current.progress?.tasks?.length;
+  const coordinating = supervised && current.status === "ejecutando"
+    && new Set(current.progress.tasks.filter(task => task.state === "ejecutando").map(task => task.agent)).size > 1;
+  const label = coordinating ? "Coordinando agentes" : workflowLabels[current.status] ?? current.status;
+  const status = element("p", "ra-ai-action-status", label);
   status.setAttribute("role", "status");
   card.append(element("h3", "", current.title ?? "Tarea en preparación"), status);
   if (current.topic) card.append(element("p", "ra-ai-tutorial-meta", current.topic + " · revisión " + current.revision));
+  if (preview && !supervised) return card;
+  if (supervised) {
+    card.append(supervisedTasks(current));
+    if (!preview && !current.closed && ["ejecutando", "pausado", "interrumpido", "esperando_confirmacion"].includes(current.status)) {
+      card.append(button("Consultar estado", "ra-ai-link", () => actions.refreshWorkflow(turn)));
+      card.append(button("Cancelar operaciones pendientes", "ra-ai-link", () => actions.refreshWorkflow(turn, true)));
+      if (["pausado", "interrumpido"].includes(current.status)) {
+        card.append(button("Reanudar tarea", "ra-ai-link", () => actions.reviseTask(turn, "resume")));
+      }
+    }
+    return card;
+  }
   if (current.missingFields?.length) card.append(element("p", "", "Datos pendientes · " + current.missingFields.join(", ")));
   if (!current.steps?.length && !current.closed) card.append(button("Consultar estado", "ra-ai-link", () => actions.refreshWorkflow(turn)));
   if (current.failed_steps.length) card.append(element("p", "", "Pasos sin completar · " + current.failed_steps.join(", ")));
@@ -203,7 +379,7 @@ export function actionCard(action, context, turn, actions) {
   const visual = action.tool.startsWith("visual.");
   const banner = result?.banner ?? (Array.isArray(result?.title) ? result : null);
 
-  if (banner) card.append(element("h3", "", banner.title.join(" ")), bannerPreview(banner));
+  if (banner) card.append(element("h3", "", banner.title.join(" ")), bannerPreview(banner, state === "completed"));
   if (visual && typeof result?.image === "string" && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(result.image)) {
     const image = element("img", "ra-ai-visual-preview");
     image.src = result.image;
@@ -247,7 +423,8 @@ export function actionCard(action, context, turn, actions) {
   for (const message of result?.warnings ?? []) card.append(element("p", "ra-ai-tutorial-meta", message));
 
   if (action.confirmation) {
-    const label = graduate ? "Confirmar cambios" : certificate ? "Guardar plantilla" : visual ? "Confirmar fondo" : "Confirmar borrador";
+    const label = graduate ? "Confirmar cambios" : certificate ? "Guardar plantilla" : visual ? "Confirmar fondo"
+      : result?.attachment ? "Confirmar y guardar borrador" : "Confirmar borrador";
     card.append(detailsList([
       ["Entorno", environmentLabel(context)],
       ["Estado anterior", action.confirmation.before], ["Estado nuevo", action.confirmation.after],

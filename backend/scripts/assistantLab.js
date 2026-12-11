@@ -10,10 +10,24 @@ const bootstrapPassword = process.env.ASSISTANT_LAB_BOOTSTRAP_PASSWORD;
 const isLab = process.env.NODE_ENV === "test" && Boolean(bootstrapPassword);
 const migrations = ["020_assistant_lexical", "021_assistant_llm_budget", "022_assistant_studio", "023_assistant_actions", "024_assistant_specialists",
   "025_assistant_workflows", "026_assistant_budget_metrics", "027_assistant_working_memory", "028_assistant_visual_fixture"];
+const labRoles = [...scopes.flatMap(scope => ["ingest", "eval", "read"].map(kind => corpusRole(kind, scope))),
+  "ai_events", "ai_evaluator", "ai_llm_budget", "ai_studio", "ai_studio_signal", "ai_actions",
+  ...scopes.map(scope => "ai_catalog_" + scope)];
 
 export function labPassword(role) {
   if (!isLab) throw new Error("Laboratorio no autorizado.");
   return createHmac("sha256", bootstrapPassword).update(role).digest("base64url");
+}
+
+export function labEnvironment() {
+  return {
+    PATH: process.env.PATH, NODE_ENV: "test", ASSISTANT_MODE: "laboratorio", ASSISTANT_ENABLED: "true",
+    ASSISTANT_PGHOST: labHost, ASSISTANT_PGPORT: "5432",
+    SESSION_SECRET: randomBytes(32).toString("base64url"), DB_HOST: "127.0.0.1",
+    DB_USER: "sin_conexion_en_pruebas", DB_NAME: "sin_conexion_en_pruebas",
+    DB_PASSWORD: randomBytes(24).toString("base64url"),
+    ...Object.fromEntries(labRoles.map(role => ["ASSISTANT_" + role.toUpperCase() + "_PASSWORD", labPassword(role)])),
+  };
 }
 
 export async function prepareLab() {
@@ -45,21 +59,13 @@ export async function prepareLab() {
         result.applied.push(migration);
       }
     }
-    const users = [...scopes.flatMap(scope => ["ingest", "eval", "read"].map(kind => corpusRole(kind, scope))),
-      "ai_events", "ai_evaluator", "ai_llm_budget", "ai_studio", "ai_studio_signal", "ai_actions",
-      ...scopes.map(scope => "ai_catalog_" + scope)];
-    const testEnv = { PATH: process.env.PATH, NODE_ENV: "test", ASSISTANT_MODE: "laboratorio", ASSISTANT_ENABLED: "true",
-      ASSISTANT_PGHOST: labHost, ASSISTANT_PGPORT: "5432",
-      SESSION_SECRET: randomBytes(32).toString("base64url"), DB_HOST: "127.0.0.1",
-      DB_USER: "sin_conexion_en_pruebas", DB_NAME: "sin_conexion_en_pruebas",
-      DB_PASSWORD: randomBytes(24).toString("base64url") };
-    for (const role of users) {
-      const password = labPassword(role);
+    const testEnv = labEnvironment();
+    for (const role of labRoles) {
+      const password = testEnv["ASSISTANT_" + role.toUpperCase() + "_PASSWORD"];
       const { rows: [alter] } = await db.query(
         "SELECT format('ALTER ROLE %I PASSWORD %L', $1::text, $2::text) AS ddl", [role, password]
       );
       await db.query(alter.ddl);
-      testEnv["ASSISTANT_" + role.toUpperCase() + "_PASSWORD"] = password;
     }
     await db.query("COMMIT");
     console.info(JSON.stringify(result));
@@ -99,7 +105,7 @@ async function regressions() {
   runLabCommand(testEnv, ["--test", "pruebas_desarrollo/assistant/assistant.original.test.mjs"]);
   runLabCommand(testEnv, ["--test", "pruebas_desarrollo/assistant/assistant.actions.test.mjs",
     "pruebas_desarrollo/assistant/assistant.specialists.test.mjs", "pruebas_desarrollo/assistant/assistant.workflows.test.mjs",
-    "pruebas_desarrollo/assistant/assistant.advanced.test.mjs"]);
+    "pruebas_desarrollo/assistant/assistant.advanced.test.mjs", "pruebas_desarrollo/assistant/assistant.voice.test.mjs"]);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

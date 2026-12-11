@@ -87,6 +87,9 @@ export function validateDraft({ scope, kind, id, payload }, catalog) {
       return value;
     }
     case "skill": {
+      if (catalog.skills.metadata(id)?.format === "agent-skills") {
+        throw studioError(400, "El identificador pertenece a una Skill revisada fuera de Studio.");
+      }
       const skill = skillSchema.parse({ ...payload, id, acceso: scope, permisos: permission, estado: "habilitada" });
       if (skill.modulos.some(module => !modules.has(module)) || skill.navegacion.some(item => item.destino === "admin.asistente")) {
         throw studioError(400, "Módulo o destino de Skill fuera del catálogo editorial.");

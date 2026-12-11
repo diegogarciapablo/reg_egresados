@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { catalogSchema, skillBundleSchema, skillSchema, tourSchema } from "./catalogSchemas.js";
 import { scopes, scopePermissions } from "./policy.js";
 import { assistantPhrase } from "./intentRouter.js";
+import { loadAgentSkill } from "./agentSkillFormat.js";
+import { agents } from "./agents/AgentOrchestrator.js";
 
 const directory = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const testRoute = /^\/(?:[a-z0-9][a-z0-9/-]*(?:\.html)?)?(?:\?(?:entity|tab)=[a-z0-9_-]+)?$/;
@@ -108,7 +110,7 @@ function verifyDependencies(skills) {
 }
 
 export class SkillRegistry {
-  constructor(items, scope, guides, navigation, tutorials) {
+  constructor(items, scope, guides, navigation, tutorials, packages = new Map()) {
     this.skills = uniqueMap(items.map(skill => ({
       ...skill,
       categoria: skill.categoria ?? categoriesByName[skill.id.split(".").at(-1)] ?? "core",
@@ -126,10 +128,18 @@ export class SkillRegistry {
       assertScopePermissions(scope, skill.permisos, skill.id);
     }
     verifyDependencies(this.skills);
+    this.packages = new Map(packages);
     this.active = new Map();
     this.index = new Map();
+    this.selection = new Map();
+    this.trials = new Map();
     for (const skill of this.skills.values()) {
-      for (const token of [...skill.modulos, ...skill.guias, ...skill.ejemplos.map(x => assistantPhrase(x.pregunta))]) {
+      const { id, version, acceso, estrategias, modulos, guias, recorridos, intenciones } = skill;
+      const examples = skill.ejemplos.map(example => assistantPhrase(example.pregunta));
+      const format = packages.get(id)?.metadata?.format ?? "legacy";
+      if (packages.get(id)?.metadata?.trial) this.trials.set(id, packages.get(id).metadata);
+      this.selection.set(id, Object.freeze({ id, version, acceso, format, estrategias, modulos, guias, recorridos, intenciones, examples }));
+      for (const token of [...modulos, ...guias, ...examples]) {
         if (!this.index.has(token)) this.index.set(token, new Set());
         this.index.get(token).add(skill);
       }
@@ -152,8 +162,67 @@ export class SkillRegistry {
 
   candidates(intent, evaluation) {
     const allowed = new Set(this.available(evaluation));
+    const phrase = " " + intent.phrase + " ";
     return [...new Set([...intent.modules, ...intent.guides, intent.phrase].flatMap(key => [...(this.index.get(key) ?? [])]))]
-      .filter(skill => allowed.has(skill));
+      .filter(skill => {
+        if (!allowed.has(skill)) return false;
+        const external = this.packages.get(skill.id)?.metadata;
+        return !external || (skill.intenciones.includes(intent.intent)
+          && external.triggers.some(trigger => phrase.includes(" " + trigger + " ")));
+      })
+      .map(skill => this.selection.get(skill.id));
+  }
+
+  metadata(id) {
+    const skill = this.skills.get(id);
+    if (!skill) return null;
+    return structuredClone(this.packages.get(id)?.metadata ?? {
+      id, format: "legacy", name: skill.nombre, description: skill.descripcion, version: skill.version,
+      provenance: { path: this.packages.get(id)?.path ?? "Assistant Studio" }, license: null,
+      agents: Object.keys(agents).filter(agent => agents[agent].skills.includes(id)),
+      declaredPermissions: skill.permisos, requiredTools: [], modules: skill.modulos, intents: skill.intenciones,
+      evaluation: "legacy", active: skill.estado === "habilitada",
+    });
+  }
+
+  trialCandidates(intent, module, permitted) {
+    if (["saludo", "fuera_alcance", "acceso_no_autorizado", "accion_no_autorizada"].includes(intent.intent)) return [];
+    const phrase = " " + intent.phrase.replace(/\b(?:grafcos?|grfaicos?)\b/g,
+      word => word.endsWith("s") ? "graficos" : "grafico") + " ";
+    const candidates = permitted ? [...permitted.keys()].map(id => [id, this.packages.get(id)?.metadata])
+      .filter(([, metadata]) => metadata?.manageable) : this.trials;
+    return [...candidates].flatMap(([id, metadata]) => {
+      if ((module && !metadata.modules.includes(module)) || !metadata.intents.includes(intent.intent)) return [];
+      if (metadata.trialExclusions?.some(exclusion => phrase.includes(" " + exclusion + " "))) return [];
+      if (metadata.trialRequirements && !metadata.trialRequirements.some(requirement => phrase.includes(" " + requirement + " "))) return [];
+      const matches = metadata.triggers.flatMap(trigger => {
+        const occurrences = [];
+        const needle = " " + trigger + " ";
+        for (let at = phrase.indexOf(needle); at >= 0; at = phrase.indexOf(needle, at + 1)) {
+          const clause = phrase.slice(0, at).split(/\b(?:pero|sino|en cambio)\b/).at(-1);
+          const before = clause.trim().split(" ").slice(metadata.trialRequirements ? -7 : -4).join(" ");
+          if (!/\b(?:no|sin|evita|omite)\b/.test(before)) occurrences.push({ start: at, end: at + trigger.length });
+        }
+        return occurrences;
+      });
+      return matches.length ? [{ candidate: this.selection.get(id), matches }] : [];
+    });
+  }
+
+  async packageFingerprint(id) {
+    return this.packages.get(id)?.fingerprint?.();
+  }
+
+  async instructionsFor(candidate, trial = false, publication) {
+    if (!candidate || this.selection.get(candidate.id) !== candidate) throw new Error("Skill fuera de la selección.");
+    const content = this.packages.get(candidate.id)?.instructions;
+    return content ? content(trial, publication) : [...this.skills.get(candidate.id).comportamiento];
+  }
+
+  async resourceFor(candidate, name, trial = false, publication) {
+    const resource = this.packages.get(candidate?.id)?.resource;
+    if (!resource || this.selection.get(candidate.id) !== candidate) throw new Error("Skill sin recursos seleccionados.");
+    return resource(name, trial, publication);
   }
 }
 
@@ -161,18 +230,30 @@ const optionalSkillFiles = {
   "examples.json": "ejemplos", "actions.json": "navegacion", "tests.json": "aceptacion",
 };
 
-async function findModularSkills(root, scope) {
+async function findModularSkills(root, scope, guides, reviews, trialPins) {
   const relative = path.join("skills", scope);
-  const children = await fs.readdir(path.join(root, relative), { withFileTypes: true }).catch(error => {
+  const folder = path.join(root, relative);
+  const children = await fs.realpath(folder).then(real => {
+    if (real !== folder) throw new Error("Directorio de catálogo fuera del ámbito.");
+    return fs.readdir(folder, { withFileTypes: true });
+  }).catch(error => {
     if (error.code !== "ENOENT") throw error;
     return [];
   });
   const skills = [];
   const tours = [];
-  for (const dir of children) {
+  const packages = new Map();
+  for (const dir of children.sort((a, b) => a.name.localeCompare(b.name))) {
     if (!dir.isDirectory() || !directory.test(dir.name)) throw new Error("Directorio de Skill inválido.");
     const dirPath = path.join(relative, dir.name);
     const names = new Set(await fs.readdir(path.join(root, dirPath)));
+    if (!names.has("manifest.json") && names.has("SKILL.md")) {
+      const standard = await loadAgentSkill({ root, relative: dirPath, directory: dir.name, scope, agents, guides,
+        review: reviews.get(scope + "." + dir.name), trialPin: trialPins.get(scope + "." + dir.name) });
+      skills.push(standard.skill);
+      packages.set(standard.skill.id, standard);
+      continue;
+    }
     const manifest = await readJson(root, path.join(dirPath, "manifest.json"));
     for (const [file, field] of Object.entries(optionalSkillFiles)) {
       if (!names.has(file)) continue;
@@ -181,8 +262,11 @@ async function findModularSkills(root, scope) {
     }
     if (names.has("SKILL.md")) {
       if (Object.hasOwn(manifest, "comportamiento")) throw new Error("Comportamiento de Skill repetido.");
-      manifest.comportamiento = (await readCorpusFile(root, path.join(dirPath, "SKILL.md")))
-        .split(/\r?\n\s*\r?\n/).map(value => value.trim()).filter(Boolean);
+      const raw = await readCorpusFile(root, path.join(dirPath, "SKILL.md"));
+      if (/^(?:\uFEFF)?---\r?\n/.test(raw)) {
+        throw new Error("Formatos de Skill superpuestos.");
+      }
+      manifest.comportamiento = raw.split(/\r?\n\s*\r?\n/).map(value => value.trim()).filter(Boolean);
     }
     if (names.has("tour.json")) {
       const tour = tourSchema.parse(await readJson(root, path.join(dirPath, "tour.json")));
@@ -190,15 +274,18 @@ async function findModularSkills(root, scope) {
       manifest.recorridos = [...(manifest.recorridos ?? []), tour.id];
     }
     skills.push(skillSchema.parse(manifest));
+    packages.set(manifest.id, { path: path.join(dirPath, "manifest.json").split(path.sep).join("/") });
   }
-  return { skills, tours };
+  return { skills, tours, packages };
 }
 
 export class AssistantCatalogs {
-  constructor(root, log = () => {}) {
+  constructor(root, log = () => {}, { reviewedSkills = new Map(), trialPins = new Map() } = {}) {
     this.root = root;
     this.log = log;
     this.snapshot = new Map();
+    this.reviews = new Map([...reviewedSkills].map(([id, review]) => [id, Object.freeze({ ...review })]));
+    this.trialPins = new Map([...trialPins].map(([id, pin]) => [id, Object.freeze({ ...pin })]));
   }
 
   async reload() {
@@ -224,10 +311,15 @@ export class AssistantCatalogs {
       }
       const bundle = skillBundleSchema.parse(await readJson(root, path.join("skills", scope + ".json")));
       if (bundle.acceso !== scope) throw new Error("Ámbito inesperado en Skills.");
-      const modular = await findModularSkills(root, scope);
+      const modular = await findModularSkills(root, scope, guides, this.reviews, this.trialPins);
       const tutorials = new TutorialRegistry([...tours, ...modular.tours], scope, navigation, guides);
-      const skills = new SkillRegistry([...bundle.skills, ...modular.skills], scope, guides, navigation, tutorials);
-      const revision = createHash("sha256").update(JSON.stringify([catalog, tours, modular])).digest("hex");
+      const packages = new Map(bundle.skills.map(skill => [skill.id, { path: "skills/" + scope + ".json" }]));
+      for (const [id, definition] of modular.packages) packages.set(id, definition);
+      const skills = new SkillRegistry([...bundle.skills, ...modular.skills], scope, guides, navigation, tutorials, packages);
+      const revision = createHash("sha256").update(JSON.stringify([
+        catalog, tours, bundle, modular.skills, modular.tours,
+        [...modular.packages.values()].flatMap(item => item.metadata ? [item.metadata] : []),
+      ])).digest("hex");
       next.set(scope, { navigation, tutorials, skills, guides, version: catalog.version, revision });
     }
     this.snapshot = next;

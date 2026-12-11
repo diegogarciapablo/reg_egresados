@@ -658,6 +658,18 @@ export async function mountImport(panel, state, announce, openGenerate, onSelect
   };
 
   const advance = () => wizard.goTo(current + 1, { bypassValidation: true, scroll: false });
+  const received = state.farolBatch;
+  if (received) {
+    state.farolBatch = null;
+    if (received.template.id === revision.templateId && received.template.revision === revision.revision) {
+      headers = received.headers;
+      rawRows = received.rows;
+      showFileMeta(`CSV recibido de Farol · ${rawRows.length} filas`);
+      setMapping();
+      advance();
+      announce("Lote recibido de Farol. Revisa la asignación de columnas para continuar.");
+    }
+  }
   next.onclick = async () => {
     next.disabled = true;
     previous.disabled = true;

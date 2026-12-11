@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { corpusRole, corpusTables, assertRestrictedRole } from "./roles.js";
 import { normalize } from "../../../../application/assistant/text.js";
 
@@ -13,6 +14,35 @@ export class PgKnowledgeRepository {
   async assertReady() {
     await assertRestrictedRole(this.pool, corpusRole(this.evaluation ? "eval" : "read", this.scope), [this.view], [this.schema]);
     await this.pool.query("SELECT id FROM " + this.view + " LIMIT 0");
+  }
+
+  async verifyIndex(guides) {
+    const expected = guides.flatMap(({ metadata, hash, destination, fragments }) => fragments.map(fragment => ({
+      id: metadata.id, title: metadata.titulo, module: metadata.modulo, destination, version: metadata.version,
+      status: metadata.estado, hash, ...fragment,
+    })));
+    const search = expected.map(row => ({ id: row.id, section: row.section, ordinal: row.ordinal,
+      title: normalize(`${row.title} ${row.module}`), heading: normalize(row.heading), content: normalize(row.content) }));
+    const { rows } = await this.pool.query(`
+      SELECT f.id, f.title, f.module_id AS module, f.destination_id AS destination, f.version,
+        f.editorial_status AS status, f.hash, f.section_id AS section, f.ordinal, f.heading, f.content,
+        f.search_vector = (setweight(to_tsvector('pg_catalog.spanish', e.title), 'A') ||
+          setweight(to_tsvector('pg_catalog.spanish', e.heading), 'B') ||
+          setweight(to_tsvector('pg_catalog.spanish', e.content), 'D')) AS vector_ok
+      FROM ${this.view} f LEFT JOIN jsonb_to_recordset($1::jsonb)
+        AS e(id text, section text, ordinal int, title text, heading text, content text)
+        ON e.id = f.id AND e.section = f.section_id AND e.ordinal = f.ordinal`, [JSON.stringify(search)]);
+    const key = row => `${row.id}/${row.section}/${row.ordinal}`;
+    const remaining = new Map(expected.map(fragment => [key(fragment), fragment]));
+    for (const { vector_ok, ...row } of rows) {
+      const identifier = key(row);
+      if (!vector_ok || !isDeepStrictEqual(row, remaining.get(identifier))) {
+        throw new Error(`Índice incompatible (${this.scope}): ${identifier}`);
+      }
+      remaining.delete(identifier);
+    }
+    if (remaining.size) throw new Error(`Fragmento ausente en el índice (${this.scope}): ${remaining.keys().next().value}`);
+    return { documents: guides.length, fragments: expected.length };
   }
 
   async search({ terms, phrase, modules, preferredGuides, section, limit = 18 }) {
@@ -42,7 +72,8 @@ export class PgKnowledgeRepository {
 
   async sections(id, hash) {
     const { rows } = await this.pool.query(`
-      SELECT section_id AS section, heading, content, ordinal FROM ${this.view}
+      SELECT id, hash, version, module_id AS module, destination_id AS destination,
+        section_id AS section, heading, content, ordinal FROM ${this.view}
       WHERE id=$1 AND hash=$2 AND ($3::boolean OR editorial_status='aprobada')
       ORDER BY section_id, ordinal LIMIT 25
     `, [id, hash, this.evaluation]);
@@ -54,6 +85,14 @@ export class PgKnowledgeRepository {
       SELECT heading,content FROM ${this.view}
       WHERE id=$1 AND ($2::boolean OR editorial_status='aprobada')
       ORDER BY ordinal LIMIT 25`, [id, this.evaluation]);
+    return rows;
+  }
+
+  async approvedGuide(id, version) {
+    const { rows } = await this.pool.query(`
+      SELECT id, title, version, destination_id AS destination, section_id AS section, heading, content
+      FROM ${this.view} WHERE id=$1 AND version=$2 AND editorial_status='aprobada'
+      ORDER BY ordinal LIMIT 25`, [id, version]);
     return rows;
   }
 }

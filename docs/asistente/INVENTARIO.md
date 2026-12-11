@@ -54,6 +54,40 @@ Las tablas contrastan plantillas HTML, código de interacción, rutas, middlewar
 - **Idiomas.** Las opciones se consultan desde el catálogo y se guardan en Mi ficha. Gestión carece de una entrada de mantenimiento de idiomas en el mapa revisado. [Gestión](../../frontend/js/ui.js) · [Catálogo público](../../backend/src/adapters/http/routes/publicRoutes.js)
 - **PENDIENTE DE CONFIRMACIÓN.** Validar los procedimientos de titulación, inscripción y otras decisiones universitarias externas a la plataforma, el destino oficial del portal separado, el alcance de las respuestas públicas de Comunidad, la inmutabilidad de Auditoría y las operaciones que el código permite en API sin un recorrido completo verificado en interfaz. No incorporar estas afirmaciones al índice sin comprobación.
 
+## Skills registradas en 20B.2
+
+| Ámbito | Paquetes nuevos disponibles en el ensayo explícito |
+| --- | --- |
+| Gestión (13) | `auditoria-de-citas`, `autorrevision`, `comprobar-restricciones`, `especificar-grafico`, `extraccion-estructurada`, `hechos-y-estimaciones`, `normalizar-csv`, `plan-estructurado`, `preflight-certificado`, `redaccion-institucional`, `respuesta-con-fuentes`, `revision-visual`, `validar-lote`. [Paquetes](skills/admin) |
+| Graduados (3) | `aclarar-requisitos`, `asesoria-cv`, `borrador-carta`. [Paquetes](skills/graduados) |
+| Público (2) | `comparar-posgrados`, `espanol-claro`. [Paquetes](skills/publico) |
+
+Los IDs se forman con el prefijo `admin.`, `graduados.` o `publico.` y el nombre del paquete. El estado de activación y las decisiones pendientes están en la [especificación](especificaciones/skills-e-intenciones.md#estado-y-decisiones-de-20b2).
+
+## Skills registradas en 21A
+
+| Capacidad | Paquetes del ensayo de Gestión |
+| --- | --- |
+| Archivos | `generar-word`, `generar-pdf`, `generar-excel`, `generar-presentacion`, `exportar-csv` |
+| Datos | `resumir-series`, `agrupar-tabla`, `comparar-tablas`, `deduplicar-tabla`, `validar-tabla` |
+| Investigación y traducción | `contrastar-afirmaciones`, `ordenar-cronologia`, `traducir-con-glosario` |
+| Automatización | `previsualizar-recurrencia`, `simular-reglas` |
+| Accesibilidad | `revisar-encabezados`, `revisar-textos-alternativos` |
+| Privacidad, integridad y contexto | `enmascarar-columnas`, `verificar-integridad`, `reducir-contexto` |
+
+Las 20 usan el prefijo `admin.` en Red Alumni. Desde 21C, los 38 paquetes de ambas olas cuentan con casos sintéticos de publicación y siguen en borrador. [Paquetes](skills/admin) · [Publicación local y descargas](especificaciones/skills-e-intenciones.md#publicación-local-y-archivos-en-21b)
+
+## Skills registradas en 22A
+
+| Capacidad | Paquetes en borrador del ensayo de Gestión |
+| --- | --- |
+| Documentos | `comparar-documentos`, `extraer-tablas`, `detectar-inconsistencias-documentales`, `generar-informe-estructurado` |
+| Datos | `medir-dispersion`, `detectar-valores-atipicos`, `analizar-tendencias`, `generar-grafico-descargable` |
+| Productividad | `descomponer-tareas`, `priorizar-actividades`, `analizar-impacto-dependencias`, `generar-cronograma` |
+| Seguridad | `detectar-datos-sensibles`, `detectar-inyeccion-instrucciones`, `sanear-contenido`, `validar-esquema-json` |
+
+El catálogo llega a 76 definiciones, con una habilitada, 21 deshabilitadas y 54 en borrador. Los 54 paquetes de las tres olas tienen caso sintético de publicación. Los manifiestos de 22A documentan procedencia local, entradas, salidas y permisos de Gestión. [Paquetes](skills/admin) · [Contratos y límites de 22A](especificaciones/skills-e-intenciones.md#tercera-ola-22a)
+
 ## Manuales a partir de las mismas guías
 
 | Producto | Selección editorial | Salida prevista |

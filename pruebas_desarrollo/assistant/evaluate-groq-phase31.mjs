@@ -270,7 +270,7 @@ async function realEvaluation(env, selectedTurns) {
       const adapter = new GroqCloudAdapter({ apiKey: key, settings: settings(model), fetchImpl: fetchWithQuota(model) });
       comparisons.push(await evaluate({ model, real: true, selectedTurns, transport: async packet => {
         for (let attempt = 0; attempt < 2; attempt++) {
-          await startRequest(packet.estimatedTokens + maxOutputTokens, model);
+          await startRequest(packet.securityInputBudget + maxOutputTokens, model);
           const start = performance.now();
           try {
             const out = await adapter.generate(packet, AbortSignal.timeout(6500));

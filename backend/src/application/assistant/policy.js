@@ -7,6 +7,11 @@ export const scopePermissions = {
   admin: ["sesion-activa", "rol-admin"],
 };
 
+export function alumniActionScope(scope, principal) {
+  return scope === "publico" || (scope === "admin" && principal?.role === "admin")
+    || (scope === "graduados" && principal?.role === "graduate");
+}
+
 export class PermissionGuard {
   authorize(scope, principal) {
     if (!scopes.includes(scope)) throw new ForbiddenError("Ámbito no permitido.");

@@ -28,10 +28,20 @@ function authenticated(req, web) {
   return { ...session, scope };
 }
 
-export function assistantActionRoutes(runtime, web) {
+function untilDisconnect(res) {
+  const controller = new AbortController();
+  res.once("close", () => { if (!res.writableEnded) controller.abort(); });
+  return controller.signal;
+}
+
+export function assistantActionRoutes(runtime, web, sessionStillAuthorized) {
   const router = Router();
   const engine = runtime.actions.engine;
   const json = express.json({ limit: "72kb" });
+  const authorizedContext = req => {
+    const context = authenticated(req, web);
+    return { ...context, authorizeActor: () => sessionStillAuthorized(context, req) };
+  };
 
   router.get("/inventario", async (req, res) => {
     try {
@@ -133,7 +143,8 @@ export function assistantActionRoutes(runtime, web) {
       const id = z.guid().safeParse(req.params.id);
       const changes = taskChange.safeParse(req.body);
       if (!id.success || !changes.success) throw new AppError("Revisión de tarea inválida.");
-      res.json(await runtime.actions.orchestrator.workflows.revise(id.data, changes.data, context));
+      res.json(await runtime.actions.orchestrator.workflows.revise(id.data, changes.data, { ...context,
+        requestSignal: untilDisconnect(res), authorizeActor: () => sessionStillAuthorized(context) }));
     } catch (error) { failure(res, error); }
   });
 
@@ -142,7 +153,8 @@ export function assistantActionRoutes(runtime, web) {
       const context = authenticated(req, web);
       const id = z.guid().safeParse(req.params.id);
       if (!id.success) throw new AppError("Identificador de flujo inválido.");
-      res.json(await runtime.actions.orchestrator.workflows.status(id.data, context));
+      res.json(await runtime.actions.orchestrator.workflows.status(id.data, { ...context,
+        authorizeActor: () => sessionStillAuthorized(context) }));
     } catch (error) { failure(res, error); }
   });
 
@@ -157,31 +169,35 @@ export function assistantActionRoutes(runtime, web) {
 
   router.post("/confirmaciones", json, async (req, res) => {
     try {
-      const context = authenticated(req, web);
+      const context = authorizedContext(req);
       const parsed = decision.safeParse(req.body);
       if (!parsed.success) throw new AppError("Confirmación inválida.");
       const result = await engine.settle(parsed.data.id, parsed.data.decision, context);
+      runtime.actions.bannerConversation?.afterDecision(parsed.data.id, result.status, context);
       res.json(result);
     } catch (error) { failure(res, error); }
   });
 
   router.post("/propuestas", json, async (req, res) => {
     try {
-      const context = authenticated(req, web);
+      const context = authorizedContext(req);
       const parsed = z.strictObject({ tool: z.string().max(80), args: z.record(z.string(), z.unknown()) }).safeParse(req.body);
       if (!parsed.success) throw new AppError("Propuesta inválida.");
       const { tool, args } = parsed.data;
       const prefix = tool.split(".")[0];
       const agent = { graduados: "graduate",
         admin: ["certificate", "institutional", "review"].includes(prefix) ? prefix : "design" }[context.scope];
-      res.json(await runtime.actions.orchestrator.propose(tool, args, context, agent));
+      res.json(await runtime.actions.orchestrator.propose(tool, args, { ...context, requestSignal: untilDisconnect(res) }, agent));
     } catch (error) { failure(res, error); }
   });
 
   router.post("/mcp", json, async (req, res) => {
     let server;
+    const disconnect = untilDisconnect(res);
     try {
       const context = authenticated(req, web);
+      const authorizeActor = () => sessionStillAuthorized(context);
+      if (!await authorizeActor()) throw new UnauthorizedError("Se requiere una sesión vigente de Farol.");
       if (!req.body || Array.isArray(req.body)) throw new AppError("Solo se admite una solicitud MCP por mensaje.");
       const name = req.body.method === "tools/call" ? req.body.params?.name : null;
       if (name && !engine.definitions(context).some(([id]) => id === name)) {
@@ -192,7 +208,7 @@ export function assistantActionRoutes(runtime, web) {
         import("@modelcontextprotocol/sdk/server/mcp.js"),
         import("@modelcontextprotocol/sdk/server/streamableHttp.js"),
       ]);
-      server = new McpServer({ name: "red-alumni-farol", version: "2.0.0" });
+      server = new McpServer({ name: "red-alumni-farol", version: "2.0.0" }, { maxToolInputElements: 8192 });
       const available = engine.definitions(context);
       const allowed = available.map(([id]) => id);
       for (const [id, tool] of available) {
@@ -203,9 +219,10 @@ export function assistantActionRoutes(runtime, web) {
             before: z.string(), after: z.string(), warning: z.string() }).optional() }),
           annotations: { readOnlyHint: !tool.confirmation, destructiveHint: false,
             idempotentHint: !tool.confirmation, openWorldHint: false },
-        }, async args => {
+        }, async (args, { signal }) => {
           try {
-            const value = await engine.execute(id, args, context, { agent: "mcp", allowed });
+            const requestSignal = AbortSignal.any([signal, disconnect]);
+            const value = await engine.execute(id, args, { ...context, requestSignal, authorizeActor }, { agent: "mcp", allowed });
             const structuredContent = JSON.parse(JSON.stringify(value));
             return { structuredContent, content: [{ type: "text", text: JSON.stringify(structuredContent) }] };
           } catch (error) {
@@ -214,7 +231,8 @@ export function assistantActionRoutes(runtime, web) {
           }
         });
       }
-      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true,
+        maxRequestBodySize: 72 * 1024 });
       await server.connect(transport);
       await transport.handleRequest(req, res, req.body);
     } catch (error) {

@@ -102,7 +102,10 @@ import { communityHelpRoutes } from "./adapters/http/routes/communityHelpRoutes.
 import { assistantRoutes } from "./adapters/http/routes/assistantRoutes.js";
 import { ActionEngine } from "./application/assistant/agents/ActionEngine.js";
 import { AgentOrchestrator } from "./application/assistant/agents/AgentOrchestrator.js";
+import { knownPublicProgram } from "./application/assistant/skills/institutional.js";
 import { createToolCatalog } from "./application/assistant/agents/catalog.js";
+import { BannerConversation } from "./application/assistant/agents/BannerConversation.js";
+import { CertificateConversation } from "./application/assistant/agents/CertificateConversation.js";
 import { confirmedGraduateWriter } from "./application/assistant/agents/graduateTools.js";
 import { confirmedCertificateWriter } from "./application/assistant/agents/certificateTools.js";
 import { institutionalWriter } from "./application/assistant/agents/institutionalTools.js";
@@ -269,6 +272,7 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
           defaultSrc: ["'self'"],
           connectSrc: ["'self'", "http:", "https:"],
           imgSrc: ["'self'", "data:", "blob:", "http:", "https:"],
+          ...(assistantRuntime?.synthesis ? { mediaSrc: ["'self'", "blob:"] } : {}),
           upgradeInsecureRequests: null,
         },
       },
@@ -337,6 +341,7 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   const bannerRepo = new PgBannerRepository(pool, withTransaction, auditLogRepository);
   if (assistantRuntime?.actionStore && assistantWeb && env.nodeEnv === "test"
       && env.db.database === "red_alumni_ai_ui" && env.db.user === "assistant_lab_ui") {
+    const bannerConversation = assistantRuntime.service.skillTrialBuild ? new BannerConversation() : null;
     const tools = createToolCatalog({ runtime: assistantRuntime, bannerRepo,
       graduateRepo: graduateRepository, certificateRepo: certificateStudioRepo, listTechnologies, listLanguages,
       institutional: { async statistics() {
@@ -347,7 +352,12 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
           coverage: career.insufficientData ? null : career.coveragePercentage, activePostgraduates: programmes.total };
       } } });
     const engine = new ActionEngine({ tools, enabled: true, store: assistantRuntime.actionStore,
-      saveDraft: bannerRepo.saveConfirmedDraft.bind(bannerRepo), writers: {
+      saveDraft: (args, execution) => args.attachment
+        ? bannerConversation.write(args, execution, (image, context) => bannerRepo.saveConfirmedImageDraft(args, image, context))
+        : bannerRepo.saveConfirmedDraft(args, execution),
+      reconcileDraft: (args, execution) => args.attachment
+        ? bannerRepo.reconcileConfirmedImageDraft(args, execution) : bannerRepo.reconcileConfirmedDraft(args, execution),
+      writers: {
         "graduate.apply_confirmed_changes": confirmedGraduateWriter({ withTransaction, audit: auditLogRepository,
           repositoryFor: client => new PgGraduateRepository(pool, { transactionClient: client }) }),
         "certificate.create_template_draft": confirmedCertificateWriter(certificateStudioRepo, false),
@@ -364,9 +374,19 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
         },
       } });
     assistantRuntime.actions = { engine, orchestrator: new AgentOrchestrator(engine,
-      id => assistantRuntime.catalogs.forScope("admin").agentVersions?.get(id)) };
+      id => assistantRuntime.catalogs.forScope("admin").agentVersions?.get(id),
+      { log: event => assistantRuntime.service.log?.(event) }) };
+    if (bannerConversation) {
+      bannerConversation.connect(assistantRuntime.actions.orchestrator, engine);
+      assistantRuntime.actions.bannerConversation = bannerConversation;
+      assistantRuntime.actions.certificateConversation = new CertificateConversation(certificateStudioRepo);
+    }
+    if (assistantRuntime.service.skillConsumer) {
+      assistantRuntime.service.skillProgramSource = async slugs => (await Promise.all(slugs.map(async slug =>
+        knownPublicProgram(await postgraduateRepository.findBySlugOrId(slug, false), slug)))).filter(Boolean);
+    }
   }
-  if (assistantRuntime) app.use("/api/asistente", assistantRoutes(assistantRuntime, assistantWeb));
+  if (assistantRuntime) app.use("/api/asistente", assistantRoutes(assistantRuntime, assistantWeb, id => userRepository.findById(id)));
   app.use("/api/banner-studio", bannerRoutes(bannerRepo));
   app.use("/api/certificate-studio", certificateStudioRoutes(certificateStudioRepo, { worker: certificateWorker }));
   app.use("/api", publicRoutes({ directoryController, recommendationController, postgraduateController }));

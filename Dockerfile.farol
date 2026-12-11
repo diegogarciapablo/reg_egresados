@@ -1,0 +1,25 @@
+ARG BASE_IMAGE=farol-8093:26d-a3ced313
+FROM ${BASE_IMAGE} AS system
+USER root
+RUN mkdir -p /farol-root/etc /farol-root/home/node /farol-root/tmp /farol-root/tmp/red-alumni-farol/banners \
+  && cp -a /bin /lib /lib64 /farol-root/ \
+  && cp -a /etc/passwd /etc/group /etc/nsswitch.conf /etc/fonts /etc/ld.so.cache /farol-root/etc/ \
+  && chmod 1777 /farol-root/tmp \
+  && chown -R 1000:1000 /farol-root/home/node /farol-root/tmp/red-alumni-farol/banners
+
+FROM scratch
+COPY --from=system /farol-root/ /
+COPY --from=system /usr/bin/ /usr/bin/
+COPY --from=system /usr/lib/ /usr/lib/
+COPY --from=system /usr/lib64/ /usr/lib64/
+COPY --from=system /usr/local/ /usr/local/
+COPY --from=system /usr/share/ /usr/share/
+WORKDIR /opt/farol
+COPY --from=system /usr/src/app/node_modules/ ./node_modules/
+COPY app/ ./
+ENV PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/node NODE_ENV=test
+USER 1000:1000
+RUN ["node", "backend/scripts/farolRelease.js", "verify"]
+EXPOSE 8093
+ENTRYPOINT ["node", "backend/scripts/farolRelease.js"]
+CMD ["serve"]
