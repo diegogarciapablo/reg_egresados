@@ -53,6 +53,7 @@ function request(port, route, { headers = {}, body } = {}) {
 
 test("el acceso integrado revalida la autorización y mantiene la aplicación tras el mismo proxy", async t => {
   let active = true;
+  let revokeDuringQuery = false;
   let lastActor;
   const upstream = http.createServer((req, res) => {
     res.setHeader("content-type", "application/json");
@@ -71,7 +72,11 @@ test("el acceso integrado revalida la autorización y mantiene la aplicación tr
     upstream: new URL("http://127.0.0.1:" + upstream.address().port), port: 0, bind: "127.0.0.1",
     runtime: {
       originalLocal: true, evaluation: false, catalogs: { forScope: () => empty },
-      service: { ask: async params => { lastActor = params.principal; return { response: { texto: "Prueba local" } }; } },
+      service: { ask: async params => {
+        lastActor = params.principal;
+        if (revokeDuringQuery) active = false;
+        return { response: { texto: "Prueba local" } };
+      } },
     },
   });
   t.after(() => gateway.close());
@@ -86,11 +91,19 @@ test("el acceso integrado revalida la autorización y mantiene la aplicación tr
   assert.equal(context.body.studio, false);
   assert.equal(context.body.ambito, "admin");
   const body = { consulta: "¿Dónde está Gestión?" };
-  const content = await request(port, "/api/asistente/admin", { headers: { cookie, "x-alumni-context": context.body.identidad }, body });
+  const headers = { cookie, "x-alumni-context": context.body.identidad };
+  const seguimiento = "08100000-0000-4000-8000-000000000002";
+  const content = await request(port, "/api/asistente/admin", { headers, body: { ...body, seguimiento } });
   assert.equal(content.status, 200);
   assert.deepEqual(lastActor, { id, role: "admin", active: true });
-  active = false;
-  const revoked = await request(port, "/api/asistente/admin", { headers: { cookie, "x-alumni-context": context.body.identidad }, body });
+  const progress = await request(port, "/api/asistente/admin/progreso/" + seguimiento, { headers });
+  assert.equal(progress.status, 200);
+  assert.deepEqual(progress.body.events, [{ sequence: 1, type: "consulta", state: "completada" }]);
+  revokeDuringQuery = true;
+  const interrupted = await request(port, "/api/asistente/admin", { headers, body });
+  assert.equal(interrupted.status, 403);
+  assert(!interrupted.body.texto);
+  const revoked = await request(port, "/api/asistente/admin", { headers, body });
   assert.equal(revoked.status, 401);
   const studio = await request(port, "/api/asistente/studio/resumen?scope=publico", { headers: { cookie } });
   assert.equal(studio.status, 404);

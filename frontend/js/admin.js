@@ -2032,7 +2032,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   entityDefinitions.push({key: "banners", label: "Banner Studio", columns: [], fields: [], creatable: false});
   entityDefinitions.push({key: "certificate-studio", label: "Certificate Studio", columns: [], fields: [], creatable: false});
-  if (location.hostname === "127.0.0.1" && ["8081", "8091", "8092"].includes(location.port)) {
+  if (location.hostname === "127.0.0.1" && ["8081", "8091", "8092", "8093"].includes(location.port)) {
     const access = await api.assistant.context("admin:assistant-studio").catch(() => null);
     if (access?.studio) entityDefinitions.push({ key: "assistant-studio", label: "Assistant Studio", columns: [], fields: [], creatable: false });
     else if (access?.studioConsulta) entityDefinitions.push({ key: "assistant-studio", label: "Assistant Studio (consulta)", columns: [], fields: [], creatable: false, readOnly: true });

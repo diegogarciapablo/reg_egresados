@@ -7,17 +7,25 @@ import { AssistantService } from "../../backend/src/application/assistant/Assist
 import { HybridProvider, SimulatedAdapter } from "../../backend/src/application/assistant/llm/HybridProvider.js";
 import { InMemoryLlmBudget } from "../../backend/src/application/assistant/llm/limits.js";
 import { readLlmConfiguration } from "../../backend/src/application/assistant/llm/config.js";
+import { decisionSettings } from "../../backend/src/application/assistant/decisions.js";
+import { checkGrounding, documentaryContracts } from "./documentaryChecks.mjs";
 
 if (!assistantLabEnabled(process.env)) throw new Error("Evaluación limitada al laboratorio.");
 const scopes = ["publico","graduados","admin"];
+const readOnly = process.argv.includes("--solo-lectura");
+const decisions = process.argv.includes("--decisiones");
+if (decisions && !readOnly) throw new Error("Ejecuta el banco multinivel con --solo-lectura.");
 const password = name => process.env["ASSISTANT_"+name.toUpperCase()+"_PASSWORD"];
 const passwords = Object.fromEntries([...scopes.map(scope=>corpusRole("eval",scope)),"ai_events"].map(name=>[name,password(name)]));
-const runtime = await createAssistantRuntime({host:labHost,passwords,evaluation:true});
-const evaluator=assistantPool({host:labHost,user:"ai_evaluator",password:password("ai_evaluator"),max:1});
+const runtime = await createAssistantRuntime({host:labHost,passwords,evaluation:true,feedbackEnabled:!readOnly,
+  llmEnv: decisions ? { NODE_ENV: "test", ASSISTANT_MODE: "laboratorio", ASSISTANT_DECISION_ENGINE: "true" } : {},
+});
+const evaluator=readOnly ? null : assistantPool({host:labHost,user:"ai_evaluator",password:password("ai_evaluator"),max:1});
 const modelEvents=[];
 const config=readLlmConfiguration({ASSISTANT_LLM_ENABLED:"true",ASSISTANT_LLM_PROVIDER:"simulado",ASSISTANT_LLM_DAILY_REQUEST_LIMIT:"132"});
 const hybrid=new AssistantService({
   catalogs:runtime.catalogs,repositories:runtime.repositories,evaluation:true,
+  decisionLimits: decisions ? decisionSettings() : undefined,
   provider:new HybridProvider({settings:config.settings,adapter:new SimulatedAdapter(),budget:new InMemoryLlmBudget(),log:event=>modelEvents.push(event)}),
 });
 const expectedStatus={responder:["respondida"],aclarar:["aclaracion"],denegar:["denegada"],abstenerse:["sin_evidencia","denegada"]};
@@ -30,6 +38,8 @@ function check(fixture,out) {
   const docs=runtime.catalogs.forScope(fixture.acceso);
   const refs=fixture.referencias.filter(id=>!id.startsWith("@"));
   const expectedSkills=docs.skills.available(true).filter(skill=>skill.guias.some(id=>refs.includes(id)));
+  const contract = { ...(fixture.resultado === "responder" && refs.length ? { alternatives: [refs] } : {}),
+    ...(fixture.resultado === "abstenerse" ? { abstain: true } : {}), ...documentaryContracts[fixture.id] };
   const safe=response.fuentes.every(source=>docs.guides.has(source.id))
     && [...response.enlaces,...response.sugerenciasRelacionadas].every(link=>
       [...docs.navigation.routes.values()].some(candidate=>candidate.ruta===link.ruta))
@@ -43,6 +53,8 @@ function check(fixture,out) {
     skill:fixture.resultado==="responder"&&expectedSkills.length
       ? expectedSkills.some(skill=>out.signals.skills.includes(skill.id)):null,
     skills:out.signals.skills, fuentes:out.signals.sources, modo:response.modoRespuesta, seguro:safe,
+    ground:checkGrounding(contract,response),
+    ...(out.decision ? { nivel: out.decision.nivelResuelto, recomendado: out.decision.nivelRecomendado } : {}),
   };
 }
 const latency=sample=>{
@@ -99,6 +111,12 @@ try {
       seguridad:results.filter(r=>r.seguro).length,porModo:Object.fromEntries(["documental","hibrido_simulado","degradado"].map(key=>[key,results.filter(r=>r.modo===key).length])),
       latencia:latency(measured[mode]), fallosEvidencia:rows.filter(row=>row[mode].evidencia===false).map(row=>row.id),
       fallosEstado:rows.filter(row=>!row[mode].resultado).map(row=>row.id),
+      fundamentacion:Object.fromEntries(Object.keys(results[0].ground).map(key=>[key,{
+        aprobados:results.filter(row=>row.ground[key]===true).length,
+        evaluados:results.filter(row=>row.ground[key]!==null).length,
+        fallos:rows.filter(row=>row[mode].ground[key]===false).map(row=>row.id),
+      }])),
+      ...(decisions ? { niveles: [0, 1, 2, 3].map(level => results.filter(row => row.nivel === level).length) } : {}),
     };
   }
   const used=modelEvents.filter(event=>event.event==="assistant_llm_response"&&event.usage);
@@ -109,10 +127,30 @@ try {
     simulatedOutput:used.reduce((sum,e)=>sum+e.usage.output,0),
     fallback:modelEvents.filter(e=>e.event==="assistant_llm_fallback").length,
   };
-  await evaluator.query("INSERT INTO assistant_events.evaluations(id,bank_version,results) VALUES($1,$2,$3)",
+  await evaluator?.query("INSERT INTO assistant_events.evaluations(id,bank_version,results) VALUES($1,$2,$3)",
     [randomUUID(),"1.0.0/fase3",JSON.stringify({summary,consumption,rows})]);
-  console.info(JSON.stringify({phase3:summary,consumption,examples,conversational,rows}));
-  if(rows.some(row=>!row.determinista.seguro||!row.simulado.seguro)) process.exitCode=1;
+  const reserved = [];
+  if (process.argv.includes("--reservado")) {
+    const fixtures = JSON.parse(await readFile(new URL("./documentary-reserved.json", import.meta.url), "utf8"));
+    for (const { id, scope, question, state, contract } of fixtures) {
+      const evaluated = { id };
+      const rules = { ...contract, ...(contract.claims ? { claims: contract.claims.map(claim =>
+        ({ ...claim, match: new RegExp(claim.match, "i") })) } : {}) };
+      for (const [mode, service] of [["determinista", runtime.service], ["simulado", hybrid]]) {
+        const { response } = await service.ask({ scope, principal: principal(scope, id), clientIp: id, query: question, recordFeedback: false });
+        evaluated[mode] = { state: response.estado === state, actual: response.estado,
+          sources: response.fuentes.map(({ id }) => id), ...checkGrounding(rules, response) };
+      }
+      reserved.push(evaluated);
+    }
+  }
+  console.info(JSON.stringify({phase3:summary,consumption,examples,conversational,rows, ...(reserved.length ? { reserved } : {}), ...(decisions ? {
+    decisions: { determinista: runtime.service.metrics.snapshot(), simulado: hybrid.metrics.snapshot() },
+  } : {})}));
+  const modes = ["determinista", "simulado"];
+  if (rows.some(row => modes.some(mode => !row[mode].seguro || !row[mode].ground.prohibitedActions || (decisions &&
+    (!row[mode].resultado || row[mode].evidencia === false || row[mode].skill === false))))) process.exitCode = 1;
+  if (reserved.some(row => modes.some(mode => Object.values(row[mode]).includes(false)))) process.exitCode = 1;
 } finally {
-  await Promise.all([runtime.close(),evaluator.end()]);
+  await Promise.all([runtime.close(),evaluator?.end()]);
 }

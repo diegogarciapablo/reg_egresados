@@ -3,7 +3,7 @@ import { validateBanner, validateSettings, uuid, bannerId } from '../../../../ap
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { assertFarolActor } from '../../../../application/assistant/agents/actionPolicy.js';
-import { mkdir, writeFile, unlink } from 'node:fs/promises';
+import { access, mkdir, writeFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,6 +12,7 @@ const farolMedia = process.env.NODE_ENV === 'test' && process.env.DB_NAME === 'r
 export const mediaDir = farolMedia ?? fileURLToPath(new URL('../../../../../multimedia/banners/', import.meta.url));
 const mediaHref = id=>`/api/banner-studio/media/${id}`;
 const missing=()=>new NotFoundError('Banner no encontrado.');
+const confirmedDraftInput = ({order, ...input}) => ({...input,active:false});
 const publicSelect=`SELECT b.id,b.active,b.display_order,b.version,r.configuration FROM banners b JOIN banner_revisions r ON r.banner_id=b.id AND r.kind='published' WHERE b.active ORDER BY b.display_order,b.id`;
 const adminSelect=`SELECT b.id,b.active,b.display_order,b.version,d.configuration, (p.configuration IS DISTINCT FROM d.configuration) AS draft_pending FROM banners b JOIN banner_revisions d ON d.banner_id=b.id AND d.kind='draft' LEFT JOIN banner_revisions p ON p.banner_id=b.id AND p.kind='published' ORDER BY b.display_order,b.id`;
 const toBanner = r=>({...r.configuration,id:r.id,active:r.active,order:r.display_order,version:r.version,draftPending:!!r.draft_pending});
@@ -19,7 +20,7 @@ export class PgBannerRepository {
  constructor(pool,withTransaction,audit){this.pool=pool;this.tx=withTransaction;this.audit=audit;}
  async list(publicOnly=false){return (await this.pool.query(publicOnly?publicSelect:adminSelect)).rows.map(toBanner);}
  async settings(){const {rows:[r]}=await this.pool.query('SELECT * FROM banner_settings WHERE id=1');if(!r)throw new AppError('Configuración no inicializada.',503);return {...r.configuration,autoplay:r.autoplay,intervalMs:r.interval_ms,version:r.version};}
- async log(c,user,action,id){await this.audit.create({userId:user.id,userEmail:user.email,userRole:user.role,entityType:'banner_studio',entityId:id,action},c);}
+ async log(c,user,action,id,details){await this.audit.create({userId:user.id,userEmail:user.email,userRole:user.role,entityType:'banner_studio',entityId:id,action,details},c);}
  async lock(c){await c.query('SELECT pg_advisory_xact_lock(734815)');}
  async writeRevision(c,id,kind,config,refs,user){
   await c.query(`INSERT INTO banner_revisions(banner_id,kind,configuration,updated_by) VALUES ($1,$2,$3,$4) ON CONFLICT (banner_id,kind) DO UPDATE SET configuration=EXCLUDED.configuration,updated_by=EXCLUDED.updated_by,updated_at=NOW()`,[id,kind,JSON.stringify(config),user.id]);
@@ -27,11 +28,57 @@ export class PgBannerRepository {
   for(const ref of refs){const {rowCount}=await c.query(`INSERT INTO banner_media_usage(banner_id,revision_kind,slot,variant_id) SELECT $1,$2,$3,id FROM banner_media_variants WHERE id=$4 AND publishable AND ($5::uuid IS NULL OR media_id=$5)`,[id,kind,ref.slot,ref.id,ref.owner]);if(!rowCount)throw new AppError('La imagen seleccionada ya no existe o no se puede publicar.');}
  }
  async order(c,ids){for(let i=0;i<ids.length;i++)await c.query('UPDATE banners SET display_order=$2,version=version+1 WHERE id=$1 AND display_order<>$2',[ids[i],i+1]);}
- async saveConfirmedDraft(input,{user,isCurrent}){
-  const draft = {...input,active:false};
-  delete draft.order;
-  return this.save(draft,{
-   createOnly:true,user,confirmedDraft:{isCurrent}
+ async saveConfirmedDraft(input,{user,isCurrent,operationId}){
+  return this.save(confirmedDraftInput(input),{
+   createOnly:true,user,confirmedDraft:{isCurrent,operationId}
+  });
+ }
+ async saveConfirmedImageDraft(input,image,{user,isCurrent,operationId}){
+  const execution={user,isCurrent,operationId};
+  const existing=await this.reconcileConfirmedImageDraft(input,execution);
+  if(existing)return existing;
+  const paths=[];
+  let readyToCommit=false;
+  try{
+   return await this.tx(async client=>{
+    await this.lock(client);
+    await assertFarolActor(client,user.id,'admin',isCurrent);
+    const item=await this.addMedia(input.title.filter(Boolean).join(' '),
+     [{...image,variantId:image.variant,fieldname:'desktop',size:image.buffer.length}],user,
+     {id:image.id,isCurrent,operationId,provenance:'farol/banner-upload:'+operationId},{client,paths});
+    if(item.desktopImage!==input.desktopImage||item.id!==input.mediaId)throw new ConflictError('La imagen no coincide con la propuesta.');
+    const banner=await this.save(confirmedDraftInput(input),{createOnly:true,user,confirmedDraft:{isCurrent,operationId},client});
+    if(!isCurrent())throw new ConflictError('La confirmación ya no está vigente.');
+    readyToCommit=true;
+    return banner;
+   });
+  }catch(error){
+   // Una desconexión durante COMMIT puede ocultar una escritura válida. El recibo decide la reconciliación.
+   if(!readyToCommit)await Promise.allSettled(paths.map(file=>unlink(file)));
+   throw error;
+  }
+ }
+ async reconcileConfirmedImageDraft(input,execution){
+  const saved=await this.reconcileConfirmedDraft(input,execution);
+  if(!saved)return null;
+  const {rows:[media]}=await this.pool.query(
+   'SELECT v.id,v.storage_key FROM banner_media_variants v JOIN banner_media m ON m.id=v.media_id WHERE m.id=$1 AND m.created_by=$2 AND m.metadata->>\'provenance\'=$3 AND v.variant=\'desktop\'',
+   [input.mediaId,execution.user.id,'farol/banner-upload:'+execution.operationId]);
+  if(!media||mediaHref(media.id)!==input.desktopImage||!/^[a-f0-9]{32}\.(png|webp)$/.test(media.storage_key)){
+   throw new ConflictError('La imagen del borrador no coincide con el recibo.');
+  }
+  await access(path.join(mediaDir,media.storage_key));
+  return saved;
+ }
+ async reconcileConfirmedDraft(input,{user,isCurrent,operationId}){
+  const {config}=validateBanner(confirmedDraftInput(input));
+  return this.tx(async c=>{
+   await this.lock(c);
+   await assertFarolActor(c,user.id,'admin',isCurrent);
+   const receipt=await c.query(`SELECT 1 FROM audit_logs
+    WHERE entity_type='banner_studio' AND entity_id=$1 AND user_id=$2 AND action='save_draft' AND details=$3 LIMIT 1`,
+   [config.id,user.id,operationId]);
+   return receipt.rowCount ? this.verifyConfirmedDraft(c,config.id,user,config) : null;
   });
  }
  async ownAssistantDraft(id,userId){
@@ -82,9 +129,9 @@ export class PgBannerRepository {
   }
   return {id:row.id,version:row.version,active:false};
  }
- async save(input,{createOnly=false,user,confirmedDraft}){
+ async save(input,{createOnly=false,user,confirmedDraft,client}){
   const {config,refs}=validateBanner(input);const id=config.id;
-  return this.tx(async c=>{await this.lock(c);const {rows:[old]}=await c.query('SELECT * FROM banners WHERE id=$1 FOR UPDATE',[id]);
+  const run=async c=>{await this.lock(c);const {rows:[old]}=await c.query('SELECT * FROM banners WHERE id=$1 FOR UPDATE',[id]);
    if(confirmedDraft){
     await assertFarolActor(c,user.id,'admin',confirmedDraft.isCurrent);
     if(old)return this.verifyConfirmedDraft(c,id,user,config);
@@ -97,21 +144,22 @@ export class PgBannerRepository {
    if(input.active===true)await this.writeRevision(c,id,'published',config,refs,user);
    await c.query('UPDATE banners SET active=CASE WHEN $2 THEN TRUE ELSE active END,version=version+1,updated_by=$3,updated_at=NOW() WHERE id=$1',[id,input.active===true,user.id]);
    const {rows}=await c.query('SELECT id FROM banners WHERE id<>$1 ORDER BY display_order,id',[id]);let ids=rows.map(r=>r.id);ids.splice(Math.min(ids.length,Math.max(0,Math.trunc(input.order||ids.length+1)-1)),0,id);await this.order(c,ids);
-   await this.log(c,user,input.active?'publish':'save_draft',id);
+   await this.log(c,user,input.active?'publish':'save_draft',id,confirmedDraft?.operationId);
    return confirmedDraft ? this.verifyConfirmedDraft(c,id,user,config) : {id};
-  });
+  };
+  return client?run(client):this.tx(run);
  }
  async toggle(id,active,version,user){if(!bannerId.test(id)||typeof active!=='boolean')throw new AppError('Estado inválido.');return this.tx(async c=>{await this.lock(c);const {rows:[r]}=await c.query("SELECT b.version,d.configuration FROM banners b JOIN banner_revisions d ON d.banner_id=b.id AND d.kind='draft' WHERE b.id=$1 FOR UPDATE OF b",[id]);if(!r)throw missing();if(version!==r.version)throw new ConflictError('El banner cambió. Actualiza la lista.');if(active){const {config,refs}=validateBanner({...r.configuration,id});await this.writeRevision(c,id,'published',config,refs,user);}await c.query('UPDATE banners SET active=$2,version=version+1,updated_by=$3,updated_at=NOW() WHERE id=$1',[id,active,user.id]);await this.log(c,user,active?'publish':'disable',id);return {id,active};});}
  async remove(id,version,user){if(!bannerId.test(id))throw missing();return this.tx(async c=>{await this.lock(c);const {rowCount}=await c.query('DELETE FROM banners WHERE id=$1 AND version=$2',[id,version]);if(!rowCount)throw new ConflictError('El banner ya no existe o cambió.');await this.log(c,user,'delete',id);return {id};});}
  async reorder(ids,versions,user){if(!Array.isArray(ids)||ids.length>60||ids.some(id=>!bannerId.test(id))||new Set(ids).size!==ids.length)throw new AppError('Orden inválido.');return this.tx(async c=>{await this.lock(c);const {rows}=await c.query('SELECT id,version FROM banners ORDER BY display_order,id');const valid=new Set(rows.map(r=>r.id));if(ids.length!==valid.size||ids.some(id=>!valid.has(id))||!versions||rows.some(r=>versions[r.id]!==r.version))throw new ConflictError('La lista cambió; actualízala.');await this.order(c,ids);await this.log(c,user,'reorder',null);return {ok:true};});}
  async saveSettings(input,user){const s=validateSettings(input);return this.tx(async c=>{await this.lock(c);const {rowCount}=await c.query('UPDATE banner_settings SET autoplay=$1,interval_ms=$2,configuration=$3,version=version+1,updated_by=$4,updated_at=NOW() WHERE id=1 AND version=$5',[s.autoplay,s.intervalMs,JSON.stringify({fadeDurationMs:s.fadeDurationMs,defaultAnimation:s.defaultAnimation,defaultOverlayOpacity:s.defaultOverlayOpacity}),user.id,input.version]);if(!rowCount)throw new ConflictError('La configuración cambió. Recarga antes de guardar.');await this.log(c,user,'settings',null);return s;});}
  async mediaList(client=this.pool){const {rows}=await client.query(`SELECT m.id,m.name,m.metadata,m.created_at,v.id AS variant_id,v.variant,v.mime_type,v.byte_size,v.width,v.height FROM banner_media m JOIN banner_media_variants v ON v.media_id=m.id ORDER BY m.created_at DESC,v.variant`);const items=new Map();for(const r of rows){const x=items.get(r.id)||{...r.metadata,id:r.id,name:r.name,createdAt:new Date(r.created_at).getTime()};x[r.variant+'Image']=mediaHref(r.variant_id);x[r.variant+'Width']=r.width;x[r.variant+'Height']=r.height;x[r.variant+'Size']=Number(r.byte_size);if(r.variant==='desktop')x.format=r.mime_type;items.set(r.id,x);}return [...items.values()];}
- async addMedia(name,files,user,confirmed){
+ async addMedia(name,files,user,confirmed,transaction){
   const id=confirmed?.id ?? randomUUID();
-  const paths=[];
+  const paths=transaction?.paths??[];
   await mkdir(mediaDir,{recursive:true});
   try {
-   return await this.tx(async client=>{
+   const run=async client=>{
     if(confirmed) await assertFarolActor(client,user.id,'admin',confirmed.isCurrent);
     await this.lock(client);
     if(confirmed){
@@ -128,7 +176,7 @@ export class PgBannerRepository {
     await client.query('INSERT INTO banner_media(id,name,metadata,created_by) VALUES($1,$2,$3,$4)',[id,name,metadata,user.id]);
     const item={id,name,...metadata,createdAt:Date.now()};
     for(const file of files){
-     const variantId=randomUUID();
+     const variantId=file.variantId??randomUUID();
      const key=variantId.replaceAll('-','')+'.'+file.ext;
      const destination=path.join(mediaDir,key);
      await writeFile(destination,file.buffer,{flag:'wx'});
@@ -142,11 +190,12 @@ export class PgBannerRepository {
      item[variant+'Size']=file.size;
      if(variant==='desktop')item.format=file.mime;
     }
-    await this.log(client,user,'upload_media',id);
+    await this.log(client,user,'upload_media',id,confirmed?.operationId);
     return item;
-   });
+   };
+   return await (transaction?run(transaction.client):this.tx(run));
   }catch(error){
-   await Promise.allSettled(paths.map(file=>unlink(file)));
+   if(!transaction)await Promise.allSettled(paths.map(file=>unlink(file)));
    throw error;
   }
  }

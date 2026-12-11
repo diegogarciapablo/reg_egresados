@@ -1,7 +1,8 @@
 import { AppError } from '../../shared/errors/AppError.js';
+export const maxRasterBytes = 3*1024*1024;
 const bad=()=>{throw new AppError('Imagen inválida. Solo PNG y WebP estáticos, hasta 3 MB por variante.');};
 export function inspectRaster(b){
- if(!Buffer.isBuffer(b)||b.length<24||b.length>3*1024*1024)bad();
+ if(!Buffer.isBuffer(b)||b.length<24||b.length>maxRasterBytes)bad();
  let width,height,mime,ext;
  if(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))){
   if(b.readUInt32BE(8)!==13||b.toString('ascii',12,16)!=='IHDR'||b.length<45)bad();width=b.readUInt32BE(16);height=b.readUInt32BE(20);mime='image/png';ext='png';

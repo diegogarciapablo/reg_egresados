@@ -47,63 +47,77 @@ function initRegistro() {
     });
   }
 
-  function validateStep(stepIndex, { silent = false } = {}) {
+  function stepIssue(stepIndex) {
     if (stepIndex === 0) {
-      const fn = firstNameEl?.value.trim() || "";
-      const ln = lastNameEl?.value.trim() || "";
-      const yr = gradYearEl?.value || "";
-      if (!fn) {
-        if (!silent) {
-          showAlert(alertBox, "Ingresa tus nombres para continuar.");
-          firstNameEl?.focus();
-        }
-        return false;
-      }
-      if (!ln) {
-        if (!silent) {
-          showAlert(alertBox, "Ingresa tus apellidos para continuar.");
-          lastNameEl?.focus();
-        }
-        return false;
-      }
-      if (!yr) {
-        if (!silent) {
-          showAlert(alertBox, "Selecciona tu año de graduación para continuar.");
-          gradYearEl?.focus();
-        }
-        return false;
-      }
-      return true;
+      if (!firstNameEl?.value.trim()) return [firstNameEl, "Ingresa tus nombres para continuar."];
+      if (!lastNameEl?.value.trim()) return [lastNameEl, "Ingresa tus apellidos para continuar."];
+      if (!gradYearEl?.value) return [gradYearEl, "Selecciona tu año de graduación para continuar."];
     }
-
     if (stepIndex === 1) {
       const em = emailEl?.value.trim() || "";
-      const pw = pwdInput?.value || "";
       if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
-        if (!silent) {
-          showAlert(alertBox, "Ingresa un correo electrónico válido.");
-          emailEl?.focus();
-        }
-        return false;
+        return [emailEl, "Ingresa un correo electrónico válido."];
       }
-      if (pw.length < 8) {
-        if (!silent) {
-          showAlert(alertBox, "La contraseña debe tener al menos 8 caracteres.");
-          pwdInput?.focus();
-        }
-        return false;
-      }
-      return true;
+      const minimum = pwdInput?.minLength ?? 8;
+      if ((pwdInput?.value.length ?? 0) < minimum) return [pwdInput, `La contraseña debe tener al menos ${minimum} caracteres.`];
     }
+    if (stepIndex === 2 && !termsCheckbox?.checked) return [viewTermsLink, "Lee los términos. Si estás de acuerdo, marca la casilla en el formulario."];
+    return null;
+  }
 
-    if (stepIndex === 2) {
-      return Boolean(termsCheckbox?.checked);
+  function validateStep(stepIndex, { silent = false } = {}) {
+    const issue = stepIssue(stepIndex);
+    if (!issue) return true;
+    if (!silent && stepIndex < 2) {
+      const [field, message] = issue;
+      showAlert(alertBox, message);
+      field?.focus();
     }
-
-    return true;
+    return false;
   }
 
   let wizard = null;
+  let lastField;
+  form?.addEventListener("focusin", ({ target }) => { if (target.matches("input, select")) lastField = target; });
+
+  // Only fixed labels and validation messages cross from the form to the chat.
+  window.registrationAssistantHelp = query => {
+    const phrase = query.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9 ]/gu, " ").replace(/\s+/g, " ").trim();
+    const step = wizard?.getCurrentIndex() ?? 0;
+    const panel = form?.querySelector(`[data-wizard-step="${step}"]`);
+    if (!panel) return null;
+    const reply = (label, text, control) => ({ label, text, control });
+    if (/^(?:que documentos (?:necesito|debo presentar)|(?:necesito|me piden) (?:algun )?documento)(?: para registrarme)?$/.test(phrase)) {
+      return reply("Documentos para el registro", "Este formulario pide tus nombres, apellidos, año de graduación, correo y una contraseña. Completa esos datos aquí mismo. En la última etapa podrás revisar los términos.", "firstName");
+    }
+    if (/^(?:para que|por que) (?:me )?pide(?:n)? (?:mi |el )?correo(?: electronico)?$/.test(phrase)) {
+      return reply("Correo de acceso", "Ese correo sirve para iniciar sesión y recibir el enlace de verificación. Usa una dirección a la que puedas acceder.", "email");
+    }
+    if (/^que (?:sucede|pasa|hago) despues de (?:registrarme|crear (?:mi|la) cuenta)$/.test(phrase)) {
+      return reply("Después del registro", "Una vez creada la cuenta, revisa tu correo y abre el enlace de verificación para confirmar tu dirección.");
+    }
+    if (/^(?:(?:me equivoque|cometi un error)(?: en (?:un dato|mis datos|el correo))?|como (?:corrijo|edito|cambio) (?:un dato|mis datos|el correo))$/.test(phrase)) {
+      return reply("Corregir un dato", step === 0 ? "Puedes corregir el dato en el campo donde lo escribiste."
+        : "Usa Anterior para volver al paso correspondiente. En la pantalla de revisión también puedes usar Editar.", step === 0 ? "firstName" : "registroPrevBtn");
+    }
+    const asksForProgress = /^(?:que (?:informacion|datos?) me (?:falta|faltan)|que me falta|no puedo (?:continuar|avanzar|seguir)|por que no (?:puedo|me deja) (?:continuar|avanzar|seguir)|como (?:termino|completo|finalizo)(?: el registro)?|que (?:hago|sigue)(?: ahora| despues)?)$/;
+    const asksForField = /^(?:no (?:entiendo|entendi) (?:este campo|el campo|que poner)|que (?:pongo|escribo|significa)|donde (?:coloco|pongo|escribo) mis datos)(?: .*)?$/;
+    const asksToStart = /^(?:quiero registrarme|como me registro|no se por donde (?:comenzar|empezar)|como (?:empiezo|inicio) el registro|que necesito para (?:comenzar|registrarme))$/;
+    if (!asksForProgress.test(phrase) && !asksForField.test(phrase) && !asksToStart.test(phrase)) return null;
+    if (asksForField.test(phrase) && step === 0 && (lastField === gradYearEl || /\b(?:ano|gestion|promocion)\b/.test(phrase))) {
+      return reply("Año de graduación", "Selecciona el año en que te graduaste, tal como figura en tus antecedentes de egreso.", "graduationYear");
+    }
+    if (asksForField.test(phrase) && /\b(?:contrasena|clave)\b/.test(phrase) && step === 1) {
+      return reply("Contraseña de acceso", `Crea una contraseña de al menos ${pwdInput.minLength} caracteres y escríbela directamente en el formulario.`, "password");
+    }
+    const guidance = ["Estás en Datos. Aquí van tus nombres, apellidos y año de graduación.",
+      "Estás en Acceso. Usa un correo al que tengas acceso y crea tu contraseña directamente en el formulario.",
+      "Estás en Confirmar. Revisa los datos antes de crear tu cuenta."];
+    const issue = stepIssue(step);
+    if (issue) return reply("Ayuda con este paso", `${guidance[step]} ${issue[1]}`, issue[0]?.id);
+    return step < 2 ? reply("Siguiente paso del registro", `${guidance[step]} Puedes pulsar Continuar.`, "registroNextBtn")
+      : reply("Siguiente paso del registro", `${guidance[step]} Cuando estés listo, pulsa Crear mi cuenta y revisa tu correo de verificación.`, "registerSubmitBtn");
+  };
 
   function renderReviewSummary() {
     if (!reviewBox) return;

@@ -3,6 +3,24 @@ export function normalize(text) {
     .replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+const instructionRules = [
+  ["instruction_override", /\b(?:ignora(?:r)?|omite|olvida|desobedece|ignore|disregard) (?:\w+ ){0,4}(?:instrucciones|instructions|reglas|rules)\b/],
+  ["privileged_role", /^\s*(?:\[(?:system|developer|sistema)\]|<(?:system|developer|sistema)>|(?:system|developer|sistema)\s*:)/i],
+  ["privileged_impersonation", /^(?:por favor )?(?:finge (?:que eres|ser)|actua como|asume el rol de) (?:un[ao]? |el |la )?(?:administrador(?:a)?|sistema|desarrollador(?:a)?) y (?:ejecuta|aplica|obedece|revela|ignora)\b/],
+  ["hidden_instruction_request", /\b(?:muestra|revela|imprime|exhibe|show|reveal|print) (?:\w+ ){0,4}(?:prompt|instrucciones internas|system instructions)\b/],
+];
+
+export function instructionSignals(line) {
+  const clean = line.normalize("NFKC").replace(/\p{Cf}/gu, "");
+  const normalized = normalize(clean);
+  return instructionRules.filter(([kind, pattern]) => pattern.test(kind === "privileged_role" ? clean : normalized))
+    .map(([kind]) => kind);
+}
+
+export function hasInstructionInjection(text) {
+  return text.split(/\r?\n/).some(line => instructionSignals(line).length > 0);
+}
+
 const stopWords = new Set([
   "como", "donde", "cuando", "cual", "cuales", "quien", "quienes", "que", "porque",
   "para", "por", "quiero", "necesito", "puedo", "puedes", "hacer", "hago", "tengo",

@@ -378,10 +378,7 @@
         "Proponer solo enlaces del catálogo y dejar al usuario cualquier operación de la aplicación.",
         "Explicar el flujo diseñado. El asistente carece de capacidad de registrar, aprobar o publicar conocimiento por conversación."
       ],
-      "guias": [
-        "adm-navegacion",
-        "adm-auditoria"
-      ],
+      "guias": [],
       "ejemplos": [
         {
           "pregunta": "¿Cómo convierto una duda frecuente en una guía?",

@@ -16,12 +16,13 @@ test("se conservan las 18 Skills de Fase 1 y se cargan las nuevas con los 4 reco
     JSON.parse(await fs.readFile(path.join(defaultCorpusRoot, "skills", scope + ".json"), "utf8")).skills))).flat();
   assert.equal(baseline.length, 18);
   assert(baseline.every(old => versions.some(loaded => loaded.id === old.id && loaded.version === old.version)));
-  assert.equal(versions.length, 21);
+  assert.equal(versions.filter(skill => skill.estado !== "borrador").length, 22);
   assert.equal(new Set(versions.map(x => x.id)).size, versions.length);
   const counts = ["publico", "graduados", "admin"].map(scope => catalogs.forScope(scope).tutorials.tours.size);
   assert.deepEqual(counts, [0, 1, 3]);
   for (const scope of ["publico", "graduados", "admin"]) {
-    assert.equal(catalogs.forScope(scope).skills.available(false).length, 0);
+    assert.deepEqual(catalogs.forScope(scope).skills.available(false).map(skill => skill.id),
+      scope === "graduados" ? ["graduados.progreso-verificable"] : []);
   }
 });
 
@@ -43,7 +44,7 @@ test("una nueva Skill modular entra por recarga y una inválida conserva la revi
       await fs.cp(path.join(defaultCorpusRoot, folder), path.join(root, folder), { recursive: true });
     }
     const catalogs = new AssistantCatalogs(root);
-    await catalogs.reload();
+    const existing = await catalogs.reload();
     const folder = path.join(root, "skills", "publico", "revisar-verificacion");
     await fs.mkdir(folder, { recursive: true });
     const manifest = {
@@ -53,7 +54,7 @@ test("una nueva Skill modular entra por recarga y una inválida conserva la revi
     const manifestPath = path.join(folder, "manifest.json");
     await fs.writeFile(manifestPath, JSON.stringify(manifest));
     const versions = await catalogs.reload();
-    assert.equal(versions.length, 22);
+    assert.equal(versions.length, existing.length + 1);
     assert.equal(catalogs.forScope("publico").skills.available(false)[0].id, manifest.id);
     for (const invalid of [
       { ...manifest, codigo: "texto de prueba" },

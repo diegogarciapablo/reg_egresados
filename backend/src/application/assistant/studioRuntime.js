@@ -14,7 +14,7 @@ import { HybridProvider, SimulatedAdapter } from "./llm/HybridProvider.js";
 import { assistantPersonality, readLlmConfiguration } from "./llm/config.js";
 import { InMemoryLlmBudget } from "./llm/limits.js";
 import { DeterministicProvider } from "./response.js";
-import { studioSkills } from "./studioSkills.js";
+import { SkillPublication } from "./skills/publication.js";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const indexedSections = new Map([
@@ -40,7 +40,7 @@ function splitGuide(value) {
 export function buildStudioScope(base, scope, versions, launchMode) {
   const guides = new Map(base.guides);
   const skills = new Map(base.skills.skills);
-  for (const skill of studioSkills.filter(item => item.acceso === scope)) skills.set(skill.id, skill);
+  const packages = new Map(base.skills.packages);
   const tours = new Map(base.tutorials.tours);
   for (const extra of additionalWebTours.filter(item => item.acceso === scope)) tours.set(extra.id, extra);
   const indexed = new Map();
@@ -57,7 +57,12 @@ export function buildStudioScope(base, scope, versions, launchMode) {
         words: new Set([...keywords(payload.title), ...keywords(section.heading + " " + section.content)]),
       })));
     } else if (kind === "recorrido") tours.set(id, { ...payload, version: "1.0." + revision });
-    else if (kind === "skill") skills.set(id, { ...payload, version: "1.0." + revision });
+    else if (kind === "skill") {
+      if (payload.type === "farol_skill_package") continue;
+      if (packages.get(id)?.metadata) throw new Error("Assistant Studio no puede sustituir una Skill externa.");
+      packages.delete(id);
+      skills.set(id, { ...payload, version: "1.0." + revision });
+    }
     else if (kind === "preferencias") preferences = payload;
     else if (kind === "agente" && scope === "admin" && launchMode === "simulado" && passesEditorialPolicy(payload.instructions)) {
       agentVersions.set(id, { payload, revision });
@@ -68,7 +73,7 @@ export function buildStudioScope(base, scope, versions, launchMode) {
   }]) : base.navigation;
   const tutorials = new TutorialRegistry([...tours.values()], scope, navigation, guides);
   return { ...base, guides, tutorials, navigation, indexed, preferences, agentVersions, revision: hash([base.revision, versions]),
-    skills: new SkillRegistry([...skills.values()], scope, guides, navigation, tutorials) };
+    skills: new SkillRegistry([...skills.values()], scope, guides, navigation, tutorials, packages) };
 }
 
 export class IndexedStudioRepository {
@@ -98,6 +103,11 @@ export class IndexedStudioRepository {
 
   guide(id) {
     return this.catalog().indexed.get(id) ?? this.base.guide(id);
+  }
+
+  approvedGuide(id, version) {
+    const fragments = this.catalog().indexed.get(id);
+    return fragments?.[0]?.version === version ? fragments : this.base.approvedGuide(id, version);
   }
 }
 
@@ -192,6 +202,7 @@ export async function openAssistantStudio(runtime, env, capabilities, launchMode
     const view = scope => {
       const current = catalog.forScope(scope);
       return {
+        packagePublication: Boolean(runtime.service.skillTrialBuild),
         guides: [...current.guides.values()].map(({ id, modulo, destino, version, estado }) => ({ id, modulo, destino, version, estado })),
         skills: [...current.skills.skills.values()],
         tours: [...current.tutorials.tours.values()],
@@ -272,7 +283,10 @@ export async function openAssistantStudio(runtime, env, capabilities, launchMode
       const runId = item.id ? await store.saveRun(item, mode, metrics, actor, candidate ?? null) : null;
       return { response, signals, ...metrics, runId };
     };
-    runtime.studio = { store, validate, sync, refresh, view, run, capabilities,
+    const publications = runtime.service.skillTrialBuild
+      ? new SkillPublication({ store, catalogFor: scope => catalog.forScope(scope),
+        service: runtime.service, build: runtime.service.skillTrialBuild }) : null;
+    runtime.studio = { store, validate, sync, refresh, view, run, capabilities, publications,
       credentialConfigured: Boolean(env.ASSISTANT_LLM_API_KEY?.trim()),
       signal: (scope, module, category) => signalPool.query("INSERT INTO assistant_studio.tour_signals(scope,module_id,category) VALUES($1,$2,$3) " +
         "ON CONFLICT(scope,module_id,category,day) DO UPDATE SET total=assistant_studio.tour_signals.total+1", [scope, module, category]),

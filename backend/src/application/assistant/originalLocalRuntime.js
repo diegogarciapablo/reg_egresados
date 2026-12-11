@@ -1,7 +1,5 @@
 import { createAssistantRuntime } from "./runtime.js";
 import { scopes } from "./policy.js";
-import { SkillRegistry } from "./registries.js";
-import { studioSkills } from "./studioSkills.js";
 import { getWebTour, listWebTours } from "./webTours.js";
 import { corpusRole, labHost } from "../../adapters/persistence/postgres/assistant/roles.js";
 import { defaultGroqModel, groqModels } from "./llm/providerWire.js";
@@ -27,11 +25,9 @@ export async function openOriginalLocalRuntime(env) {
   const runtime = await createAssistantRuntime({ host: labHost, passwords, evaluation, feedbackEnabled: false });
   const registered = new Map(scopes.map(scope => {
     const base = runtime.catalogs.forScope(scope);
-    const skills = [...base.skills.skills.values(), ...studioSkills.filter(skill => skill.acceso === scope)];
     const interfaceTours = new Set(scope === "publico" ? ["tour-directorio", "tour-verificacion"]
       : scope === "graduados" ? ["tour-cv"] : []);
-    return [scope, { ...base, interfaceTours,
-      skills: new SkillRegistry(skills, scope, base.guides, base.navigation, base.tutorials) }];
+    return [scope, { ...base, interfaceTours }];
   }));
   runtime.originalLocal = true;
   runtime.catalogs = { forScope: scope => registered.get(scope) };
@@ -50,7 +46,7 @@ export async function openOriginalLocalRuntime(env) {
         if (g.estado === "aprobada") aprobadas += 1;
         else pendientes += 1;
       }
-      skills += cat.skills.skills.size;
+      skills += [...cat.skills.skills.values()].filter(skill => skill.estado !== "borrador").length;
       recorridos += listWebTours(cat, scope, true).length;
     }
     return {

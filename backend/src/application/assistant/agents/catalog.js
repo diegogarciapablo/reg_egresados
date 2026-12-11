@@ -89,10 +89,10 @@ function composition(id, input, template, asset) {
   const split = words.length < 3 ? words.length : Math.ceil(words.length / 2);
   const title = [words.slice(0, split).join(" "), words.slice(split).join(" ")];
   return validateBanner({
-    id, category: "Taller · Red Alumni UAJMS", title, titleAccent: true,
-    description: input.placeholders
+    id, category: input.description ? "Red Alumni UAJMS" : "Taller · Red Alumni UAJMS", title, titleAccent: true,
+    description: input.description ?? (input.placeholders
       ? [input.eventDate ? "Fecha: " + input.eventDate : "Fecha pendiente", "Inscripción: enlace pendiente"].join(" · ")
-      : "Un espacio práctico de aprendizaje para la comunidad de Ingeniería Informática.",
+      : "Un espacio práctico de aprendizaje para la comunidad de Ingeniería Informática."),
     alignment: "left", contentPosition: "center", buttonDestination: "none", secondaryEnabled: false,
     mediaType: "image", mediaId: asset.id, desktopImage: asset.desktopImage,
     tabletImage: asset.tabletImage, mobileImage: asset.mobileImage,
@@ -101,7 +101,7 @@ function composition(id, input, template, asset) {
     visualTemplate: template.id, placeholderTheme: "identity",
     overlayOpacity: .83, overlaySpread: .72, overlayDirection: "to right",
     animation: "rise", durationMs: 8500, photoMotion: "zoom-in",
-    contentLayers: input.placeholders ? {
+    contentLayers: input.placeholders || input.description ? {
       category: layer(26, 25, 64, .85, true), titleLine1: layer(39, 38, 75, .85, true),
       titleLine2: layer(54, 53, 75, .85, true), description: layer(70, 69, 64, .85, true),
     } : {
@@ -130,6 +130,14 @@ export function createToolCatalog({ runtime, bannerRepo, graduateRepo, certifica
     return requireResource(await bannerRepo.ownAssistantDraft(reference, context.principal.id));
   };
   const prepareBanner = async (input, context) => {
+    if (context.attachedBanner) {
+      const { asset, draft, revision, preview, description } = context.attachedBanner;
+      const template = requireResource(bannerTemplates.find(item => item.id === input.style));
+      const design = composition(context.resource, { ...input, description }, template,
+        { ...asset, tabletImage: asset.desktopImage, mobileImage: asset.desktopImage });
+      requireQuality(bannerQuality(design));
+      return { ...design, attachment: { draft, revision, preview } };
+    }
     if (input.copyId || input.copyPrevious) {
       const copy = { ...await resolveDraft(input.copyId, context), id: context.resource };
       return input.copyPrevious ? validateBanner(copy).config : applyBannerStyle(copy, input.style);
@@ -224,7 +232,11 @@ export function createToolCatalog({ runtime, bannerRepo, graduateRepo, certifica
     "banner.create_draft": tool("Crear un borrador inactivo después de la confirmación en el portal", bannerBrief,
       bannerPreview, prepareBanner, { ...admin, level: 2, risk: "escritura_controlada", confirmation: true,
         prerequisites: ["Farol", "sesion_vigente", "confirmacion_vinculada", "recurso_nuevo"],
-        idempotency: "id_de_recurso_y_configuracion", verification: "revision_guardada_e_inactiva" }),
+        idempotency: "id_de_recurso_y_configuracion", verification: "revision_guardada_e_inactiva",
+        prepareConfirmation: result => ({ resource: result.id, version: 0, args: result, before: "Sin registro",
+          after: "Borrador inactivo", warning: result.attachment
+            ? "Guardar incorpora la imagen a la biblioteca y crea un borrador. Publicar es una acción posterior en Banner Studio."
+            : "Revisa el diseño antes de guardarlo." }) }),
     "banner.revise_draft": tool("Preparar otra revisión de un borrador propio de Farol", edits,
       z.object({ banner: bannerPreview, version: z.number().int().positive(), change: z.string() }), revise,
       { ...admin, level: 2, confirmation: true, risk: "escritura_controlada", idempotency: "confirmacion_y_version",

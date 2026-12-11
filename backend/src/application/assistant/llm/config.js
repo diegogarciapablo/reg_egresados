@@ -53,6 +53,21 @@ export function readLlmConfiguration(env) {
   };
 }
 
+export function readLocalInference(env) {
+  if (env.ASSISTANT_INFERENCE_LOCAL !== "true") return null;
+  const port = Number(env.ASSISTANT_INFERENCE_PORT);
+  const model = env.ASSISTANT_INFERENCE_MODEL ?? "";
+  const version = env.ASSISTANT_INFERENCE_MODEL_SHA256 ?? "";
+  const timeoutMs = Number(env.ASSISTANT_INFERENCE_TIMEOUT_MS ?? 3500);
+  if (!/^\d{4,5}$/.test(env.ASSISTANT_INFERENCE_PORT ?? "") || port < 1024 || port > 65535 ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,79}$/.test(model) || !/^[a-f0-9]{64}$/.test(version) ||
+      !Number.isInteger(timeoutMs) || timeoutMs < 250 || timeoutMs > 7500) return null;
+  return { port, settings: { ...defaultSettings, enabled: true, provider: "llama_local", model, version,
+    reasoning: env.ASSISTANT_INFERENCE_REASONING === "true", temperature: 0,
+    maxInputTokens: 4096, maxOutputTokens: 192, timeoutMs, concurrency: 1,
+    dailyRequests: 36, dailyTokens: 90000, cacheSeconds: 20 } };
+}
+
 const personalities = {
   cercana: ["Hola. Soy Alumni AI. ¿Qué te gustaría hacer en Red Alumni?", "Podemos revisarlo paso a paso.", "Veamos los puntos principales."],
   directa: ["Hola. Soy Alumni AI. ¿En qué módulo necesitas ayuda?", "Sigue estos pasos.", "Estos son los puntos principales."],

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { AppError, ForbiddenError, NotFoundError } from "../../../shared/errors/AppError.js";
 import { containsSensitiveValue, normalize, plainText } from "../text.js";
+import { runSupervised, supervisedMemory, supervisedProgress, validateSupervision } from "./workflowSupervision.js";
 
 const prepareEvent = { id: "evento", agent: "institutional", tool: "institutional.prepare_event", after: [],
   input: ({ topic }) => ({ topic }) };
@@ -42,14 +43,17 @@ export function orderedSteps(manifest, agents) {
   if (nodes.size !== manifest.steps.length || !nodes.size || nodes.size > manifest.maxSteps || manifest.maxSteps > 5) {
     throw new Error("Límite de pasos o identificadores inválidos.");
   }
+  if (manifest.maxContextBytes !== undefined && (!Number.isSafeInteger(manifest.maxContextBytes)
+      || manifest.maxContextBytes < 1 || manifest.maxContextBytes > 24576)) throw new Error("Límite de contexto inválido.");
   const ordered = [];
   const visiting = new Set();
   const visited = new Set();
   const visit = id => {
     if (visited.has(id)) return;
     const node = nodes.get(id);
-    if (!node || visiting.has(id) || !agents[node.agent]?.tools.includes(node.tool)
-        || !agents[node.agent].scopes.includes(manifest.scope)) throw new Error("Dependencia cíclica, inexistente o no autorizada.");
+    const agent = node && Object.hasOwn(agents, node.agent) ? agents[node.agent] : null;
+    if (!node || visiting.has(id) || !agent?.tools.includes(node.tool)
+        || !agent.scopes.includes(manifest.scope)) throw new Error("Dependencia cíclica, inexistente o no autorizada.");
     visiting.add(id);
     for (const dependency of node.after) visit(dependency);
     visiting.delete(id);
@@ -57,6 +61,7 @@ export function orderedSteps(manifest, agents) {
     ordered.push(node);
   };
   for (const id of nodes.keys()) visit(id);
+  validateSupervision(manifest, ordered, agents);
   return ordered;
 }
 
@@ -73,22 +78,37 @@ export function workflowStatus(row) {
   if (row.paused) return "pausado";
   if (states.includes("pending")) return "esperando_confirmacion";
   if (total) return incomplete ? "parcialmente_completado" : "completado";
+  if (row.closed) return "cancelado";
   if (row.phase === "fallido" || row.failed_steps.length || states.some(state => ["failed", "expired"].includes(state))) return "fallido";
   if (states.length && states.every(state => state === "cancelled")) return "cancelado";
-  if (row.closed) return "cancelado";
   return row.missing ? "esperando_informacion" : "completado";
 }
 
 export function projectWorkflow(row) {
   const { memory, ...summary } = row;
+  if (memory?.supervision) {
+    const progress = supervisedProgress(memory, row);
+    const states = progress.tasks.map(task => task.state);
+    const lease = memory.supervision.lease;
+    const phase = row.closed || (!memory.steps.length && states.includes("cancelado")) ? "cancelado"
+      : lease && states.some(state => ["pendiente", "ejecutando"].includes(state)) ? progress.budget.ms ? "ejecutando" : "interrumpido"
+        : states.includes("pendiente") ? "pausado" : states.includes("requiere_aprobacion_humana") ? "esperando_confirmacion"
+        : states.every(state => state === "verificado") ? "completado"
+          : memory.steps.length ? "parcialmente_completado" : "fallido";
+    const operations = row.operations.map(({ confirmation, tool, state }) => ({ confirmation, tool, state }));
+    return { ...summary, operations, status: phase, title: memory.title, topic: memory.topic, steps: memory.steps, revision: memory.revision, progress };
+  }
   return { ...summary, status: workflowStatus(row), ...(memory ? { title: memory.title, topic: memory.topic,
     missingFields: memory.missingFields, steps: memory.steps, revision: memory.revision } : {}) };
 }
 
 export class WorkflowEngine {
-  constructor({ store, agents, propose, manifests = workflowManifests }) {
+  constructor({ store, agents, propose, authorizeTool, manifests = workflowManifests, log = () => {} }) {
     this.store = store;
     this.propose = propose;
+    this.authorizeTool = authorizeTool;
+    this.log = log;
+    this.activeSupervised = new Map();
     this.manifests = new Map(manifests.map(manifest => [manifest.id, { manifest, steps: orderedSteps(manifest, agents) }]));
   }
 
@@ -101,17 +121,41 @@ export class WorkflowEngine {
     this.authorize(context);
     const definition = this.manifests.get(id);
     if (!definition) throw new NotFoundError("Flujo no registrado.");
+    if (definition.manifest.scope !== context.scope || (definition.manifest.roles && !definition.manifest.roles.includes(context.principal.role))) {
+      throw new ForbiddenError("El perfil no tiene acceso a este flujo.");
+    }
+    if (context.decisionBudget && definition.steps.length > context.decisionBudget.remainingSteps()) {
+      throw Object.assign(new AppError("El flujo supera el número de pasos disponible. Solicita una operación más breve.", 429),
+        { code: "presupuesto_pasos" });
+    }
     if (typeof topic !== "string" || topic.length > 100 || containsSensitiveValue(topic) || !plainText(topic).trim()) {
       throw new AppError("Indica un tema sin datos personales.");
     }
     topic = plainText(topic).trim();
+    const supervision = definition.manifest.supervision && supervisedMemory(definition.manifest, definition.steps, topic);
+    if (supervision && ((context.authorizeActor && !await context.authorizeActor()) || !context.isCurrent())) {
+      throw new ForbiddenError("La sesión perdió vigencia.");
+    }
+    let remainingBytes = definition.manifest.maxContextBytes;
+    const account = value => {
+      if (remainingBytes === undefined) return true;
+      const size = Buffer.byteLength(JSON.stringify(value) ?? "");
+      if (size > remainingBytes) return false;
+      remainingBytes -= size;
+      return true;
+    };
+    if (!supervision && !account({ topic, style, bannerArgs })) throw new AppError("La solicitud excede el contexto del flujo.", 429);
     const run = randomUUID();
-    const key = createHash("sha256").update(JSON.stringify([id, normalize(topic), style, bannerArgs?.eventDate, bannerArgs?.placeholders])).digest("hex");
+    const objective = [id, normalize(topic), style, bannerArgs?.eventDate, bannerArgs?.placeholders];
+    if (supervision) objective.push(supervision.version);
+    const key = createHash("sha256").update(JSON.stringify(objective)).digest("hex");
     const memory = { title: definition.manifest.title, topic, module: context.module ?? "gestion", missingFields: [],
-      style, revision: 1, certificateStyle: style, steps: [], ...(bannerArgs ? { bannerArgs } : {}) };
+      style, revision: 1, certificateStyle: style, steps: [], ...(supervision ? { supervision } : bannerArgs ? { bannerArgs } : {}) };
     const current = await this.store.startWorkflow(run, context, id, key, memory);
     if (current === null) throw new AppError("Pausa o cancela una tarea antes de abrir otra.", 429);
     if (current && current !== run) return this.status(current, context);
+    if (supervision) return runSupervised(this, run, definition, context);
+    context.onProgress?.("plan", "ejecutando", run);
     const completed = Object.create(null);
     const failed = [];
     const started = performance.now();
@@ -121,18 +165,29 @@ export class WorkflowEngine {
       const ready = pending.filter(step => step.after.every(id => finished.has(id))).slice(0, 2);
       for (const step of ready) pending.splice(pending.indexOf(step), 1);
       const results = await Promise.allSettled(ready.map(async step => {
-        if (performance.now() - started > definition.manifest.maxMs || step.after.some(item => !completed[item]) || !context.isCurrent()) {
+        if (performance.now() - started > definition.manifest.maxMs || step.after.some(item => !completed[item]) || !context.isCurrent()
+            || context.requestSignal?.aborted || context.decisionBudget?.signal?.aborted) {
           throw new Error("Dependencia incompleta.");
         }
-        const result = await this.propose(step.tool, step.input({ topic, style, bannerArgs }, completed),
-          { ...context, workflow: run, workflowDeadline: started + definition.manifest.maxMs }, step.agent);
-        if (Boolean(result.confirmation) !== Boolean(step.confirmation)) throw new Error("Confirmación incompatible.");
-        return result;
+        const input = step.input({ topic, style, bannerArgs }, completed);
+        if (!account(input)) throw new AppError("Se agotó el contexto del flujo.", 429);
+        const review = state => { if (step.agent === "review") context.onProgress?.("revision", state, run); };
+        review("ejecutando");
+        try {
+          const result = await this.propose(step.tool, input,
+            { ...context, workflow: run, workflowDeadline: started + definition.manifest.maxMs }, step.agent);
+          if (Boolean(result.confirmation) !== Boolean(step.confirmation)) throw new Error("Confirmación incompatible.");
+          review(result.result?.consistent === false ? "parcial" : "verificado");
+          return result;
+        } catch (error) {
+          review(context.requestSignal?.aborted ? "cancelado" : "no_verificable");
+          throw error;
+        }
       }));
       for (const [index, step] of ready.entries()) {
         const result = results[index];
         finished.add(step.id);
-        if (result.status === "fulfilled") completed[step.id] = result.value;
+        if (result.status === "fulfilled" && account(result.value)) completed[step.id] = result.value;
         else failed.push(step.id);
       }
     }
@@ -147,16 +202,21 @@ export class WorkflowEngine {
     this.authorize(context);
     const rows = await this.store.workflows({ actor: context.principal.id, binding: context.binding });
     return rows.filter(row => row.memory).map(row => ({ id: row.id, topic: row.memory.topic, title: row.memory.title,
-      status: workflowStatus(row), revision: row.memory.revision, closed: row.closed }));
+      status: projectWorkflow(row).status, revision: row.memory.revision, closed: row.closed }));
   }
 
   async revise(id, changes, context) {
     this.authorize(context);
-    await this.store.withTask(id, context, async (task, client) => {
+    const resume = await this.store.withTask(id, context, async (task, client) => {
       if (!task?.memory) throw new NotFoundError("La memoria de esta tarea ya no está disponible.");
       if (task.closed || (task.paused && changes.command !== "resume")) throw new AppError("Reanuda una tarea activa antes de editar.", 409);
       const memory = task.memory;
       if (changes.revision !== memory.revision) throw new AppError("La tarea cambió. Abre la revisión vigente.", 409);
+      if (memory.supervision) {
+        const definition = this.manifests.get(task.manifest);
+        if (changes.command !== "resume" || !definition?.manifest.supervision) throw new AppError("Operación no admitida por este plan.", 409);
+        return definition;
+      }
       if (["pause", "resume"].includes(changes.command)) task.paused = changes.command === "pause";
       else {
         const stepId = { banner: "banner", layout: "banner", certificate: "certificado", brief: "comunicado", renew: changes.step }[changes.command];
@@ -187,6 +247,7 @@ export class WorkflowEngine {
         tool: ["pause", "resume"].includes(changes.command) ? "workflow." + changes.command : "workflow.revise",
         status: "completada", decision: "permitir" }, client);
     });
+    if (resume) return runSupervised(this, id, resume, context);
     return this.status(id, context);
   }
 
@@ -194,6 +255,9 @@ export class WorkflowEngine {
     this.authorize(context);
     const [row] = await this.store.workflows({ id, actor: context.principal.id, binding: context.binding });
     if (!row) throw new NotFoundError("Flujo no disponible para esta sesión.");
+    if (row.memory?.supervision && ((context.authorizeActor && !await context.authorizeActor()) || !context.isCurrent())) {
+      throw new ForbiddenError("La sesión perdió vigencia.");
+    }
     return projectWorkflow(row);
   }
 
@@ -207,6 +271,7 @@ export class WorkflowEngine {
   async cancel(id, context) {
     this.authorize(context);
     if (!await this.store.cancelWorkflow(id, context.principal.id, context.binding)) throw new NotFoundError("Flujo no disponible.");
+    this.activeSupervised.get(id)?.abort();
     return this.status(id, context);
   }
 }

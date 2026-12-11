@@ -1232,6 +1232,8 @@ function updateWizardPreview() {
 
 async function saveWizardBanner(publishActive) {
   if (bannerCommit || !validateStep(1) || !validateStep(2) || !validateStep(3)) return;
+  if (publishActive && state.wizard.editingId?.startsWith("farol-ai-")
+      && !confirm("¿Publicar este banner en la portada?")) return;
 
   const data = collectWizardData();
   data.active = Boolean(publishActive);

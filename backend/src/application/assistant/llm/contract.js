@@ -1,5 +1,5 @@
 import { z } from "zod";
-export { groqResponseFormat, LlmFailure, tokenBudget } from "./providerWire.js";
+export { contextSize, groqResponseFormat, LlmFailure, tokenBudget } from "./providerWire.js";
 
 export const planSchema = z.strictObject({
   enfoque: z.enum(["directo", "resumen", "pasos"]),

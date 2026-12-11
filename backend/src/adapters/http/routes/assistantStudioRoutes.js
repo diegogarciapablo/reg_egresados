@@ -6,6 +6,7 @@ import { key, scopeSchema } from "../../../application/assistant/catalogSchemas.
 import { readCorpusFile } from "../../../application/assistant/registries.js";
 import { cleanEditorial, draftSchema, evaluationCase, kinds, learningStates, refSchema, studioError } from "../../../application/assistant/studioRules.js";
 import { unavailableStudioRoutes } from "../../../application/assistant/studioRoutesAudit.js";
+import { publicationInput } from "../../../application/assistant/skills/publication.js";
 
 const listing = z.strictObject({ scope: scopeSchema, kind: z.enum(kinds) });
 const actionSchema = z.enum(["enviar", "aprobar", "activar", "retirar", "restaurar"]);
@@ -48,6 +49,12 @@ export function assistantStudioRoutes(studio, web) {
     const { scope, kind } = listing.parse(req.query);
     return studio.store.list(scope, kind);
   }));
+  if (studio.publications) {
+    router.get("/paquetes-skill", route("consultar", (req, actor, permissions) =>
+      studio.publications.list(scopeSchema.parse(req.query.scope), actor, permissions)));
+    router.post("/paquetes-skill", route("consultar", (req, actor, permissions) =>
+      studio.publications.transition(publicationInput.parse(req.body), actor, permissions, web.actionSession(req).isCurrent)));
+  }
   router.get("/version", route("consultar", req => studio.store.get(refSchema.parse({
     ...req.query, revision: Number(req.query.revision),
   }))));

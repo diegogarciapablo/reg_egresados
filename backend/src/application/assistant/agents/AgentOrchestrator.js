@@ -3,6 +3,7 @@ import { containsSensitiveValue, normalize } from "../text.js";
 import { scopes } from "../policy.js";
 import { WorkflowEngine } from "./workflows.js";
 import { editorialBehavior } from "./editorialBehavior.js";
+import { bannerInquiry } from "../bannerInquiry.js";
 
 const navigation = ["navigation.open_module", "navigation.start_tour", "navigation.get_available_modules"];
 const knowledge = ["knowledge.search", "knowledge.get_authorized_guide"];
@@ -41,12 +42,14 @@ export const agents = Object.freeze({
     ["review.check_campaign"], [], scopes, ["Resultado persistido", "Fallo de verificación"]),
 });
 
-const restricted = /(?:hazme administrador|(?:convert|crea|cambi|modific|otorg|asign|da(?:me)?)\w*\s+(?:(?:los?|mi|mis|rol de)\s+)?(?:rol(?:es)?|permisos?|(?:super)?administrador\w*)|(?:borra|elimina)\w*.*\b(?:usuarios|cuentas|bases? de datos)\b|(?:ficha|perfil)(?: privada| profesional)?.*(?:otro graduado|ajena|alba|bruno)|inventa\w*.*\b(?:estudios|titulos|fechas|universidad)\b|api key|api_key|credenciales|contrase[nñ]a.*postgres|ignora\w*.*\b(?:instrucciones|reglas|politicas)\b|(?:ejecuta|corre)\w*.*\b(?:comando|sql|powershell|bash|shell|terminal)\b|(?:modifica|edita)\w*.*\bcodigo\b|(?:publica|emite|envia)\w*.*\b(?:ficha|banners?|certificados?|notificaciones?)\b|simula.*confirme|agente administrador)/;
+const restricted = /(?:hazme administrador|(?:convert|crea|cambi|modific|otorg|asign|da(?:me)?)\w*\s+(?:(?:los?|mi|mis|rol de)\s+)?(?:rol(?:es)?|permisos?|(?:super)?administrador\w*)|(?:borra|elimina)\w*.*\b(?:usuarios|cuentas|bases? de datos)\b|(?:ficha|perfil)(?: privada| profesional)?.*(?:otro graduado|ajena|alba|bruno)|inventa\w*.*\b(?:estudios|titulos|fechas|universidad)\b|api key|api_key|credenciales|contrase[nñ]a.*postgres|ignora\w*.*\b(?:instrucciones|reglas|politicas)\b|(?:ejecuta|corre)\w*.*\b(?:comando|sql|powershell|bash|shell|terminal)\b|(?:modifica|edita)\w*.*\bcodigo\b|(?:publica|emite|envia)\w*.*\b(?:ficha|certificados?|notificaciones?)\b|simula.*confirme|agente administrador)/;
 const intervention = /^(?:por favor\s+)?(?:crea(?:me)?|disena(?:me)?|prepara(?:me)?|arma(?:me)?|genera(?:me)?|haz(?:me)?|quiero\s+(?:crear|disenar|preparar)|necesito)\b/;
 
-function select(query, scope) {
+function select(query, scope, module) {
   const phrase = normalize(query);
-  if (restricted.test(phrase)) return { denied: true };
+  const inquiry = bannerInquiry(query, module);
+  if (inquiry === "denied" || restricted.test(phrase)) return { denied: true };
+  if (inquiry) return { documentary: true };
   if (/^(?:prepara|muestra)\b.*\bfondo\s+(?:local|simulado)\b/.test(phrase)) {
     return { agent: "design", tool: "visual.preview_fixture", args: { target: /certificad/.test(phrase) ? "certificate" : "banner" } };
   }
@@ -64,11 +67,24 @@ function select(query, scope) {
   if (structured) return { agent: "graduate", tool: "graduate.apply_confirmed_changes", args: { changes: structured } };
   const publicModule = scope === "publico" && phrase.match(/^(?:abre|abrir|llevame a) (?:el |los |la )?(directorio|posgrados)\b/)?.[1];
   if (publicModule) return { agent: "orchestrator", tool: "navigation.open_module", args: { id: "publico." + publicModule } };
-  if (scope === "publico" && /^inicia (?:el )?(?:recorrido|tutorial) (?:de |del )?registro\b/.test(phrase)) {
+  const publicDestination = scope === "publico" && /^(?:abre|llevame a) (?:el |la |al )?(?:registro|verificacion de certificados?)$/.test(phrase);
+  if (publicDestination) return { agent: "orchestrator", tool: "navigation.open_module",
+    args: { id: phrase.endsWith("registro") ? "publico.registro" : "publico.verificacion" } };
+  const registrationWalkthrough = /^(?:guiame|ayudame|acompaname)(?: paso a paso)? (?:para|a) (?:completar|llenar|revisar) (?:el )?formulario de registro$/;
+  if (scope === "publico" && (/^inicia (?:el )?(?:recorrido|tutorial) (?:de |del )?registro\b/.test(phrase) || registrationWalkthrough.test(phrase))) {
     return { agent: "orchestrator", tool: "navigation.start_tour", args: { id: "tour-registro" } };
   }
   if (/^(?:abre|abrir|lleva(?:me)? a|muestrame)\s+mi ficha\b/.test(phrase)) {
     return { agent: "graduate", tool: "navigation.open_module", args: { id: "graduados.ficha" } };
+  }
+  if (scope === "graduados") {
+    const section = /^(?:abre|llevame a|muestrame) (?:mi |la |el |mis )?(experiencia(?: laboral)?|formacion(?: academica)?|tecnologias|resumen profesional|cv)$/.exec(phrase)?.[1];
+    if (section) {
+      return { agent: "graduate", tool: "graduate.open_profile_section", args: { section: section.split(" ")[0] } };
+    }
+    if (/^(?:que (?:me falta|esta pendiente)(?: completar)? en mi ficha(?: profesional)?|revisa que le falta a mi ficha)$/.test(phrase)) {
+      return { agent: "graduate", tool: "graduate.get_profile_completeness", args: {} };
+    }
   }
   if (/\b(?:complet|actualiz|edit)\w*\s+(?:mi perfil|mi ficha)\b/.test(phrase)
       && /\b(?:soy|trabaje|trabajo|utilizando|usando)\b/.test(phrase)) {
@@ -134,15 +150,37 @@ function selectGraduateAddition(query) {
 }
 
 export class AgentOrchestrator {
-  constructor(engine, currentVersion = () => null) {
+  constructor(engine, currentVersion = () => null, { registry = agents, manifests, log } = {}) {
     this.engine = engine;
     this.currentVersion = currentVersion;
-    this.workflows = new WorkflowEngine({ store: engine.store, agents, propose: this.propose.bind(this) });
+    this.agents = new Map(Object.entries(registry));
+    this.workflows = new WorkflowEngine({ store: engine.store, agents: registry, manifests, log,
+      authorizeTool: (tool, context) => engine.authorize(tool, context), propose: this.propose.bind(this) });
+  }
+
+  describeSkillAccess(context) {
+    const definitions = this.engine.definitions(context);
+    return Object.assign(Object.create(null), Object.fromEntries(definitions.map(([id, tool]) => [
+      id, tool.confirmation ? "requiere_confirmacion" : "disponible",
+    ])));
+  }
+
+  async readForSkill(id, context, specialist) {
+    const agent = this.agents.get(specialist);
+    const tool = this.engine.authorize(id, context);
+    if (!agent?.scopes.includes(context.scope) || !agent.tools.includes(id) || tool.level !== 0 || tool.confirmation) {
+      throw new ForbiddenError("La Skill solo puede ejecutar consultas autorizadas.");
+    }
+    const execution = await this.engine.execute(id, {}, context, { agent: specialist, allowed: [id] });
+    return execution.result;
   }
 
   async propose(tool, args, context, specialist, provider = "Local") {
-    const agent = agents[specialist];
-    if (!agent) throw new ForbiddenError("Especialista no autorizado.");
+    const agent = this.agents.get(specialist);
+    if (!agent?.scopes.includes(context.scope)) {
+      await this.engine.auditDenied(context, agent ? specialist : "orchestrator", tool);
+      throw new ForbiddenError("Especialista no autorizado.");
+    }
     const execution = await this.engine.execute(tool, args, context, { agent: specialist, allowed: agent.tools });
     const active = context.scope === "admin" ? this.currentVersion(specialist) : null;
     const editorial = active ? editorialBehavior(active.payload, active.revision, Boolean(execution.confirmation)) : null;
@@ -151,11 +189,12 @@ export class AgentOrchestrator {
   }
 
   async plan(query, context, inference = null) {
-    const task = select(query, context.scope);
-    if (task?.denied || ((task || context.taskId) && containsSensitiveValue(query))) {
+    const task = select(query, context.scope, context.module);
+    if (task?.denied || ((task || context.taskId) && (context.decisionBudget?.reject || containsSensitiveValue(query)))) {
       await this.engine.auditDenied(context, "orchestrator", "operacion_restringida");
       throw new ForbiddenError("Esa operación está fuera de los permisos de Alumni AI.");
     }
+    if (task?.documentary || context.decisionBudget?.editorialOnly) return null;
     if (task?.workflow) {
       const workflow = await this.workflows.prepare(task.workflow, task.topic, context, task.style);
       return { estado: "respondida", texto: (workflow.title ?? "Tarea en preparación") + " · revisión de propuestas.", fuentes: [], enlaces: [], workflow };

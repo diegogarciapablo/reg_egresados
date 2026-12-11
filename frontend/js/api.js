@@ -18,7 +18,7 @@ class ApiError extends Error {
   }
 }
 
-async function request(path, { method = "GET", body, params, signal, sameOrigin = false, context } = {}) {
+async function request(path, { method = "GET", body, params, signal, sameOrigin = false, context, binary = false } = {}) {
   let url = (sameOrigin ? "/api" : BASE_URL) + path;
 
   if (params) {
@@ -30,17 +30,20 @@ async function request(path, { method = "GET", body, params, signal, sameOrigin 
   }
 
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  const isBlob = typeof Blob !== "undefined" && body instanceof Blob;
   const response = await fetch(url, {
     method,
     headers: {
-      ...(body && !isFormData ? { "Content-Type": "application/json" } : {}),
+      ...(body && !isFormData ? { "Content-Type": isBlob ? body.type || "application/octet-stream" : "application/json" } : {}),
       ...(context ? { "X-Alumni-Context": context } : {}),
     },
-    body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
+    body: body ? (isFormData || isBlob ? body : JSON.stringify(body)) : undefined,
     credentials: "include",
     signal,
     ...(sameOrigin ? { cache: "no-store", redirect: "error" } : {}),
   });
+
+  if (binary && response.ok) return response.blob();
 
   let data = null;
   const text = await response.text();
@@ -86,6 +89,18 @@ const api = {
     context: (page, signal) => request("/asistente/contexto", { params: { pantalla: page }, signal, sameOrigin: true }),
     ask: (scope, context, body, signal) => request("/asistente/" + assistantSegments[scope],
       { method: "POST", body, signal, context, sameOrigin: true }),
+    attachBanner: (context, id, body, signal) => request("/asistente/admin/banner-imagen/" + encodeURIComponent(id),
+      { method: "POST", body, signal, context, sameOrigin: true }),
+    certificateBatch: (context, id, operation, body, signal) => request("/asistente/admin/certificados/" + encodeURIComponent(id) + "/" + operation,
+      { method: "POST", body, signal, context, sameOrigin: true }),
+    progress: (scope, context, id, signal) => request("/asistente/" + assistantSegments[scope] + "/progreso/" + encodeURIComponent(id),
+      { context, signal, sameOrigin: true }),
+    transcribe: (scope, context, body, signal) => request("/asistente/" + assistantSegments[scope] + "/transcribir",
+      { method: "POST", body, signal, context, sameOrigin: true }),
+    listen: (scope, context, id, signal) => request("/asistente/" + assistantSegments[scope] + "/escuchar/" + encodeURIComponent(id),
+      { method: "POST", context, signal, sameOrigin: true, binary: true }),
+    skillFile: (context, id, signal) => request("/asistente/admin/archivos/" + encodeURIComponent(id),
+      { signal, context, sameOrigin: true, binary: true }),
     rate: (scope, context, body, signal) => request("/asistente/" + assistantSegments[scope] + "/valoracion",
       { method: "POST", body, signal, context, sameOrigin: true }),
     settle: (context, body, signal) => request("/asistente/acciones/confirmaciones",

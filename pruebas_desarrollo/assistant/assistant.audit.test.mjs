@@ -30,9 +30,6 @@ test("el corpus conserva exactamente 68 guías sin aprobación automática, 22 S
       }
     }
   }
-  const studioSkillSrc = readFileSync(path.join(root, "backend/src/application/assistant/studioSkills.js"), "utf8");
-  assert.match(studioSkillSrc, /graduados\.progreso-verificable/);
-  skillCount += 1;
 
   const tourSrc = readFileSync(path.join(root, "backend/src/application/assistant/webTours.js"), "utf8");
   const extraTours = [...tourSrc.matchAll(/extra\(\s*"([^"]+)"/g)].length;

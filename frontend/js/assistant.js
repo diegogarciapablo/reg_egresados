@@ -1,10 +1,12 @@
 import { bindHistory, clearHistory, maxTurns, restoreHistory, saveHistory } from "./assistant-history.js";
 import { answerCard, button, element, environmentLabel, icon, robotIcon, safeDestination } from "./assistant-render.js";
-import { actionCard, workflowCard } from "./assistant-actions.js";
+import { actionCard, bannerControls, certificateBatchControls, workflowCard } from "./assistant-actions.js";
 import { mountTourEngine } from "./assistant-tour.js";
-import { mountAssistantVoice, speakLocal } from "./assistant-voice.js";
+import { mountAssistantVoice, mountAssistantPlayback, speakLocal } from "./assistant-voice.js";
 
 const protectedScopes = new Set(["graduados", "admin"]);
+const profileSections = new Set(["general", "skills", "languages", "experiences", "projects", "certificates", "review"]);
+const socialIntents = new Set(["saludo", "identidad", "capacidades", "agradecimiento", "confirmacion_conversacional", "comentario", "despedida"]);
 const scopeLabels = { publico: "Orientación pública", graduados: "Ayuda para graduados", admin: "Capacitación en Gestión" };
 const publicPaths = {
   "/": "portada", "/portada": "portada", "/directorio": "directorio", "/index": "directorio",
@@ -31,6 +33,12 @@ function screen() {
   return publicPaths[path] ? "publico:" + publicPaths[path] : null;
 }
 
+function activeProfileSection(scope) {
+  if (scope !== "graduados" || screen() !== "graduado:ficha") return undefined;
+  const section = document.querySelector('#dashboardStepperNav [aria-selected="true"]')?.id.replace(/^wizardTab-/, "");
+  return profileSections.has(section) ? section : undefined;
+}
+
 function buildView() {
   const css = element("link");
   css.rel = "stylesheet";
@@ -43,7 +51,7 @@ function buildView() {
   launcher.title = "Abrir Red Alumni AI";
   launcher.setAttribute("aria-controls", "ra-ai-panel");
   launcher.setAttribute("aria-expanded", "false");
-  launcher.replaceChildren(robotIcon(), element("span", "ra-ai-online"));
+  launcher.replaceChildren(robotIcon());
 
   const panel = element("section", "ra-ai-panel");
   panel.id = "ra-ai-panel";
@@ -60,10 +68,17 @@ function buildView() {
   const scope = element("p", "ra-ai-scope");
   heading.append(title, scope);
   const tools = element("div", "ra-ai-tools");
-  const minimize = button("Minimizar conversación", "ra-ai-icon-button", null, "minimize");
+  const settings = element("details", "ra-ai-settings");
+  const settingsToggle = element("summary", "ra-ai-icon-button");
+  settingsToggle.setAttribute("aria-label", "Configuración de Farol");
+  settingsToggle.title = "Configuración";
+  settingsToggle.append(icon("settings"));
+  const options = element("div", "ra-ai-settings-menu");
+  settings.append(settingsToggle, options);
   const expand = button("Ampliar conversación", "ra-ai-icon-button", null, "expand");
+  const minimize = button("Minimizar conversación", "ra-ai-icon-button", null, "minimize");
   const close = button("Cerrar conversación", "ra-ai-icon-button", null, "close");
-  tools.append(minimize, expand, close);
+  tools.append(settings, minimize, expand, close);
   header.append(mark, heading, tools);
 
   const environment = element("p", "ra-ai-environment");
@@ -107,13 +122,15 @@ function buildView() {
   const taskList = element("div", "ra-ai-task-list");
   taskList.hidden = true;
   const note = element("span", "", "Usa guías del laboratorio. Evita incluir datos personales.");
-  notes.append(note, tasks, clear);
+  options.append(clear);
+  notes.append(note, tasks);
   footer.append(state, form, notes, taskList);
   panel.append(header, environment, transcript, footer);
   root.append(panel, launcher);
   document.body.append(root);
-  return { root, launcher, panel, scope, minimize, expand, close, environment, transcript, welcomeTitle, welcomeText,
-    suggestions, messages, live, retry, form, input, send, cancel, clear, tasks, taskList, note };
+  return { root, launcher, panel, scope, settings, settingsToggle, options, minimize, expand, close, environment, transcript,
+    welcome, welcomeTitle, welcomeText, suggestions, messages, live, retry, form, input, send, cancel, clear, tasks,
+    taskList, note, title };
 }
 
 function welcomeCopy(scope) {
@@ -190,7 +207,12 @@ export async function mountAssistant(client) {
   let panelAnimation;
   let moduleHelp;
   let activeTask;
+  let activeBanner;
+  let activeCertificate;
+  let skillContinuation;
   let voice;
+  let playback;
+  const activity = { request: null, capture: null, playback: null };
   const tours = mountTourEngine(client, {
     onOpen() {
       if (!view) return;
@@ -200,17 +222,64 @@ export async function mountAssistant(client) {
     onClose() { view?.root.classList.remove("ra-ai-tour-running"); },
   });
 
-  const notice = text => { if (view) view.live.textContent = text; };
+  const notice = (text, quiet = false) => {
+    if (!view) return;
+    view.live.classList.toggle("ra-ai-announcement", quiet);
+    view.live.textContent = text;
+  };
+  function setActivity(source, state = null) {
+    activity[source] = state;
+    view.root.dataset.activity = activity.capture ?? activity.playback ?? activity.request ?? "disponible";
+  }
+  function showWorkflowStatus(workflow, action) {
+    const status = workflow?.status;
+    if (status === "cancelado") {
+      setActivity("request", "cancelado");
+      notice("Operaciones pendientes canceladas.");
+    } else if (status === "fallido") {
+      setActivity("request", "error");
+      notice("No se pudo completar el flujo.");
+    } else if (status === "parcialmente_completado" || workflow?.failed_steps?.length) {
+      setActivity("request", "parcial");
+      notice("Algunos pasos quedaron sin completar. Revisa los resultados disponibles.");
+    } else if (status === "esperando_confirmacion" || action?.confirmation) {
+      setActivity("request", "aprobacion");
+      notice("Revisa las propuestas pendientes antes de confirmar.");
+    } else {
+      setActivity("request");
+      notice("Respuesta disponible.", true);
+    }
+  }
   const scrollToEnd = () => { view.transcript.scrollTop = view.transcript.scrollHeight; };
+  function setSkillInput(token) {
+    skillContinuation = token;
+    if (!view) return;
+    view.input.value = "";
+    view.input.maxLength = token ? 6144 : 450;
+    view.input.rows = token ? 3 : 1;
+    view.input.placeholder = token ? 'Pega un objeto JSON, por ejemplo {"campo": "valor"}' : "Escribe tu pregunta…";
+    view.input.setAttribute("aria-label", token ? "Datos JSON de la habilidad" : "Pregunta para " + (context?.farol ?? "Red Alumni AI"));
+    if (voice) voice.control.hidden = Boolean(token || !context?.vozLocal);
+  }
   const clear = () => {
+    voice?.close();
+    playback?.stop();
     pending?.controller.abort();
     pending = null;
     failed = null;
     turns = [];
     activeTask = null;
-    if (view) setBusy(false);
+    activeBanner = null;
+    activeCertificate = null;
+    setSkillInput(null);
+    if (view) {
+      setBusy(false);
+      setActivity("request");
+      notice("");
+    }
   };
   const clearSession = () => {
+    playback?.reset();
     moduleHelp?.remove();
     tours.clear();
     bindHistory(null);
@@ -226,8 +295,21 @@ export async function mountAssistant(client) {
     }
   };
 
+  function syncVisualViewport() {
+    if (!view) return;
+    const viewport = window.visualViewport;
+    if (!opened || !viewport || viewport.scale !== 1) {
+      view.root.style.removeProperty("--ai-visible-height");
+      view.root.style.removeProperty("--ai-keyboard-inset");
+      return;
+    }
+    view.root.style.setProperty("--ai-visible-height", `${viewport.height}px`);
+    view.root.style.setProperty("--ai-keyboard-inset", `${Math.max(0, innerHeight - viewport.height - viewport.offsetTop)}px`);
+  }
+
   function toggle(open, focus = true) {
     opened = open;
+    syncVisualViewport();
     view.launcher.setAttribute("aria-expanded", String(open));
     panelAnimation?.cancel();
     if (open) {
@@ -238,6 +320,8 @@ export async function mountAssistant(client) {
       return;
     }
     voice?.close();
+    playback?.stop();
+    view.settings.open = false;
     const hidePanel = () => {
       view.panel.hidden = true;
       view.launcher.hidden = false;
@@ -254,11 +338,13 @@ export async function mountAssistant(client) {
     view.cancel.hidden = !busy;
     view.retry.hidden = !failed;
     view.live.classList.toggle("is-busy", busy);
+    if (voice) voice.control.disabled = busy || !voice.supported;
   }
 
   function renderContext() {
     view.tasks.hidden = !(context.acciones && context.ambito === "admin");
-    if (voice) voice.control.hidden = !context.acciones;
+    if (voice) voice.control.hidden = Boolean(skillContinuation || !context.vozLocal);
+    if (playback) playback.preference.hidden = !context.lecturaLocal;
     const originalEval = context.entorno === "original-local" && context.evaluacionLocal === true;
     view.environment.textContent = environmentLabel(context) + (originalEval ? " · Guías en evaluación" : "");
     view.environment.classList.toggle("ra-ai-environment--lab", context.entorno === "laboratorio");
@@ -266,10 +352,17 @@ export async function mountAssistant(client) {
       ? "Evaluación documental local (sin guardar conversaciones). Evita datos personales."
       : context.entorno === "original-local"
         ? "Orientación local. Evita incluir datos personales."
-        : "Usa guías del laboratorio. Evita incluir datos personales.";
-    view.panel.querySelector("#ra-ai-title").textContent = context.presentacion?.nombre ?? "Red Alumni AI";
-    view.scope.textContent = `${scopeLabels[context.ambito]} · ${context.titulo}`;
-    view.welcomeTitle.textContent = context.modulo === "portada" ? (context.presentacion?.bienvenida ?? "¿En qué puedo ayudarte?") : context.titulo;
+        : "Evita incluir datos personales.";
+    const farol = context.farol;
+    view.root.classList.toggle("ra-ai-farol", Boolean(farol));
+    const launchLabel = "Abrir " + (farol ?? "Red Alumni AI");
+    view.launcher.setAttribute("aria-label", launchLabel);
+    view.launcher.title = launchLabel;
+    if (!skillContinuation) view.input.setAttribute("aria-label", "Pregunta para " + (farol ?? "Red Alumni AI"));
+    view.title.textContent = farol ?? context.presentacion?.nombre ?? "Red Alumni AI";
+    view.scope.textContent = context.titulo;
+    view.welcomeTitle.textContent = context.modulo === "portada"
+      ? (farol ? "¿Qué quieres hacer hoy?" : context.presentacion?.bienvenida ?? "¿En qué puedo ayudarte?") : context.titulo;
     view.welcomeText.textContent = welcomeCopy(context.ambito);
     view.suggestions.replaceChildren(...context.sugerencias.map(value =>
       button(value, "ra-ai-suggestion", () => void ask(value, value))));
@@ -307,6 +400,90 @@ export async function mountAssistant(client) {
   }
 
   const actions = {
+    listen(turn) {
+      if (voice?.active) notice("Termina el dictado antes de escuchar.");
+      else void listenToAnswer(turn);
+    },
+    speak(text) {
+      if (voice?.active) return notice("Termina el dictado antes de escuchar.");
+      if (!speakLocal(text)) notice("Este dispositivo no tiene una voz local en español disponible.");
+    },
+    async updateBanner(fields, file, status, control) {
+      const identity = context?.identidad;
+      if (!identity || pending || fields.id !== activeBanner) return;
+      if (file?.size > 3 * 1024 * 1024) {
+        status.textContent = "La imagen supera los 3 MB permitidos.";
+        return;
+      }
+      control.disabled = true;
+      try {
+        if (file) await client.attachBanner(identity, fields.id, file, AbortSignal.timeout(8000));
+        if (context?.identidad === identity) await ask("Revisar banner", null, null, fields);
+      } catch (error) {
+        status.textContent = error.status ? error.message : "No se pudo validar la imagen.";
+      } finally {
+        control.disabled = false;
+      }
+    },
+    cancelBanner(id) {
+      return ask("Cancelar banner", null, null, { id, cancel: true });
+    },
+    selectCertificateTemplate(id, templateId) {
+      return ask("Elegir plantilla", null, null, null, { id, templateId });
+    },
+    cancelCertificateBatch(id) {
+      return ask("Cancelar lote", null, null, null, { id, cancel: true });
+    },
+    async attachCertificateCsv(id, file) {
+      const existing = context;
+      if (pending || activeCertificate !== id || !existing?.identidad) return;
+      if (!/\.csv$/i.test(file.name) || !file.size || file.size > 512 * 1024) {
+        throw new Error("Elige un CSV de hasta 512 KB.");
+      }
+      const answer = await client.certificateBatch(existing.identidad, id, "archivo", file.slice(0, file.size, "text/csv"), AbortSignal.timeout(9000));
+      if (context !== existing || activeCertificate !== id) return;
+      const turn = { question: "Revisar CSV de participantes", answer };
+      turns = [...turns.filter(item => item.answer?.certificados?.id !== id), turn].slice(-maxTurns);
+      renderMessages(true);
+      view.messages.querySelector("[data-certificate-confirm]")?.focus({ preventScroll: true });
+    },
+    async openCertificateImport(id, version) {
+      const existing = context;
+      if (pending || activeCertificate !== id || !existing?.identidad) return;
+      if (document.querySelector("#certificateStudioSection #cs-panel-editor:not([hidden])")
+          && !window.confirm("Si tienes cambios en el editor, guárdalos antes de abrir el importador. ¿Continuar?")) return;
+      const { ticket } = await client.certificateBatch(existing.identidad, id, "confirmar", { version }, AbortSignal.timeout(9000));
+      if (context !== existing || activeCertificate !== id || !/^[a-f0-9-]{36}$/i.test(ticket)) return;
+      toggle(false, false);
+      activeCertificate = null;
+      location.assign("/admin?entity=certificate-studio#farol-csv=" + encodeURIComponent(ticket));
+    },
+    skillInput(token) {
+      if (pending) return;
+      setSkillInput(token);
+      view.input.focus();
+    },
+    cancelSkill(token) {
+      void ask("Cancelar habilidad", null, { continuacion: token });
+    },
+    async downloadSkill(file) {
+      const existing = context;
+      if (existing?.ambito !== "admin" || !existing.identidad || !/^[a-f0-9-]{36}$/i.test(file.downloadId)
+          || !/^farol\.(?:pdf|csv|docx|xlsx|pptx)$/.test(file.filename)) return;
+      try {
+        const blob = await client.skillFile(existing.identidad, file.downloadId, AbortSignal.timeout(8000));
+        if (context?.identidad !== existing.identidad) return;
+        if (blob.size !== file.bytes || blob.type.split(";")[0] !== file.mimeType) throw new Error();
+        const link = element("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = file.filename;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+        notice("Archivo descargado.");
+      } catch { notice("El archivo ya no está disponible para esta sesión."); }
+    },
     navigate,
     tour: id => void tours.start(id),
     async openDraft(id) {
@@ -353,6 +530,7 @@ export async function mountAssistant(client) {
         if (context?.identidad === identity) {
           turn.workflowState = current;
           if (activeTask?.id === current.id) activeTask = current.closed ? null : current;
+          if (context.farol && !pending && (cancel || activeTask?.id === current.id)) showWorkflowStatus(current);
           if (redraw) renderMessages();
         }
       } catch {
@@ -434,9 +612,11 @@ export async function mountAssistant(client) {
       turn.actionRetry = null;
       for (const control of row.querySelectorAll("button")) control.disabled = true;
       status.textContent = decision === "cancel" ? "Cancelando…" : "Ejecutando y verificando el guardado…";
+      status.dataset.activity = decision === "confirm" ? "ejecutando" : "cancelando";
       try {
         turn.actionResult = await client.settle(identity, { id: turn.answer.accion.confirmation.id, decision },
           AbortSignal.timeout(8500));
+        if (turn.answer.banner && ["cancelled", "completed"].includes(turn.actionResult.status)) activeBanner = null;
         if (context?.identidad === identity && turn.actionResult.status === "completed" && decision === "confirm") {
           notice("Guardado verificado en Farol.");
           if (typeof window.showToast === "function") window.showToast("Guardado verificado en Farol.", "success");
@@ -447,6 +627,13 @@ export async function mountAssistant(client) {
         if (!error.status || error.status >= 500 || error.status === 429) turn.actionRetry = decision;
       } finally {
         turn.settling = false;
+        delete status.dataset.activity;
+        if (context?.farol && context.identidad === identity && !pending && !turn.workflowParent) {
+          const result = turn.actionResult?.status;
+          setActivity("request", result === "cancelled" ? "cancelado" : result === "failed" ? "error" : null);
+          if (result === "cancelled") notice("Propuesta cancelada.");
+          if (result === "failed") notice("No se pudo verificar el resultado.");
+        }
         if (context?.identidad === identity) renderMessages();
       }
     },
@@ -480,23 +667,40 @@ export async function mountAssistant(client) {
     },
   };
 
+  function listenToAnswer(turn) {
+    if (!context?.lecturaLocal || !turn.answer?.vozId || !opened || document.hidden || voice?.active) return;
+    const { ambito, identidad } = context;
+    return playback.listen(turn.answer.vozId, signal => client.listen(ambito, identidad, turn.answer.vozId, signal));
+  }
+
   function renderMessages(forceScroll = false) {
     const log = view.transcript;
     const previous = log.scrollTop;
     const nearBottom = log.scrollHeight - previous - log.clientHeight < 88;
     const fragment = document.createDocumentFragment();
+    view.welcome.hidden = view.suggestions.hidden = Boolean(context.farol && turns.length);
     for (const turn of turns) {
       fragment.append(element("p", "ra-ai-user", turn.question));
       if (turn.answer?.workflow) fragment.append(workflowCard(turn.answer.workflow, context, turn, actions));
-      else if (turn.answer?.accion) fragment.append(actionCard(turn.answer.accion, context, turn, actions));
-      else if (turn.answer) {
-        const answer = answerCard(turn.answer, context, turn, actions);
-        if (context.acciones && context.ambito === "publico" && turn.answer.fuentes?.length && window.speechSynthesis) {
-          answer.append(button("Leer con voz local", "ra-ai-link", () => {
-            if (!speakLocal(turn.answer.texto)) notice("Este dispositivo no tiene una voz local en español disponible.");
+      else if (turn.workflowPreview && !turn.answer) {
+        fragment.append(workflowCard(turn.workflowPreview, context, turn, actions, true));
+      } else if (turn.answer?.accion) fragment.append(actionCard(turn.answer.accion, context, turn, actions));
+      else if (turn.answer) fragment.append(answerCard(turn.answer, context, turn, actions));
+      if (turn.answer?.banner && turn.answer.banner.id === activeBanner) {
+        const controls = bannerControls(turn, actions);
+        if (controls) fragment.append(controls);
+      }
+      if (turn.answer?.certificados?.id === activeCertificate && activeCertificate) {
+        fragment.append(certificateBatchControls(turn.answer.certificados, actions));
+      }
+      if (turn.registration) {
+        const field = document.getElementById(turn.registration);
+        if (field && !field.closest("[hidden]")) {
+          fragment.append(button("Ir al formulario", "ra-ai-link", () => {
+            toggle(false, false);
+            field.focus();
           }));
         }
-        fragment.append(answer);
       }
     }
     view.messages.replaceChildren(fragment);
@@ -504,35 +708,122 @@ export async function mountAssistant(client) {
     else log.scrollTop = previous;
   }
 
-  async function ask(value, suggestion) {
+  async function followProgress(job, identity, id, signal) {
+    let last = 0;
+    let workflow;
+    const current = () => pending === job && !job.turn.answer && context === identity && !signal.aborted;
+    const labels = {
+      documentacion: { consultando: "Consultando documentación…", recuperada: "Evidencia documental recuperada.",
+        sin_evidencia: "No se encontró evidencia documental suficiente." },
+      plan: { ejecutando: "Preparando los pasos del flujo…" },
+      revision: { ejecutando: "Revisando resultados…", parcial: "La revisión encontró resultados parciales.",
+        cancelado: "Revisión cancelada.", verificado: "Resultados revisados." },
+    };
+    while (current()) {
+      try {
+        const trace = await client.progress(identity.ambito, identity.identidad, id,
+          AbortSignal.any([signal, AbortSignal.timeout(1600)]));
+        if (!current()) return;
+        for (const event of trace.events) {
+          if (event.sequence <= last) continue;
+          last = event.sequence;
+          const label = labels[event.type]?.[event.state];
+          if (typeof label === "string") notice(label);
+          if (event.workflow) workflow = event.workflow;
+        }
+        if (workflow) {
+          const snapshot = await client.workflow(identity.identidad, workflow, false, AbortSignal.any([signal, AbortSignal.timeout(1600)]));
+          if (!current()) return;
+          if (JSON.stringify(snapshot.progress?.tasks) !== JSON.stringify(job.turn.workflowPreview?.progress?.tasks)
+              || snapshot.status !== job.turn.workflowPreview?.status) {
+            job.turn.workflowPreview = snapshot;
+            renderMessages();
+          }
+        }
+        if (trace.done) return;
+      } catch (error) {
+        if ([401, 403, 409, 429].includes(error.status)) return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 700));
+    }
+  }
+
+  async function ask(value, suggestion, skill, banner, certificates) {
     const query = value.trim();
-    if (!context || pending || query.length < 2 || query.length > 450) return;
+    if (!context || pending || voice?.active || query.length < 2 || query.length > 450) return;
     const existing = context;
+    const registration = !skill && existing.ambito === "publico" && cleanPath(location.pathname) === "/registro"
+      ? window.registrationAssistantHelp?.(query) : null;
+    if (registration) {
+      view.input.value = "";
+      turns = [...turns, { question: registration.label, registration: registration.control,
+        answer: { texto: registration.text, estado: "respondida", fuentes: [], enlaces: [] } }].slice(-maxTurns);
+      notice("Respuesta disponible.");
+      renderMessages(true);
+      return;
+    }
     const history = turns.filter(turn => turn.answer && turn.followUp).slice(-3).map(turn => turn.followUp);
     failed = null;
-    const turn = { question: query, followUp: query, suggestion };
+    const turn = { question: skill?.datos ? "Datos de la habilidad" : query, followUp: skill ? null : query, suggestion };
     const controller = new AbortController();
+    const progressController = new AbortController();
     const job = { controller, turn };
     const timeout = setTimeout(() => controller.abort("timeout"), 9000);
     pending = job;
     turns = [...turns, turn].slice(-maxTurns);
     view.input.value = "";
+    const moveFocus = document.activeElement === view.send;
     setBusy(true);
-    notice(existing.acciones ? "Analizando solicitud…" : "Consultando las guías…");
+    if (moveFocus) view.cancel.focus({ preventScroll: true });
+    setActivity("request", "procesando");
+    notice(skill ? "Procesando la habilidad…" : "Procesando consulta…");
     renderMessages(true);
     try {
+      const tracking = existing.progresoTurno === true && client.progress && globalThis.crypto?.randomUUID?.();
       const draftId = existing.acciones && existing.modulo === "banners" ? new URLSearchParams(location.search).get("draft") : null;
-      const answer = await client.ask(existing.ambito, existing.identidad, {
+      const section = activeProfileSection(existing.ambito);
+      const response = client.ask(existing.ambito, existing.identidad, {
         consulta: query, modulo: existing.modulo, historial: history,
+        ...(section ? { seccionFicha: section } : {}),
+        ...(tracking ? { seguimiento: tracking } : {}),
+        ...(skill ? { habilidad: skill } : {}),
+        ...(existing.bannerConversacional && !skill ? { banner: banner ?? (activeBanner ? { id: activeBanner,
+          ...(!activeCertificate && /^cancela eso[.!]?$/i.test(query) ? { cancel: true } : {}) } : {}) } : {}),
+        ...(existing.certificadosConversacional && !skill && (certificates || activeCertificate)
+          ? { certificados: certificates ?? { id: activeCertificate } } : {}),
         ...(activeTask?.revision ? { tarea: { id: activeTask.id, revision: activeTask.revision } } : {}),
         ...(/^farol-ai-[a-f0-9-]{36}$/.test(draftId ?? "") ? { recurso: draftId } : {}),
         preferencias: { nivel: existing.presentacion?.nivel ?? "principiante",
           ...(existing.presentacion?.formato === "breve" ? { formato: "breve" } : {}),
           dispositivo: matchMedia("(max-width: 600px)").matches ? "movil" : "escritorio" },
       }, controller.signal);
+      if (tracking) void followProgress(job, existing, tracking, AbortSignal.any([controller.signal, progressController.signal]));
+      const answer = await response;
       if (pending !== job) return;
       if (typeof answer?.texto !== "string") throw new Error("Respuesta inválida");
       turn.answer = answer;
+      if (socialIntents.has(answer.intencion)) turn.followUp = null;
+      if (answer.intencion === "cambio_tema") {
+        for (const old of turns) old.followUp = null;
+      }
+      if (answer.banner) {
+        activeBanner = answer.banner.cancelled ? null : answer.banner.id;
+        turns = turns.filter(item => item === turn || item.answer?.banner?.id !== answer.banner.id);
+      }
+      if (answer.certificados) {
+        activeCertificate = answer.certificados.cancelled ? null : answer.certificados.id;
+        turn.followUp = null;
+        turns = turns.filter(item => item === turn || item.answer?.certificados?.id !== answer.certificados.id);
+      }
+      if (answer.habilidad) {
+        turn.followUp = null;
+        if (skill && answer.habilidad.estado !== "denegada") {
+          for (const item of turns) if (item.answer?.habilidad?.continuacion === skill.continuacion) {
+            delete item.answer.habilidad.continuacion;
+          }
+        }
+        if (skill && skillContinuation === skill.continuacion) setSkillInput(null);
+      }
       if (answer.workflow) {
         activeTask = answer.workflow;
         turns = turns.filter(item => item === turn || item.answer?.workflow?.id !== activeTask.id);
@@ -540,13 +831,15 @@ export async function mountAssistant(client) {
       if (answer.evaluacionLocal === true && context.entorno !== "original-local") {
         saveHistory(context, turns.filter(item => item.answer?.evaluacionLocal === true || item.restored));
       }
-      notice(answer.workflow ? "Revisa cada resultado de la campaña y confirma por separado."
-        : answer.accion?.confirmation ? "Propuesta lista. Revisa los cambios antes de confirmar." : "Respuesta disponible en la conversación.");
+      showWorkflowStatus(answer.workflow, answer.accion);
+      if (answer.habilidad) notice(answer.texto);
       renderMessages();
+      if (playback?.autoEnabled()) void listenToAnswer(turn);
     } catch (error) {
       if (pending !== job) return;
       turns = turns.filter(item => item !== turn);
       if (error.details?.action) {
+        setActivity("request", "error");
         turn.answer = { texto: error.message, estado: "denegada", enlaces: [], fuentes: [] };
         turns = [...turns, turn].slice(-maxTurns);
         notice(error.message);
@@ -559,28 +852,57 @@ export async function mountAssistant(client) {
         return;
       }
       const cancelled = controller.signal.aborted && controller.signal.reason !== "timeout";
-      failed = cancelled ? null : { query, suggestion };
+      failed = cancelled ? null : { query, suggestion, skill };
+      setActivity("request", cancelled ? "cancelado" : "error");
       if (cancelled) {
-        view.input.value = query;
+        if (!view.input.value) view.input.value = skill?.datos ? JSON.stringify(skill.datos) : skill ? "" : query;
         notice("Consulta cancelada.");
       } else if (controller.signal.aborted) notice("La consulta tardó demasiado. Puedes reintentar.");
       else if (error.status === 429) notice("El asistente alcanzó su límite de consultas. Inténtalo en un momento.");
       else notice("No se pudo conectar con el asistente. Puedes reintentar.");
       renderMessages();
     } finally {
+      progressController.abort();
       clearTimeout(timeout);
       if (pending === job) {
         pending = null;
+        const restoreFocus = document.activeElement === view.cancel;
         setBusy(false);
+        if (restoreFocus && opened) view.input.focus({ preventScroll: true });
       }
     }
   }
 
   function connectView() {
     view = buildView();
-    voice = mountAssistantVoice(view.input, notice);
+    setActivity("request");
+    playback = mountAssistantPlayback(notice, state => setActivity("playback", state),
+      () => view.input.focus({ preventScroll: true }));
+    voice = mountAssistantVoice(view.input, {
+      notice,
+      getTranscriber() {
+        const current = context;
+        if (!current?.vozLocal || !current.identidad || pending || skillContinuation) return null;
+        const authorized = () => context?.identidad === current.identidad && context.ambito === current.ambito
+          && context.modulo === current.modulo && !pending && opened;
+        return async (audio, signal) => {
+          if (!authorized()) return null;
+          const result = await client.transcribe(current.ambito, current.identidad, audio, signal);
+          return authorized() ? result : null;
+        };
+      },
+      onCapture() { playback.stop(); notice(""); },
+      onState: state => setActivity("capture", state),
+      onTranscript(text) {
+        const draft = view.input.value;
+        void ask(text);
+        if (draft) view.input.value = draft;
+        if (pending) view.cancel.focus({ preventScroll: true });
+      },
+    });
     view.form.insertBefore(voice.control, view.send);
-    view.form.after(voice.panel);
+    view.form.after(voice.panel, playback.controls);
+    view.options.prepend(playback.preference);
     view.launcher.addEventListener("click", () => toggle(true));
     view.minimize.addEventListener("click", () => toggle(false));
     view.close.addEventListener("click", () => { if (expanded) resize(); toggle(false); });
@@ -593,7 +915,16 @@ export async function mountAssistant(client) {
       view.expand.replaceChildren(icon(expanded ? "contract" : "expand"));
     }
     view.expand.addEventListener("click", resize);
-    view.form.addEventListener("submit", event => { event.preventDefault(); void ask(view.input.value); });
+    view.form.addEventListener("submit", event => {
+      event.preventDefault();
+      if (!skillContinuation) { void ask(view.input.value); return; }
+      try {
+        const data = JSON.parse(view.input.value);
+        if (!data || typeof data !== "object" || Array.isArray(data)
+            || new TextEncoder().encode(JSON.stringify(data)).length > 6144) throw new Error();
+        void ask("Continuar habilidad", null, { continuacion: skillContinuation, datos: data });
+      } catch { notice("Introduce un objeto JSON válido de hasta 6 KiB."); }
+    });
     view.input.addEventListener("keydown", event => {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
@@ -601,10 +932,11 @@ export async function mountAssistant(client) {
       }
     });
     view.cancel.addEventListener("click", () => pending?.controller.abort());
-    view.retry.addEventListener("click", () => { if (failed) void ask(failed.query, failed.suggestion); });
+    view.retry.addEventListener("click", () => { if (failed) void ask(failed.query, failed.suggestion, failed.skill); });
     view.clear.addEventListener("click", () => {
       if (context) clearHistory(context.ambito);
       clear();
+      view.settings.open = false;
       view.input.value = "";
       renderMessages();
       notice("Conversación limpiada.");
@@ -632,8 +964,20 @@ export async function mountAssistant(client) {
         if (!tasks.length) view.taskList.textContent = "Todavía no hay tareas en esta sesión.";
       } catch (error) { if (context?.identidad === identity) notice(error.message); }
     });
+    view.panel.addEventListener("click", event => {
+      if (!view.settings.contains(event.target)) view.settings.open = false;
+    });
     view.root.addEventListener("keydown", event => {
-      if (event.key === "Escape" && opened) { event.stopPropagation(); toggle(false); }
+      if (event.key !== "Escape" || !opened) return;
+      event.stopPropagation();
+      if (view.settings.open) {
+        view.settings.open = false;
+        view.settingsToggle.focus();
+      } else if (voice.active) {
+        voice.close();
+        voice.control.focus();
+        notice("Dictado cancelado.");
+      } else toggle(false);
     });
     observeImmersion(view.root, enteredEditor => {
       if (opened && (enteredEditor || view.root.classList.contains("ra-ai-suspended"))) toggle(false, false);
@@ -657,7 +1001,9 @@ export async function mountAssistant(client) {
         turns = restoreHistory(data).map(turn => ({ ...turn, restored: true }));
         if (view) view.input.value = "";
       }
-      const changed = switched || page !== displayedPage || data.modulo !== context?.modulo;
+      const changed = switched || page !== displayedPage || data.modulo !== context?.modulo
+        || data.vozLocal !== context?.vozLocal || data.lecturaLocal !== context?.lecturaLocal;
+      if (changed && skillContinuation) setSkillInput(null);
       context = data;
       displayedPage = page;
       if (!view) connectView();
@@ -686,6 +1032,7 @@ export async function mountAssistant(client) {
   const changed = () => {
     if (screen() === displayedPage) return;
     voice?.close();
+    playback?.stop();
     if (view && context && protectedScopes.has(context.ambito)) view.root.hidden = true;
     void refresh();
   };
@@ -693,6 +1040,8 @@ export async function mountAssistant(client) {
   window.addEventListener("alumni:screen-change", changed);
   window.addEventListener("popstate", changed);
   window.addEventListener("hashchange", changed);
+  window.visualViewport?.addEventListener("resize", syncVisualViewport);
+  window.visualViewport?.addEventListener("scroll", syncVisualViewport);
   window.addEventListener("focus", () => void refresh(true));
   window.addEventListener("pageshow", event => { if (event.persisted) sessionChanged(); });
   window.addEventListener("alumni:session-change", sessionChanged);
@@ -702,11 +1051,11 @@ export async function mountAssistant(client) {
     channel.onmessage = event => { if (event.data === "changed") sessionChanged(); };
   }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) voice?.close();
+    if (document.hidden) { voice?.close(); playback?.stop(); }
     if (view && context && protectedScopes.has(context.ambito)) view.root.hidden = true;
     if (!document.hidden) void refresh(true);
   });
-  window.addEventListener("pagehide", () => voice?.close());
+  window.addEventListener("pagehide", () => { voice?.close(); playback?.stop(); });
   document.addEventListener("input", event => {
     if (context && protectedScopes.has(context.ambito) && !view?.root.contains(event.target)) unsaved = true;
   }, true);

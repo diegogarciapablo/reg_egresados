@@ -105,7 +105,7 @@ export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000, upstreamSes
       const binding = identity(req);
       return { principal: binding ? principal : null, binding, user: binding ? req.user : null,
         sessionDigest: binding && registry ? sessionKey(nonce) : null,
-        isCurrent: () => Boolean(binding && current(nonce, principal.id, expires)) };
+        isCurrent: () => Boolean(binding && (upstreamSession ? identity(req) === binding : current(nonce, principal.id, expires))) };
     },
     accepts(req, scope) {
       return scope === "publico" || (req.get("x-alumni-context") === identity(req) && Boolean(identity(req)));
@@ -125,12 +125,14 @@ export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000, upstreamSes
       return {
         ambito: scope, modulo, titulo, identidad: identityToken, expiracion: req.session?.assistantExpiry ?? null,
         entorno: runtime.originalLocal ? "original-local" : "laboratorio",
+        ...(runtime.service?.skillTrialBuild && { farol: runtime.service.conversation.name }),
         evaluacionLocal: Boolean(runtime.evaluation),
         sugerencias: [...new Set([...(preference?.suggestions ?? []), ...prompts, ...(scope === "publico" ? publicPrompts : [])])].slice(0, 4),
         presentacion: preference ? { nombre: preference.name, bienvenida: preference.welcome,
           nivel: preference.level, formato: preference.detail, indisponible: preference.unavailable } : null,
         studio,
         ...(runtime.actions ? { acciones: true } : {}),
+        ...(scope !== "publico" && identityToken && runtime.transcription?.engine ? { vozLocal: true } : {}),
         ...(studioConsulta ? { studioConsulta } : {}),
         destinos: [...catalog.navigation.routes.values()].filter(item => item.id !== "admin.asistente" || studio || Boolean(studioConsulta))
           .map(({ id, ruta }) => ({ id, ruta })),

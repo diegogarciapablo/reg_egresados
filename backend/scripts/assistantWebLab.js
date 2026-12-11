@@ -1,14 +1,22 @@
 import http from "node:http";
 import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import bcrypt from "bcrypt";
-import { labPassword, loadLabCorpus, prepareLab, runLabCommand } from "./assistantLab.js";
+import { labEnvironment, labPassword, loadLabCorpus, prepareLab, runLabCommand } from "./assistantLab.js";
 import { assistantPool, assertRestrictedRole, labHost, labOwner } from "../src/adapters/persistence/postgres/assistant/roles.js";
 import { ActionStore } from "../src/adapters/persistence/postgres/assistant/ActionStore.js";
+import { createAssistantGateway } from "../src/adapters/http/assistantGateway.js";
 
-const modes = { simulado: 8091, documental: 8092 };
+const modes = { simulado: 8091, documental: 8092, "skills-trial": 8093 };
 const mode = process.argv[2];
 const appUser = "assistant_lab_ui";
 const appDatabase = "red_alumni_ai_ui";
+const voiceDir = "/tmp/red-alumni-farol/voice";
+const ttsDir = "/tmp/red-alumni-farol/tts";
+const studioCapabilities = new Map([
+  ["admin@farol.invalid", ["consultar", "editar", "evaluar", "configurar", "auditar"]],
+  ["revision@farol.invalid", ["consultar", "aprobar", "publicar", "evaluar", "configurar", "auditar"]],
+]);
 
 async function prepareApplication() {
   const pool = assistantPool({ host: labHost, user: labOwner, password: process.env.ASSISTANT_LAB_BOOTSTRAP_PASSWORD, max: 1 });
@@ -43,7 +51,8 @@ async function prepareApplication() {
 }
 
 async function seedFixtures(pool) {
-  const hash = await bcrypt.hash("Farol-Laboratorio-42", 10);
+  const { labFixturePassword } = await import("./assistantWebLabFixtures.js");
+  const hash = await bcrypt.hash(labFixturePassword, 10);
   const people = [
     ["admin@farol.invalid", "admin", "", "", ""],
     ["revision@farol.invalid", "admin", "", "", ""],
@@ -58,14 +67,22 @@ async function seedFixtures(pool) {
       ON CONFLICT (email) DO UPDATE SET password_hash=EXCLUDED.password_hash, role=EXCLUDED.role, is_active=true
       RETURNING id
     `, [email, hash, role]);
-    if (email === "admin@farol.invalid") capabilities.set(user.id, new Set(["consultar", "editar", "evaluar", "configurar", "auditar"]));
-    if (email === "revision@farol.invalid") capabilities.set(user.id, new Set(["consultar", "aprobar", "publicar", "evaluar", "configurar", "auditar"]));
+    if (studioCapabilities.has(email)) capabilities.set(user.id, new Set(studioCapabilities.get(email)));
     if (code) await pool.query(`
       INSERT INTO graduates (user_id, registration_code, first_name, last_name, graduation_year, visibility)
       VALUES ($1, $2, $3, $4, 2020, 'public') ON CONFLICT (user_id) DO NOTHING
     `, [user.id, code, name, surname]);
   }
   return capabilities;
+}
+
+async function loadFixtureCapabilities(pool) {
+  const { rows } = await pool.query(
+    "SELECT id, email FROM users WHERE role = 'admin' AND is_active AND email = ANY($1::text[])",
+    [[...studioCapabilities.keys()]],
+  );
+  if (rows.length !== studioCapabilities.size) throw new Error("Faltan los fixtures administrativos de Farol.");
+  return new Map(rows.map(({ id, email }) => [id, new Set(studioCapabilities.get(email))]));
 }
 
 function listen(server, port, host) {
@@ -81,53 +98,62 @@ function listen(server, port, host) {
 async function main() {
   if (!Object.hasOwn(modes, mode) || process.env.NODE_ENV !== "test") throw new Error("Modo de laboratorio inválido.");
   const port = modes[mode];
+  const skillTrial = mode === "skills-trial";
+  const generationDir = "/tmp/red-alumni-farol/generation";
+  const managedGeneration = skillTrial && existsSync(generationDir + "/enabled");
+  const resume = skillTrial && process.argv[3] !== "--prepare";
+  const launchMode = skillTrial ? "simulado" : mode;
   const host = "127.0.0.1:" + port;
-  const env = await prepareLab();
-  loadLabCorpus(env);
-  await prepareApplication();
+  const env = resume ? labEnvironment() : await prepareLab();
+  if (!resume) {
+    loadLabCorpus(env);
+    await prepareApplication();
+  }
   const appEnv = {
     NODE_ENV: "test", DB_HOST: labHost, DB_PORT: "5432", DB_NAME: appDatabase, DB_USER: appUser,
     DB_PASSWORD: labPassword(appUser), SESSION_SECRET: mode === "simulado" ? labPassword("farol-cookie-simulado") : randomBytes(32).toString("base64url"), COOKIE_SECURE: "false",
     FRONTEND_URL: "http://" + host, FAROL_BANNER_MEDIA_DIR: "/tmp/red-alumni-farol/banners",
+    ...(skillTrial && { FAROL_DB_DEADLINES: "true" }),
   };
-  runLabCommand({ ...env, ...appEnv }, ["backend/scripts/migrate.js"]);
+  if (!resume) runLabCommand({ ...env, ...appEnv }, ["backend/scripts/migrate.js"]);
   Object.assign(process.env, appEnv);
   const { pool } = await import("../src/config/database.js");
-  const capabilities = await seedFixtures(pool);
+  const capabilities = await (resume ? loadFixtureCapabilities(pool) : seedFixtures(pool));
   const { createApp } = await import("../src/app.js");
   const { createAssistantWeb } = await import("../src/adapters/http/routes/assistantWebContext.js");
   const { openConfiguredAssistant } = await import("../src/application/assistant/runtime.js");
   const runtime = await openConfiguredAssistant({
     ...env, ASSISTANT_LLM_ENABLED: "true", ASSISTANT_LLM_PROVIDER: "simulado",
+    ASSISTANT_DECISION_ENGINE: skillTrial ? "true" : "false",
+    ASSISTANT_DECISION_MAX_BYTES: process.env.ASSISTANT_DECISION_MAX_BYTES,
+    ASSISTANT_DECISION_MAX_STEPS: process.env.ASSISTANT_DECISION_MAX_STEPS,
+    ASSISTANT_DECISION_TIME_MS: process.env.ASSISTANT_DECISION_TIME_MS ?? (managedGeneration ? "8000" : undefined),
+    ASSISTANT_DECISION_SIMULATED_CALLS: process.env.ASSISTANT_DECISION_SIMULATED_CALLS,
+    ASSISTANT_DECISION_LOCAL_CALLS: process.env.ASSISTANT_DECISION_LOCAL_CALLS,
+    ASSISTANT_INFERENCE_COMPACT: process.env.ASSISTANT_INFERENCE_COMPACT,
+    ASSISTANT_MANAGED_INFERENCE_DIR: managedGeneration ? generationDir : undefined,
+    ASSISTANT_CONVERSATION_NAME: process.env.ASSISTANT_CONVERSATION_NAME,
+    ASSISTANT_FILE_MAX_BYTES: process.env.ASSISTANT_FILE_MAX_BYTES,
+    ASSISTANT_FILE_STORE_BYTES: process.env.ASSISTANT_FILE_STORE_BYTES,
+    ASSISTANT_FILE_TTL_SECONDS: process.env.ASSISTANT_FILE_TTL_SECONDS,
+    ASSISTANT_VOICE_ENABLED: process.env.ASSISTANT_VOICE_ENABLED ?? (skillTrial && existsSync(voiceDir + "/enabled") ? "true" : "false"),
+    ASSISTANT_VOICE_THREADS: process.env.ASSISTANT_VOICE_THREADS,
+    ASSISTANT_WHISPER_BINARY: process.env.ASSISTANT_WHISPER_BINARY ?? voiceDir + "/whisper-cli",
+    ASSISTANT_WHISPER_MODEL: process.env.ASSISTANT_WHISPER_MODEL ?? voiceDir + "/ggml-tiny-q5_1.bin",
+    ASSISTANT_TTS_DIR: skillTrial && existsSync(ttsDir + "/enabled") ? ttsDir : undefined,
+    ASSISTANT_SKILLS_20B2_TRIAL: skillTrial ? "true" : "false",
   });
   const { openAssistantStudio } = await import("../src/application/assistant/studioRuntime.js");
-  await openAssistantStudio(runtime, env, capabilities, mode);
-  const closeActions = mode === "simulado" ? await openActions(runtime, env) : null;
+  await openAssistantStudio(runtime, env, capabilities, launchMode);
+  const closeActions = launchMode === "simulado" ? await openActions(runtime, env, !resume) : null;
   const registry = runtime.actionStore;
-  const assistantWeb = createAssistantWeb(registry ? { registry, key: labPassword("farol-binding-simulado"),
+  const assistantWeb = createAssistantWeb(registry ? { registry, key: labPassword("farol-binding-" + mode),
     restoredSessions: await registry.activeSessions() } : undefined);
   const app = createApp({ assistantRuntime: runtime, assistantWeb });
   const origin = "http://" + host;
   const inner = http.createServer(app);
   await listen(inner, 0, "127.0.0.1");
-  const gateway = http.createServer((req, res) => {
-    if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== origin)
-        || req.headers["sec-fetch-site"] === "cross-site" || req.headers.forwarded
-        || Object.keys(req.headers).some(name => name.startsWith("x-forwarded-") || name === "x-real-ip")
-        || !req.url.startsWith("/") || req.url.startsWith("//")) {
-      res.writeHead(404).end();
-      return;
-    }
-    const upstream = http.request({
-      host: "127.0.0.1", port: inner.address().port, path: req.url, method: req.method, headers: req.headers,
-    }, response => {
-      res.writeHead(response.statusCode, response.headers);
-      response.pipe(res);
-    });
-    upstream.on("error", () => { if (!res.headersSent) res.writeHead(502); res.end(); });
-    res.on("close", () => { if (!res.writableEnded) upstream.destroy(); });
-    req.pipe(upstream);
-  });
+  const gateway = createAssistantGateway(inner.address().port, port, process.env.FAROL_RELEASE_SHA256);
   await listen(gateway, port, "0.0.0.0");
   console.info("Interfaz de laboratorio en " + origin);
   const stop = async () => {
@@ -139,7 +165,7 @@ async function main() {
   process.once("SIGINT", stop);
 }
 
-async function openActions(runtime, env) {
+async function openActions(runtime, env, expireOnStart) {
   const pool = assistantPool({ host: labHost, user: "ai_actions", max: 4,
     password: env.ASSISTANT_AI_ACTIONS_PASSWORD });
   try {
@@ -149,7 +175,7 @@ async function openActions(runtime, env) {
     runtime.actionStore = new ActionStore(pool);
     const expire = () => runtime.actionStore.expire().catch(error =>
       console.warn("Limpieza de confirmaciones pendiente", error.code ?? error.name));
-    await expire();
+    if (expireOnStart) await expire();
     const timer = setInterval(expire, 60_000).unref();
     return () => {
       clearInterval(timer);
