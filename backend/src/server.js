@@ -3,8 +3,26 @@ import { env } from "./config/env.js";
 import { pool } from "./config/database.js";
 import { assistantLabEnabled, openConfiguredAssistant } from "./application/assistant/runtime.js";
 
+import { openIntegratedAssistant } from "./application/assistant/integratedRuntime.js";
+import { createAssistantWeb } from "./adapters/http/routes/assistantWebContext.js";
+
 let assistantRuntime = null;
-if (assistantLabEnabled(process.env)) {
+let assistantWeb = null;
+if (process.env.ASSISTANT_INTEGRATED === "true") {
+  try {
+    assistantRuntime = await openIntegratedAssistant(pool, env.frontendUrl, event => console.info(JSON.stringify(event)));
+    assistantWeb = createAssistantWeb({
+      integrated: true, key: env.sessionSecret, registry: assistantRuntime.actionStore,
+      sessionMaxAge: 7 * 24 * 60 * 60 * 1000,
+      restoredSessions: await assistantRuntime.actionStore.activeSessions(),
+    });
+  } catch (error) {
+    console.error("Farol integrado no pudo iniciar. Comprueba las migraciones y el rol de aplicación.", error.code ?? error.name);
+    await assistantRuntime?.close();
+    await pool.end();
+    process.exit(1);
+  }
+} else if (assistantLabEnabled(process.env)) {
   try {
     assistantRuntime = await openConfiguredAssistant(process.env);
   } catch {
@@ -12,8 +30,8 @@ if (assistantLabEnabled(process.env)) {
   }
 }
 
-const app = createApp({ assistantRuntime });
-const listenOptions = assistantRuntime ? { port: env.port, host: "127.0.0.1" } : { port: env.port };
+const app = createApp({ assistantRuntime, assistantWeb });
+const listenOptions = assistantRuntime && !assistantRuntime.integrated ? { port: env.port, host: "127.0.0.1" } : { port: env.port };
 const server = app.listen(listenOptions, () => {
   console.log(`Servidor escuchando en http://localhost:${env.port}`);
   app.locals.certificateWorker?.start();

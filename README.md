@@ -1,6 +1,6 @@
 # Red Alumni y Registro de Graduados — Ingeniería Informática UAJMS
 
-Plataforma web oficial de la **Carrera de Ingeniería Informática (UAJMS, Sede Yacuiba)** construida con **Node.js 20+ / Express / PostgreSQL 16 / Nginx / Vanilla JS (ES6+)** bajo arquitectura hexagonal (dominio / aplicación / adaptadores).
+Plataforma web oficial de la **Carrera de Ingeniería Informática (UAJMS, Sede Yacuiba)** construida con **Node.js 24 LTS / Express / PostgreSQL 16 / Nginx / Vanilla JS (ES6+)** bajo arquitectura hexagonal (dominio / aplicación / adaptadores).
 
 ## Módulos Principales
 
@@ -14,7 +14,7 @@ Plataforma web oficial de la **Carrera de Ingeniería Informática (UAJMS, Sede 
 
 ## 1. Requisitos Previos
 
-- Node.js 20+ y npm (para ejecución local sin Docker) o Docker + Docker Compose Plugin.
+- Node.js 24 LTS y npm (para ejecución local sin Docker) o Docker + Docker Compose Plugin.
 - PostgreSQL 16 (incluido en `docker-compose.yml` y `docker-compose.vps.yml`).
 
 ## 2. Configurar Variables de Entorno
@@ -23,12 +23,14 @@ Plataforma web oficial de la **Carrera de Ingeniería Informática (UAJMS, Sede 
 cp .env.example .env
 ```
 
-Para entorno local con Docker, el `.env` usa por defecto `DB_HOST=db` (o `localhost` si ejecutas Node fuera de Docker), `DB_PORT=5432`, `DB_USER=admin`, `DB_NAME=egresados_db`.
+Configura contraseñas distintas en DB_PASSWORD (propietario de las migraciones) y DB_APP_PASSWORD (rol limitado del backend, mínimo 16 caracteres) y un SESSION_SECRET aleatorio de al menos 32 caracteres. En Docker, PostgreSQL solo se comunica por la red interna. Ajusta FRONTEND_URL si cambias el puerto o dominio. Activa COOKIE_SECURE para una instalación servida por HTTPS. El correo es opcional para desarrollo local y se requiere para verificar correos reales en una instalación institucional.
 
-## 3. Instalación y Ejecución Local (sin Docker)
+## 3. Desarrollo del portal sin Docker
+
+Este método ejecuta el portal sin la configuración integrada de Farol. Usa la sección de Docker para instalar todos los componentes.
 
 ```bash
-npm install
+npm ci
 npm run migrate
 npm run dev
 ```
@@ -52,7 +54,7 @@ backend/
       persistence/ <- repositorios PostgreSQL (pg) y almacenamiento multimedia
     config/        <- env y conexión a base de datos
     shared/        <- errores, validaciones, SMTP y utilidades
-  migrations/      <- migraciones versionadas (001 a 019)
+  migrations/      <- migraciones base, integradas y de laboratorio
   multimedia/      <- fotos, certificados, posgrados y banners (volumen persistente)
   scripts/         <- migrate.js, start.js y semillas opcionales de desarrollo
 frontend/          <- portada.html, index.html, vistas MPA, css/, js/ y banner-studio/
@@ -62,7 +64,7 @@ pruebas_desarrollo/<- auditorías SAST y pruebas unitarias de Banner Studio
 
 ## 5. Despliegue con Docker
 
-Configura el `.env` del destino y confirma la base PostgreSQL y el montaje persistente de multimedia (`./backend/multimedia`). El comando `npm run migrate` aplica las migraciones pendientes, incluidas `013_postgraduate_programs_and_slugs.sql`, `014_community_and_voice.sql` y `015_banner_studio.sql`.
+Clona el repositorio autorizado y prepara .env como se indica arriba. Los servicios habituales son Nginx en 8080, Express en 3000 (loopback) y PostgreSQL 16 interno. La imagen del backend contiene el catálogo de Farol. Los volúmenes nombrados conservan la base y multimedia entre recreaciones.
 
 ### Certificate Studio Pro
 
@@ -75,17 +77,65 @@ Configura el `.env` del destino y confirma la base PostgreSQL y el montaje persi
 - Los campos automáticos de código UAJ y folio se insertan desde Campos en el editor. Los valores proceden de la emisión y no se incluyen en el modelo de participantes. El PDF imprime el código al pie cuando la plantilla carece de una capa de código utilizable.
 - El séptimo banner (`certificados-digitales`) incluye sus encuadres definitivos de escritorio, tablet y móvil empaquetados en `frontend/banner-studio/assets/images/` (`banner-07.webp`, `banner-07-tablet.webp`, `banner-07-mobile.webp`), disponibles automáticamente en instalaciones nuevas y editables en cualquier momento desde Banner Studio sin afectar los seis banners originales.
 
-**Equipo local (`http://localhost:8080`)**
+### Instalación desde cero
+
+Con Docker Desktop o Docker Engine en modo de contenedores Linux, verifica `docker compose version`. Clona el repositorio y abre su carpeta. Copia `.env.example` a `.env` con `cp .env.example .env` en Bash o `Copy-Item .env.example .env` en PowerShell. Mantén el mismo nombre de proyecto de Compose durante la instalación y las actualizaciones.
+
+Configura las tres variables obligatorias antes de arrancar:
+
+| Variable | Uso |
+|---|---|
+| `DB_PASSWORD` | Contraseña del propietario de PostgreSQL. Se usa en la inicialización y el migrador. |
+| `DB_APP_PASSWORD` | Contraseña distinta de al menos 16 caracteres para el rol `red_alumni_app`. |
+| `SESSION_SECRET` | Secreto aleatorio de al menos 32 caracteres para firmar sesiones. |
+
+`DB_NAME` y `DB_USER` tienen valores iniciales en el ejemplo. `FRONTEND_URL` debe coincidir con el origen que abras en el navegador. Ajusta también `FRONTEND_PORT` si cambias el puerto. `BACKEND_PORT` cambia el puerto de diagnóstico en loopback. Usa `COOKIE_SECURE=true` cuando el portal se sirva por HTTPS. `CERTIFICATE_VERIFICATION_URL` se deriva del origen y debe ser accesible para quienes escaneen los certificados. Las variables `SMTP_*` habilitan correo institucional. Para desarrollo local se pueden dejar vacías. Las variables `PGADMIN_*` se usan con el perfil opcional `tools`. El perfil integrado decide internamente qué activar. Los parámetros experimentales pertenecen a entornos de prueba separados.
 
 ```bash
 docker compose up -d --wait db
 docker compose build backend frontend
-docker compose run --rm --no-deps backend sh -ec 'mkdir -p backend/multimedia/banners && test -w backend/multimedia/banners'
-docker compose run --rm --no-deps backend npm run migrate
-docker compose up -d
+docker compose run --rm --no-deps migrate
+docker compose up -d --wait
+docker compose ps
+curl -fsS http://127.0.0.1:3000/api/health
 ```
 
+En PowerShell usa `curl.exe`. Abre [http://localhost:8080](http://localhost:8080). Para aprovisionar la primera cuenta de Gestión, carga `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el entorno de la terminal de forma privada. La contraseña debe tener al menos 12 caracteres y hasta 72 bytes.
+
+```bash
+docker compose exec -e ADMIN_EMAIL -e ADMIN_PASSWORD backend npm run seed:admin
+```
+
+El comando conserva cualquier cuenta con el mismo correo. Si ese correo ya pertenece a un graduado, usa otro correo para la cuenta inicial o aplica el flujo autorizado de Gestión. Para detener los servicios y conservar los volúmenes usa `docker compose stop`. Para volver a arrancar usa `docker compose up -d --wait`. Para abrir pgAdmin, configura sus variables, ejecuta `docker compose --profile tools up -d pgadmin` y conecta a `db:5432`.
+
+- Si el backend no alcanza el estado saludable, revisa `docker compose logs backend`, la salida de `migrate` y que el backend tenga la misma `DB_APP_PASSWORD` que se aplicó al migrar.
+- Si PostgreSQL ya tiene un volumen, cambiar `DB_PASSWORD` en `.env` no cambia la contraseña almacenada. Usa la credencial del propietario de esa instalación.
+- Si Farol devuelve un error de origen, abre el portal desde el origen de `FRONTEND_URL` y verifica el puerto. PostgreSQL se mantiene en la red de Compose.
+
+### Farol integrado
+
+Farol orienta según la pantalla y el rol, abre destinos del portal y consulta en PostgreSQL guías aprobadas para ese ámbito. Conserva el contexto de un número acotado de turnos. Pide aclaraciones cuando necesita saber qué módulo o paso se está consultando y se abstiene ante fechas, requisitos o decisiones sin respaldo. Las 68 guías pendientes quedan fuera del índice. La valoración de las respuestas del servidor registra metadatos del turno, ámbito y valoración. Los contenidos del formulario de Registro que reciben ayuda local permanecen en el navegador.
+
+El perfil integrado orienta a los graduados sobre Mi ficha, experiencia, proyectos, visibilidad, CV y cartas, y dirige a Gestión a Graduados, catálogos, posgrados, Radiografía, Banner Studio y Certificate Studio. Los formularios y editores del portal realizan las escrituras, publicaciones y emisiones con sus propios permisos. Farol puede preparar resultados dentro del ámbito de la sesión. En Gestión puede revisar un CSV y transferir el lote temporal a Certificate Studio para que un administrador revise y confirme la emisión allí. El endpoint MCP exige sesión vigente y contexto firmado y solo publica las herramientas de consulta y preparación autorizadas para esa cuenta. Los escritores de Farol que requieren confirmación, el inicio de workflows con esos escritores, las muestras visuales de laboratorio y Assistant Studio permanecen fuera del perfil integrado. La lectura es manual con una voz española local disponible en el navegador. Se puede detener desde el widget. El texto funciona también sin voz. El perfil integrado prescinde de dictado y de credenciales de IA. La inferencia externa y el reranking externo permanecen desactivados.
+
+### Actualizar una instalación existente
+
+Trabaja primero sobre una copia restaurada de la base y del volumen de multimedia. Respalda ambos, registra las imágenes vigentes y conserva el nombre de proyecto, la configuración y los montajes de la instalación. Si cambias el nombre de proyecto, identifica y restaura sus datos en los volúmenes correspondientes antes de apuntar el frontend. Comprueba las credenciales del propietario y configura la contraseña del rol de aplicación.
+
+Con las imágenes ya construidas y dentro de la ventana de actualización, ejecuta:
+
+```bash
+docker compose build backend frontend
+docker compose up -d --wait db
+docker compose run --rm --no-deps migrate
+docker compose up -d --wait
+```
+
+El migrador aplica `020_farol_corpus.sql` y `021_farol_actions.sql` después de `001` a `019`. Usa un bloqueo de PostgreSQL, conserva el registro de migraciones aplicadas y permite reejecución. Las migraciones de laboratorio pertenecen a otro perfil. Verifica la salud, el acceso a cuentas existentes y la disponibilidad de multimedia. Quienes tenían sesión previa pueden volver a iniciar sesión para vincular el contexto protegido de Farol. Si hace falta volver a la versión anterior, conserva los volúmenes y concilia cualquier escritura posterior antes de restaurar un respaldo.
+
 **Servidor VPS (`docker-compose.vps.yml`)**
+
+Este Compose documenta el portal sin el perfil integrado de Farol.
 
 ```bash
 docker compose -f docker-compose.vps.yml up -d --wait egresados2-db

@@ -1,81 +1,92 @@
+x-backend: &backend
+  build: .
+  image: ${COMPOSE_PROJECT_NAME:-red-alumni}-backend
+  environment: &app-env
+    NODE_ENV: production
+    PORT: 3000
+    DB_HOST: db
+    DB_PORT: 5432
+    DB_NAME: ${DB_NAME:-egresados_db}
+    SESSION_SECRET: ${SESSION_SECRET:?Configura SESSION_SECRET}
+    FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    CORS_ORIGIN: ${FRONTEND_URL:-http://localhost:8080}
+    CERTIFICATE_VERIFICATION_URL: ${CERTIFICATE_VERIFICATION_URL:-${FRONTEND_URL:-http://localhost:8080}/verificar-certificado}
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_SECURE: ${SMTP_SECURE:-false}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASS: ${SMTP_PASS:-}
+    SMTP_FROM: ${SMTP_FROM:-}
+  depends_on:
+    db:
+      condition: service_healthy
+
 services:
   db:
     image: postgres:16
-    container_name: egresados_db
     environment:
       POSTGRES_USER: ${DB_USER:-admin}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres123}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME:-egresados_db}
-    ports:
-      - "5432:5432"
     volumes:
       - egresados_pg_data:/var/lib/postgresql/data
-    networks:
-      - egresados_network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
       timeout: 5s
-      retries: 10
+      retries: 15
+
+  migrate:
+    <<: *backend
+    profiles: [setup]
+    environment:
+      <<: *app-env
+      DB_USER: ${DB_USER:-admin}
+      DB_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Configura DB_APP_PASSWORD}
+    command: ["npm", "run", "migrate"]
+
+  backend:
+    <<: *backend
+    environment:
+      <<: *app-env
+      DB_USER: red_alumni_app
+      DB_PASSWORD: ${DB_APP_PASSWORD:?Configura DB_APP_PASSWORD}
+      ASSISTANT_INTEGRATED: "true"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
+    volumes:
+      - egresados_multimedia:/usr/src/app/backend/multimedia
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
 
   pgadmin:
     image: dpage/pgadmin4:latest
-    container_name: egresados_pgadmin
+    profiles: [tools]
     environment:
-      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@admin.com}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin123}
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-}
     ports:
-      - "5050:80"
-    networks:
-      - egresados_network
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
     depends_on:
       db:
         condition: service_healthy
-
-  backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: egresados_backend
-    env_file: .env
-    environment:
-      PORT: 3000
-      DB_HOST: db
-      DB_PORT: 5432
-      CORS_ORIGIN: http://localhost:8080,http://10.115.13.237:8080
-    ports:
-      - "3000:3000"
-    volumes:
-      - ./backend:/usr/src/app/backend
-      - ./backend/multimedia:/usr/src/app/backend/multimedia
-    depends_on:
-      db:
-        condition: service_healthy
-    networks:
-      egresados_network:
-        aliases:
-          - backend
-    restart: unless-stopped
-
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: egresados_frontend
-    ports:
-      - "8080:80"
-    volumes:
-      - ./frontend:/usr/share/nginx/html:ro
-      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    depends_on:
-      - backend
-    networks:
-      - egresados_network
-    restart: unless-stopped
 
 volumes:
   egresados_pg_data:
-
-networks:
-  egresados_network:
+  egresados_multimedia:

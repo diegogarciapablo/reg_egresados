@@ -150,8 +150,9 @@ function selectGraduateAddition(query) {
 }
 
 export class AgentOrchestrator {
-  constructor(engine, currentVersion = () => null, { registry = agents, manifests, log } = {}) {
+  constructor(engine, currentVersion = () => null, { registry = agents, manifests, log, preparationOnly = false } = {}) {
     this.engine = engine;
+    this.preparationOnly = preparationOnly;
     this.currentVersion = currentVersion;
     this.agents = new Map(Object.entries(registry));
     this.workflows = new WorkflowEngine({ store: engine.store, agents: registry, manifests, log,
@@ -195,6 +196,8 @@ export class AgentOrchestrator {
       throw new ForbiddenError("Esa operación está fuera de los permisos de Alumni AI.");
     }
     if (task?.documentary || context.decisionBudget?.editorialOnly) return null;
+    if (this.preparationOnly && (context.taskId || task?.workflow
+        || (task?.tool && (!this.engine.tools.has(task.tool) || this.engine.tools.get(task.tool).confirmation)))) return null;
     if (task?.workflow) {
       const workflow = await this.workflows.prepare(task.workflow, task.topic, context, task.style);
       return { estado: "respondida", texto: (workflow.title ?? "Tarea en preparación") + " · revisión de propuestas.", fuentes: [], enlaces: [], workflow };

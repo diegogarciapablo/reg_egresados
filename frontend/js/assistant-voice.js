@@ -285,13 +285,40 @@ export function mountAssistantPlayback(notice, onState = () => {}, restoreFocus 
   return { controls, preference, listen, autoEnabled, stop: clear, reset() { clear(); auto.checked = false; } };
 }
 
-export function speakLocal(text) {
-  const voice = window.speechSynthesis?.getVoices().find(item => item.localService && /^es\b/i.test(item.lang));
-  if (!voice || typeof text !== "string" || !text) return false;
-  const utterance = new SpeechSynthesisUtterance(text.slice(0, 700));
-  utterance.voice = voice;
-  utterance.lang = voice.lang;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(utterance);
-  return true;
+let reading;
+
+function localSpanishVoice(speech) {
+  return speech?.getVoices?.().find(voice => voice.localService === true && /^es(?:[-_]|$)/i.test(voice.lang));
+}
+
+export function localSpeechAvailable(speech = globalThis.speechSynthesis, Utterance = globalThis.SpeechSynthesisUtterance) {
+  return Boolean(typeof Utterance === "function" && localSpanishVoice(speech));
+}
+
+export function stopLocalSpeech() {
+  const current = reading;
+  reading = null;
+  current?.speech.cancel();
+}
+
+export function speakLocal(text, speech = globalThis.speechSynthesis, Utterance = globalThis.SpeechSynthesisUtterance) {
+  const voice = localSpanishVoice(speech);
+  if (!voice || typeof Utterance !== "function" || typeof text !== "string") return false;
+  const spoken = text.replace(/\x60{3}[\s\S]*?(?:\x60{3}|$)/g, " ").replace(/\x60[^\x60\n]*\x60/g, " ")
+    .replace(/!?\[([^\]\n]+)\]\([^\s)]+\)/g, "$1").replace(/(?:https?:\/\/|www\.)\S+/gi, " ")
+    .replace(/<[^>]+>|(?:^|\s)[#>*_-]+(?=\s)|[*_~]/g, " ").replace(/\s+/g, " ").trim().slice(0, 700);
+  if (!spoken) return false;
+  try {
+    stopLocalSpeech();
+    const utterance = new Utterance(spoken);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.onend = utterance.onerror = () => { if (reading?.utterance === utterance) reading = null; };
+    reading = { utterance, speech };
+    speech.speak(utterance);
+    return true;
+  } catch {
+    reading = null;
+    return false;
+  }
 }

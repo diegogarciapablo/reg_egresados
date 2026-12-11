@@ -2,13 +2,16 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pool } from "../src/config/database.js";
+import { configureIntegratedDatabase } from "./setup_farol.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(__dirname, "..", "migrations");
 
 export async function runMigrations() {
+  const configure = Boolean(process.env.DB_APP_PASSWORD);
   const client = await pool.connect();
   try {
+    await client.query("SELECT pg_advisory_lock(191814, 32)");
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         name TEXT PRIMARY KEY,
@@ -27,11 +30,14 @@ export async function runMigrations() {
       );
     }
 
-    const files = (await readdir(migrationsDir)).filter((f) => f.endsWith(".sql")).sort();
+    const dirs = configure ? [migrationsDir, path.join(migrationsDir, "integrated")] : [migrationsDir];
+    const files = (await Promise.all(dirs.map(async dir =>
+      (await readdir(dir)).filter(name => name.endsWith(".sql"))
+        .sort().map(name => ({ dir, name }))))).flat();
 
     console.log(`Encontradas ${files.length} migraciones`);
 
-    for (const file of files) {
+    for (const { dir, name: file } of files) {
       const applied = await client.query(
         "SELECT 1 FROM schema_migrations WHERE name = $1",
         [file],
@@ -41,7 +47,7 @@ export async function runMigrations() {
         continue;
       }
 
-      const sql = await readFile(path.join(migrationsDir, file), "utf-8");
+      const sql = await readFile(path.join(dir, file), "utf-8");
       console.log(`Aplicando ${file}...`);
       await client.query("BEGIN");
       try {
@@ -62,8 +68,10 @@ export async function runMigrations() {
         throw error;
       }
     }
+    if (configure) await configureIntegratedDatabase(client, process.env.DB_APP_PASSWORD);
   } finally {
-    client.release();
+    try { await client.query("SELECT pg_advisory_unlock(191814, 32)"); }
+    finally { client.release(); }
   }
 
   console.log("Migraciones completas.");
@@ -72,7 +80,7 @@ export async function runMigrations() {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   runMigrations()
     .catch((err) => {
-      console.error("Error al migrar:", err);
+      console.error("Error al migrar:", err.code ?? err.name);
       process.exitCode = 1;
     })
     .finally(() => pool.end());

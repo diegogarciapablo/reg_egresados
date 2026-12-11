@@ -2,7 +2,7 @@ import { bindHistory, clearHistory, maxTurns, restoreHistory, saveHistory } from
 import { answerCard, button, element, environmentLabel, icon, robotIcon, safeDestination } from "./assistant-render.js";
 import { actionCard, bannerControls, certificateBatchControls, workflowCard } from "./assistant-actions.js";
 import { mountTourEngine } from "./assistant-tour.js";
-import { mountAssistantVoice, mountAssistantPlayback, speakLocal } from "./assistant-voice.js";
+import { mountAssistantVoice, mountAssistantPlayback, localSpeechAvailable, speakLocal, stopLocalSpeech } from "./assistant-voice.js";
 
 const protectedScopes = new Set(["graduados", "admin"]);
 const profileSections = new Set(["general", "skills", "languages", "experiences", "projects", "certificates", "review"]);
@@ -10,7 +10,7 @@ const socialIntents = new Set(["saludo", "identidad", "capacidades", "agradecimi
 const scopeLabels = { publico: "Orientación pública", graduados: "Ayuda para graduados", admin: "Capacitación en Gestión" };
 const publicPaths = {
   "/": "portada", "/portada": "portada", "/directorio": "directorio", "/index": "directorio",
-  "/registro": "cuenta", "/login": "cuenta", "/recuperar-password": "cuenta",
+  "/registro": "cuenta", "/login": "login", "/recuperar-password": "cuenta",
   "/restablecer-password": "cuenta", "/verificar-correo": "cuenta",
   "/posgrados": "posgrados", "/posgrado-detalle": "posgrados",
   "/perfil": "perfil", "/verificar-certificado": "verificacion",
@@ -264,6 +264,7 @@ export async function mountAssistant(client) {
   const clear = () => {
     voice?.close();
     playback?.stop();
+    stopLocalSpeech();
     pending?.controller.abort();
     pending = null;
     failed = null;
@@ -321,6 +322,7 @@ export async function mountAssistant(client) {
     }
     voice?.close();
     playback?.stop();
+    stopLocalSpeech();
     view.settings.open = false;
     const hidePanel = () => {
       view.panel.hidden = true;
@@ -400,6 +402,8 @@ export async function mountAssistant(client) {
   }
 
   const actions = {
+    hasLocalVoice: localSpeechAvailable,
+    stopSpeech: stopLocalSpeech,
     listen(turn) {
       if (voice?.active) notice("Termina el dictado antes de escuchar.");
       else void listenToAnswer(turn);
@@ -876,33 +880,37 @@ export async function mountAssistant(client) {
   function connectView() {
     view = buildView();
     setActivity("request");
-    playback = mountAssistantPlayback(notice, state => setActivity("playback", state),
-      () => view.input.focus({ preventScroll: true }));
-    voice = mountAssistantVoice(view.input, {
-      notice,
-      getTranscriber() {
-        const current = context;
-        if (!current?.vozLocal || !current.identidad || pending || skillContinuation) return null;
-        const authorized = () => context?.identidad === current.identidad && context.ambito === current.ambito
-          && context.modulo === current.modulo && !pending && opened;
-        return async (audio, signal) => {
-          if (!authorized()) return null;
-          const result = await client.transcribe(current.ambito, current.identidad, audio, signal);
-          return authorized() ? result : null;
-        };
-      },
-      onCapture() { playback.stop(); notice(""); },
-      onState: state => setActivity("capture", state),
-      onTranscript(text) {
-        const draft = view.input.value;
-        void ask(text);
-        if (draft) view.input.value = draft;
-        if (pending) view.cancel.focus({ preventScroll: true });
-      },
-    });
-    view.form.insertBefore(voice.control, view.send);
-    view.form.after(voice.panel, playback.controls);
-    view.options.prepend(playback.preference);
+    if (context.entorno !== "integrado") {
+      playback = mountAssistantPlayback(notice, state => setActivity("playback", state),
+        () => view.input.focus({ preventScroll: true }));
+      voice = mountAssistantVoice(view.input, {
+        notice,
+        getTranscriber() {
+          const current = context;
+          if (!current?.vozLocal || !current.identidad || pending || skillContinuation) return null;
+          const authorized = () => context?.identidad === current.identidad && context.ambito === current.ambito
+            && context.modulo === current.modulo && !pending && opened;
+          return async (audio, signal) => {
+            if (!authorized()) return null;
+            const result = await client.transcribe(current.ambito, current.identidad, audio, signal);
+            return authorized() ? result : null;
+          };
+        },
+        onCapture() { playback.stop(); notice(""); },
+        onState: state => setActivity("capture", state),
+        onTranscript(text) {
+          const draft = view.input.value;
+          void ask(text);
+          if (draft) view.input.value = draft;
+          if (pending) view.cancel.focus({ preventScroll: true });
+        },
+      });
+      view.form.insertBefore(voice.control, view.send);
+      view.form.after(voice.panel, playback.controls);
+      view.options.prepend(playback.preference);
+    } else {
+      window.speechSynthesis?.addEventListener?.("voiceschanged", () => { if (opened) renderMessages(); });
+    }
     view.launcher.addEventListener("click", () => toggle(true));
     view.minimize.addEventListener("click", () => toggle(false));
     view.close.addEventListener("click", () => { if (expanded) resize(); toggle(false); });
@@ -973,7 +981,7 @@ export async function mountAssistant(client) {
       if (view.settings.open) {
         view.settings.open = false;
         view.settingsToggle.focus();
-      } else if (voice.active) {
+      } else if (voice?.active) {
         voice.close();
         voice.control.focus();
         notice("Dictado cancelado.");
@@ -1033,10 +1041,11 @@ export async function mountAssistant(client) {
     if (screen() === displayedPage) return;
     voice?.close();
     playback?.stop();
+    stopLocalSpeech();
     if (view && context && protectedScopes.has(context.ambito)) view.root.hidden = true;
     void refresh();
   };
-  const sessionChanged = () => { clearSession(); void refresh(true); };
+  const sessionChanged = () => { stopLocalSpeech(); clearSession(); void refresh(true); };
   window.addEventListener("alumni:screen-change", changed);
   window.addEventListener("popstate", changed);
   window.addEventListener("hashchange", changed);
@@ -1051,17 +1060,17 @@ export async function mountAssistant(client) {
     channel.onmessage = event => { if (event.data === "changed") sessionChanged(); };
   }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { voice?.close(); playback?.stop(); }
+    if (document.hidden) { voice?.close(); playback?.stop(); stopLocalSpeech(); }
     if (view && context && protectedScopes.has(context.ambito)) view.root.hidden = true;
     if (!document.hidden) void refresh(true);
   });
-  window.addEventListener("pagehide", () => { voice?.close(); playback?.stop(); });
+  window.addEventListener("pagehide", () => { voice?.close(); playback?.stop(); stopLocalSpeech(); });
   document.addEventListener("input", event => {
     if (context && protectedScopes.has(context.ambito) && !view?.root.contains(event.target)) unsaved = true;
   }, true);
   document.addEventListener("click", () => setTimeout(() => {
     if (screen() !== displayedPage) changed();
   }, 0), true);
-  setInterval(() => { if (!document.hidden) void refresh(true); }, 15_000);
+  setInterval(() => { if (context && !document.hidden) void refresh(true); }, 15_000);
   await refresh(true);
 }

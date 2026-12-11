@@ -1,7 +1,7 @@
 import express, { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
-import { PermissionGuard, sessionPrincipal } from "../../../application/assistant/policy.js";
+import { alumniActionScope, PermissionGuard, sessionPrincipal } from "../../../application/assistant/policy.js";
 import { getWebTour } from "../../../application/assistant/webTours.js";
 import { assistantStudioRoutes } from "./assistantStudioRoutes.js";
 import { assistantActionRoutes } from "./assistantActionRoutes.js";
@@ -71,7 +71,9 @@ export function assistantRoutes(runtime, web = null, findUser) {
 
   const requireScope = scope => (req, res, next) => {
     try {
-      guard.authorize(scope, sessionPrincipal(req));
+      const principal = sessionPrincipal(req);
+      guard.authorize(scope, principal);
+      if (runtime.integrated && !alumniActionScope(scope, principal)) throw new ForbiddenError("Ámbito no autorizado.");
       if (web && !web.accepts(req, scope)) return res.status(409).json({ error: "La sesión del asistente cambió." });
       next();
     } catch (error) {
@@ -82,14 +84,20 @@ export function assistantRoutes(runtime, web = null, findUser) {
   const limiter = max => rateLimit({
     windowMs: 60000, limit: max, standardHeaders: true, legacyHeaders: false,
     message: { error: "Alcanzaste el límite de solicitudes. Inténtalo más tarde." },
-    keyGenerator: req => sessionPrincipal(req)?.id ?? req.socket.remoteAddress,
+    keyGenerator: req => sessionPrincipal(req)?.id ?? (runtime.integrated ? req.ip : req.socket.remoteAddress),
   });
 
   router.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
   });
-  router.use(localRequest);
+  router.use(runtime.integrated ? (req, res, next) => {
+    // Require the configured browser origin for cross-origin requests. Cookie sessions and scoped
+    // context tokens still authorize individual operations after the origin check.
+    const origin = req.get("origin");
+    if ((origin && origin !== runtime.origin) || req.get("sec-fetch-site") === "cross-site") return res.sendStatus(403);
+    next();
+  } : localRequest);
   if (web && runtime.synthesis) for (const [segment, scope] of [["admin", "admin"], ["graduado", "graduados"]]) {
     router.post("/" + segment + "/escuchar/:id", requireScope(scope), limiter(10), async (req, res) => {
       if (!z.uuid().safeParse(req.params.id).success) return res.sendStatus(404);

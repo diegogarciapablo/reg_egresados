@@ -103,7 +103,9 @@ function initRegistro() {
     const asksForProgress = /^(?:que (?:informacion|datos?) me (?:falta|faltan)|que me falta|no puedo (?:continuar|avanzar|seguir)|por que no (?:puedo|me deja) (?:continuar|avanzar|seguir)|como (?:termino|completo|finalizo)(?: el registro)?|que (?:hago|sigue)(?: ahora| despues)?)$/;
     const asksForField = /^(?:no (?:entiendo|entendi) (?:este campo|el campo|que poner)|que (?:pongo|escribo|significa)|donde (?:coloco|pongo|escribo) mis datos)(?: .*)?$/;
     const asksToStart = /^(?:quiero registrarme|como me registro|no se por donde (?:comenzar|empezar)|como (?:empiezo|inicio) el registro|que necesito para (?:comenzar|registrarme))$/;
-    if (!asksForProgress.test(phrase) && !asksForField.test(phrase) && !asksToStart.test(phrase)) return null;
+    const asksAboutThisStep = /^(?:y )?(?:como (?:lleno|yeno|relleno|completo) (?:mis datos|(?:el|este) formulario|esto)|que (?:datos?|informacion) (?:necesito|pongo|debo (?:llenar|poner))(?: aqui)?|como (?:continuo|kontinuo|avanzo|sigo)(?: desde aqui)?|cual es el siguiente paso|ayudame a (?:completar|llenar|rellenar) (?:esto|mis datos|(?:el|este) formulario))(?: por favor)?$/;
+    if (!asksForProgress.test(phrase) && !asksForField.test(phrase) && !asksToStart.test(phrase)
+        && !asksAboutThisStep.test(phrase)) return null;
     if (asksForField.test(phrase) && step === 0 && (lastField === gradYearEl || /\b(?:ano|gestion|promocion)\b/.test(phrase))) {
       return reply("Año de graduación", "Selecciona el año en que te graduaste, tal como figura en tus antecedentes de egreso.", "graduationYear");
     }
