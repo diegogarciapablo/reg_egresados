@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { env } from "./config/env.js";
+import { ForbiddenError } from "./shared/errors/AppError.js";
 import { pool, withTransaction } from "./config/database.js";
 
 // Repositorios (adaptadores de persistencia)
@@ -116,7 +117,7 @@ import { errorHandler, notFoundHandler } from "./adapters/http/middleware/errorH
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export function createApp({ assistantRuntime = null, assistantWeb = null } = {}) {
-  if (assistantWeb && (env.nodeEnv !== "test" || !assistantRuntime)) {
+  if (assistantWeb && (!assistantRuntime || (!assistantWeb.integrated && env.nodeEnv !== "test"))) {
     throw new Error("La interfaz del asistente requiere el laboratorio configurado.");
   }
   const app = express();
@@ -289,7 +290,7 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
         if (configuredOrigins.includes(origin) || isLocalNetwork) {
           return callback(null, true);
         }
-        return callback(new Error(`CORS no permitido para el origen: ${origin}`));
+        return callback(new ForbiddenError("Origen no autorizado."));
       },
       credentials: true,
     })
@@ -304,7 +305,7 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   });
   app.use(
     cookieSession({
-      name: assistantWeb ? "alumni_lab_session" : "session",
+      name: assistantWeb && !assistantWeb.integrated ? "alumni_lab_session" : "session",
       secret: env.sessionSecret,
       httpOnly: true,
       sameSite: "lax",
@@ -339,9 +340,9 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
 
   app.use("/api/auth", authRoutes(authController));
   const bannerRepo = new PgBannerRepository(pool, withTransaction, auditLogRepository);
-  if (assistantRuntime?.actionStore && assistantWeb && env.nodeEnv === "test"
-      && env.db.database === "red_alumni_ai_ui" && env.db.user === "assistant_lab_ui") {
-    const bannerConversation = assistantRuntime.service.skillTrialBuild ? new BannerConversation() : null;
+  const labActions = env.nodeEnv === "test" && env.db.database === "red_alumni_ai_ui" && env.db.user === "assistant_lab_ui";
+  if (assistantRuntime?.actionStore && assistantWeb && (assistantWeb.integrated || labActions)) {
+    const bannerConversation = labActions && assistantRuntime.service.skillTrialBuild ? new BannerConversation() : null;
     const tools = createToolCatalog({ runtime: assistantRuntime, bannerRepo,
       graduateRepo: graduateRepository, certificateRepo: certificateStudioRepo, listTechnologies, listLanguages,
       institutional: { async statistics() {
@@ -351,12 +352,13 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
           trajectory: career.insufficientData ? null : career.graduatesWithExperiences,
           coverage: career.insufficientData ? null : career.coveragePercentage, activePostgraduates: programmes.total };
       } } });
-    const engine = new ActionEngine({ tools, enabled: true, store: assistantRuntime.actionStore,
+    // Los escritores y las muestras visuales requieren la política transaccional del laboratorio.
+    const labWriters = labActions ? {
       saveDraft: (args, execution) => args.attachment
         ? bannerConversation.write(args, execution, (image, context) => bannerRepo.saveConfirmedImageDraft(args, image, context))
         : bannerRepo.saveConfirmedDraft(args, execution),
       reconcileDraft: (args, execution) => args.attachment
-        ? bannerRepo.reconcileConfirmedImageDraft(args, execution) : bannerRepo.reconcileConfirmedDraft(args, execution),
+        ? bannerConversation.reconcileConfirmedImageDraft(args, execution) : bannerRepo.reconcileConfirmedDraft(args, execution),
       writers: {
         "graduate.apply_confirmed_changes": confirmedGraduateWriter({ withTransaction, audit: auditLogRepository,
           repositoryFor: client => new PgGraduateRepository(pool, { transactionClient: client }) }),
@@ -372,13 +374,22 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
               route: "/admin?entity=banners&draft=" + encodeURIComponent(saved.id) };
           },
         },
-      } });
+      },
+    } : {};
+    if (assistantWeb.integrated) {
+      for (const [id, tool] of tools) {
+        if (tool.confirmation || id.startsWith("visual.")) tools.delete(id);
+      }
+    }
+    const engine = new ActionEngine({ tools, enabled: true, store: assistantRuntime.actionStore, ...labWriters });
     assistantRuntime.actions = { engine, orchestrator: new AgentOrchestrator(engine,
       id => assistantRuntime.catalogs.forScope("admin").agentVersions?.get(id),
-      { log: event => assistantRuntime.service.log?.(event) }) };
+      { preparationOnly: assistantWeb.integrated, log: event => assistantRuntime.service.log?.(event) }) };
     if (bannerConversation) {
       bannerConversation.connect(assistantRuntime.actions.orchestrator, engine);
       assistantRuntime.actions.bannerConversation = bannerConversation;
+    }
+    if (assistantWeb.integrated || bannerConversation) {
       assistantRuntime.actions.certificateConversation = new CertificateConversation(certificateStudioRepo);
     }
     if (assistantRuntime.service.skillConsumer) {

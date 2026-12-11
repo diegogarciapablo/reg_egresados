@@ -46,7 +46,7 @@ export function assistantActionRoutes(runtime, web, sessionStillAuthorized) {
   router.get("/inventario", async (req, res) => {
     try {
       const context = authenticated(req, web);
-      if (context.scope !== "admin" || !runtime.studio.capabilities.get(context.principal.id)?.has("consultar")) {
+      if (context.scope !== "admin" || !runtime.studio?.capabilities.get(context.principal.id)?.has("consultar")) {
         throw new AppError("Se requiere acceso a Assistant Studio.", 403);
       }
       const allowed = runtime.studio.capabilities.get(context.principal.id);
@@ -80,7 +80,8 @@ export function assistantActionRoutes(runtime, web, sessionStillAuthorized) {
   router.get("/auditoria", async (req, res) => {
     try {
       const context = authenticated(req, web);
-      if (context.scope !== "admin" || !runtime.studio.capabilities.get(context.principal.id)?.has("auditar")) {
+      if (context.scope !== "admin" || !await sessionStillAuthorized(context, req)
+          || (!runtime.integrated && !runtime.studio?.capabilities.get(context.principal.id)?.has("auditar"))) {
         throw new AppError("Permiso de auditoría requerido.", 403);
       }
       const filters = auditQuery.safeParse(req.query);
@@ -92,7 +93,7 @@ export function assistantActionRoutes(runtime, web, sessionStillAuthorized) {
   router.post("/laboratorio-agentes", json, async (req, res) => {
     try {
       const context = authenticated(req, web);
-      if (context.scope !== "admin" || !runtime.studio.capabilities.get(context.principal.id)?.has("evaluar")) {
+      if (context.scope !== "admin" || !runtime.studio?.capabilities.get(context.principal.id)?.has("evaluar")) {
         throw new AppError("Permiso de evaluación requerido.", 403);
       }
       const parsed = z.strictObject({ fixture: z.enum(["evento", "revision", "seguridad", "planificacion", "inyeccion", "egreso"]) }).safeParse(req.body);
@@ -196,14 +197,14 @@ export function assistantActionRoutes(runtime, web, sessionStillAuthorized) {
     const disconnect = untilDisconnect(res);
     try {
       const context = authenticated(req, web);
-      const authorizeActor = () => sessionStillAuthorized(context);
+      const authorizeActor = () => sessionStillAuthorized(context, req);
       if (!await authorizeActor()) throw new UnauthorizedError("Se requiere una sesión vigente de Farol.");
       if (!req.body || Array.isArray(req.body)) throw new AppError("Solo se admite una solicitud MCP por mensaje.");
       const name = req.body.method === "tools/call" ? req.body.params?.name : null;
       if (name && !engine.definitions(context).some(([id]) => id === name)) {
         await engine.auditDenied(context, "mcp", name);
       }
-      await runtime.studio.refresh();
+      await runtime.studio?.refresh();
       const [{ McpServer }, { StreamableHTTPServerTransport }] = await Promise.all([
         import("@modelcontextprotocol/sdk/server/mcp.js"),
         import("@modelcontextprotocol/sdk/server/streamableHttp.js"),

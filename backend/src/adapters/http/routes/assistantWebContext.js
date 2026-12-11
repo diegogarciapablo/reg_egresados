@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import { PermissionGuard, sessionPrincipal } from "../../../application/assistant/policy.js";
+import { alumniActionScope, PermissionGuard, sessionPrincipal } from "../../../application/assistant/policy.js";
+import { statisticsDestination } from "../../../application/assistant/integratedCapabilities.js";
 import { listWebTours } from "../../../application/assistant/webTours.js";
 
 const publicViews = {
@@ -7,6 +8,7 @@ const publicViews = {
   directorio: ["directorio", "Directorio", "¿Cómo busco a un graduado?", "¿Cómo abro un perfil público?"],
   perfil: ["directorio", "Perfil público", "¿Cómo consulto un perfil público?"],
   cuenta: ["cuenta", "Acceso y registro", "¿Cómo me registro?", "¿Cómo recupero mi contraseña?"],
+  login: ["inicio-sesion", "Iniciar sesión", "¿Cómo inicio sesión?", "¿Cómo recupero mi contraseña?"],
   posgrados: ["posgrados", "Posgrados", "¿Dónde encuentro los programas de posgrado?"],
   comunidad: ["comunidad", "Comunidad Alumni", "¿Dónde encuentro el foro?", "¿Cómo envío una sugerencia?"],
   radiografia: ["radiografia", "Radiografía Laboral", "¿Qué muestra Radiografía Laboral?"],
@@ -53,7 +55,7 @@ function findView(page, principal) {
   return ["publico", publicViews[view]];
 }
 
-export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000, upstreamSession = false,
+export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000, upstreamSession = false, integrated = false,
   key = randomBytes(32), registry, restoredSessions = [] } = {}) {
   const guard = new PermissionGuard();
   const sessions = new Map(restoredSessions);
@@ -73,6 +75,7 @@ export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000, upstreamSes
   };
   return {
     sessionMaxAge,
+    integrated,
     startSession(req, userId) {
       for (const [nonce, session] of sessions) if (session.expires <= Date.now()) sessions.delete(nonce);
       const previous = sessionKey(req.session?.assistantNonce);
@@ -95,6 +98,7 @@ export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000, upstreamSes
       return registry?.changeSession(nonce, null, binding);
     },
     checkExpiry(req, res, next) {
+      if (integrated && !req.session?.assistantNonce) return next();
       if (req.session?.userId && !current(req.session.assistantNonce, req.session.userId, req.session.assistantExpiry)) req.session = null;
       next();
     },
@@ -114,18 +118,25 @@ export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000, upstreamSes
       const principal = sessionPrincipal(req);
       const found = findView(page, principal);
       if (!found) return null;
-      const [scope, [modulo, titulo, ...prompts]] = found;
+      const [scope, [viewModule, titulo, ...prompts]] = found;
+      const modulo = !integrated && viewModule === "inicio-sesion" ? "cuenta" : viewModule;
       guard.authorize(scope, principal);
+      if (integrated && !alumniActionScope(scope, principal)) return null;
       const catalog = runtime.catalogs.forScope(scope);
       const identityToken = identity(req);
       const preference = catalog.preferences;
+      const destinations = [...catalog.navigation.routes.values()];
+      if (integrated && scope === "admin") {
+        const statistics = runtime.catalogs.forScope("publico").navigation.get(statisticsDestination);
+        if (statistics) destinations.push(statistics);
+      }
       const studio = scope === "admin" && Boolean(runtime.studio?.capabilities.get(principal?.id)?.has("consultar"));
       const studioConsulta = scope === "admin" && !studio && runtime.originalLocal && typeof runtime.studioReadOnlySummary === "function"
         ? runtime.studioReadOnlySummary() : null;
       return {
         ambito: scope, modulo, titulo, identidad: identityToken, expiracion: req.session?.assistantExpiry ?? null,
-        entorno: runtime.originalLocal ? "original-local" : "laboratorio",
-        ...(runtime.service?.skillTrialBuild && { farol: runtime.service.conversation.name }),
+        entorno: integrated ? "integrado" : runtime.originalLocal ? "original-local" : "laboratorio",
+        ...((integrated || runtime.service?.skillTrialBuild) && { farol: runtime.service.conversation.name }),
         evaluacionLocal: Boolean(runtime.evaluation),
         sugerencias: [...new Set([...(preference?.suggestions ?? []), ...prompts, ...(scope === "publico" ? publicPrompts : [])])].slice(0, 4),
         presentacion: preference ? { nombre: preference.name, bienvenida: preference.welcome,
@@ -134,7 +145,7 @@ export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000, upstreamSes
         ...(runtime.actions ? { acciones: true } : {}),
         ...(scope !== "publico" && identityToken && runtime.transcription?.engine ? { vozLocal: true } : {}),
         ...(studioConsulta ? { studioConsulta } : {}),
-        destinos: [...catalog.navigation.routes.values()].filter(item => item.id !== "admin.asistente" || studio || Boolean(studioConsulta))
+        destinos: destinations.filter(item => item.id !== "admin.asistente" || studio || Boolean(studioConsulta))
           .map(({ id, ruta }) => ({ id, ruta })),
         recorridos: catalog.tutorials ? listWebTours(catalog, scope, runtime.evaluation)
           .map(({ id, title, route }) => ({ id, title, route })) : [],

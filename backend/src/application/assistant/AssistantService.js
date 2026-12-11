@@ -5,6 +5,7 @@ import { containsSensitiveValue, hasInstructionInjection } from "./text.js";
 import { improvementProposal } from "./FeedbackService.js";
 import { boundedRead, contextBytes, conversationTurn, DecisionMetrics, decisionRecord, escalation } from "./decisions.js";
 import { reportProgress } from "./progressEvents.js";
+import { integratedCapabilities } from "./integratedCapabilities.js";
 import { assessDocumentaryQuestion, documentaryQuestion } from "./documentGrounding.js";
 
 const terminalIntents = new Set([
@@ -13,10 +14,11 @@ const terminalIntents = new Set([
 
 export class AssistantService {
   constructor({ catalogs, repositories, feedback, evaluation = false, provider = new DeterministicProvider(),
-    decisionLimits, inferenceProvider, conversation, domain = alumniDomain(conversation), log = () => {} }) {
+    decisionLimits, inferenceProvider, integrated = false, conversation, domain = alumniDomain(conversation), log = () => {} }) {
     this.catalogs = catalogs;
     this.feedback = feedback;
     this.evaluation = evaluation;
+    this.integrated = integrated;
     this.provider = provider;
     this.guard = domain.guard;
     this.router = domain.router;
@@ -130,9 +132,12 @@ export class AssistantService {
     if (history.length) turn.localBytes += contextBytes(history);
     try {
       signal.throwIfAborted();
-      const conversational = !containsSensitiveValue(query) && !hasInstructionInjection(query)
+      const catalog = this.catalogs.forScope(scope);
+      const capabilities = this.integrated ? integratedCapabilities(scope, catalog, screen, this.catalogs.forScope("publico")) : undefined;
+      const safeQuery = !containsSensitiveValue(query) && !hasInstructionInjection(query);
+      const conversational = safeQuery
         ? conversationTurn(query, { scope, screen, voice, features: request.features, variant: this.turns,
-          conversation: this.conversation, hasTopic: history.length > 0 })
+          conversation: this.conversation, hasTopic: history.length > 0, describe: capabilities?.describe })
         : {};
       const skillInProgress = skillTurn?.continuation || skillTurn?.data !== undefined;
       const { local, lead } = conversational;
@@ -142,7 +147,6 @@ export class AssistantService {
         return finish(local.clarification ? localReply(local.intent, "aclaracion", lead || "Cuéntame un poco más.", local.clarification)
           : localReply(local.intent, "respondida", local.text));
       }
-      const catalog = this.catalogs.forScope(scope);
       turn.classification = this.classify(scope, catalog, query, screen, history, request.screenSection);
       const denied = ["acceso_no_autorizado", "accion_no_autorizada"];
       const topic = !skillInProgress && conversational.query && !denied.includes(turn.classification.intent.intent)
@@ -161,6 +165,16 @@ export class AssistantService {
       const action = await actionTurn?.(turn.actionBudget);
       signal.throwIfAborted();
       if (action) return finish({ response: action });
+      const guidance = safeQuery && !skillInProgress && !denied.includes(intent.intent)
+        && capabilities?.match(topic, request.screenSection, intent.continuation && !intent.compound ? intent.phrase : undefined);
+      if (guidance) {
+        const output = localReply("orientacion", guidance.clarification ? "aclaracion" : "respondida", guidance.text, guidance.clarification);
+        if (guidance.link) output.response.enlaces = [guidance.link];
+        if (request.recordFeedback !== false && this.feedback) {
+          output.response.feedbackTicket = await this.feedback.record(output.signals, principal);
+        }
+        return finish(output);
+      }
       const output = await this.#answer({ ...request, query: topic, history }, turn);
       if (topic !== query && lead && !output.response.habilidad && output.response.estado !== "denegada") {
         output.response = { ...output.response, texto: lead + " " + output.response.texto };

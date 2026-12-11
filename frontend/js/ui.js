@@ -814,7 +814,7 @@ function initPasswordToggles(root = document) {
 
 document.addEventListener("DOMContentLoaded", () => {
   initPasswordToggles();
-  if (window === window.top && location.hostname === "127.0.0.1" && ["8081", "8091", "8092", "8093"].includes(location.port)) {
+  if (window === window.top && typeof api !== "undefined" && api.assistant) {
     import("/js/assistant.js").then(({ mountAssistant }) => mountAssistant(api.assistant)).catch(() => {});
   }
 });
