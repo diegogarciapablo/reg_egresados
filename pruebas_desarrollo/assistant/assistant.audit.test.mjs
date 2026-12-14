@@ -3,11 +3,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { openOriginalLocalRuntime } from "../../backend/src/application/assistant/originalLocalRuntime.js";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const docsRoot = path.join(root, "docs/asistente");
-const manualsRoot = path.join(root, "documentacion/manuales");
+const manualsRoot = path.join(root, "documentacion/historicos/manuales");
 
 test("el corpus conserva exactamente 68 guías sin aprobación automática, 22 Skills y 12 recorridos", () => {
   let guideCount = 0;
@@ -72,17 +71,4 @@ test("los 7 manuales generados (MD, HTML y PDF) incluyen aviso de borrador, sepa
   // El manual general de usuarios no incluye guías administrativas restringidas
   const userManual = readFileSync(path.join(manualsRoot, "markdown/01-manual-general-usuarios.md"), "utf8");
   assert.doesNotMatch(userManual, /`adm-[a-z-]+`/);
-});
-
-test("el runtime original-local rechaza producción y el motor de recorridos suprime señales en 8081", async () => {
-  await assert.rejects(
-    openOriginalLocalRuntime({ NODE_ENV: "production", ASSISTANT_MODE: "original-local", ASSISTANT_PGHOST: "egresados_ai_lab_db" }),
-    /Configuración de integración local inválida/,
-  );
-  await assert.rejects(
-    openOriginalLocalRuntime({ NODE_ENV: "development", ASSISTANT_MODE: "laboratorio", ASSISTANT_PGHOST: "egresados_ai_lab_db" }),
-    /Configuración de integración local inválida/,
-  );
-  const tourEngine = readFileSync(path.join(root, "frontend/js/assistant-tour.js"), "utf8");
-  assert.match(tourEngine, /context\?\.entorno === "original-local"/);
 });

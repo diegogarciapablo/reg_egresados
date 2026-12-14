@@ -12,7 +12,7 @@ const code = value => element("pre", "as-raw", JSON.stringify(value, null, 2));
 const human = value => value?.replaceAll("_", " ") ?? "—";
 const rowText = items => items?.join(" · ") || "—";
 
-export function mountAgentDesk(root, { inventory, api, identity, signal, table, edit, initial, openProposal }) {
+export function mountAgentDesk(root, { inventory, api, identity, signal, table, edit, initial, openProposal, portal }) {
   const section = element("section", "as-card agent-desk");
   const nav = element("nav", "as-nav");
   nav.setAttribute("aria-label", "Secciones de Alumni Agent Studio");
@@ -33,7 +33,7 @@ export function mountAgentDesk(root, { inventory, api, identity, signal, table, 
       ["Confirmaciones pendientes vigentes", inventory.metrics.pending, "PostgreSQL"],
       ["Credenciales de proveedores cargadas en Farol", inventory.providerStatus.filter(item => item.credential === "configurada").length, "Configuración de proceso"],
       ["Proveedores externos verificados con API real", inventory.providerStatus.filter(item => item.external).length, "Estado de validación"],
-      ["Motor documental", "Operativo", "Laboratorio Farol"],
+      ["Motor documental", "Operativo", portal ? "Portal Red Alumni" : "Laboratorio Farol"],
       ["Modo gratuito", "USD 0 · Egreso bloqueado", "Política vigente"],
     ];
     content.append(table(["Indicador", "Valor", "Origen"], metrics),
@@ -74,9 +74,14 @@ export function mountAgentDesk(root, { inventory, api, identity, signal, table, 
   }
 
   function showProviders() {
-    content.append(table(["Proveedor", "Credencial en Farol", "Adaptador", "Verificación", "Egreso"],
-      inventory.providerStatus.map(row => [row.provider, human(row.credential), row.adapter ? "Implementado" : "Futuro",
-        human(row.verification), row.external ? "Autorizado" : "Deshabilitado"])),
+    content.append(table(["Proveedor", "Credencial en Farol", portal ? "Uso en este entorno" : "Adaptador", "Verificación", "Egreso"],
+      inventory.providerStatus.map(row => {
+        const use = portal ? row.provider === "simulado" ? "Evaluación en Studio" : "Fuera del portal"
+          : row.adapter ? "Implementado" : "Futuro";
+        return [row.provider, human(row.credential), use,
+          portal && row.provider !== "simulado" ? "—" : human(row.verification),
+          row.external ? "Autorizado" : "Deshabilitado"];
+      })),
     element("p", "", "Ollama · integración futura. Las credenciales locales se comprueban fuera del proceso de Farol."),
     table(["Modelo", "Proveedor", "Uso", "Estado", "Cuota observada", "Fecha"], inventory.models.map(model =>
       [model.id, model.provider, model.task, human(model.status),

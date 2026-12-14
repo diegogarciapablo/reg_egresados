@@ -31,12 +31,15 @@ const officeSamples = {
 const actionPermission = { verificar: "evaluar", enviar: "editar", aprobar: "aprobar", habilitar: "publicar",
   deshabilitar: "publicar", revocar: "publicar" };
 const packageType = "farol_skill_package";
-const effective = row => row?.state === "aprobado_local" && Boolean(row.reviewer) && row.reviewer !== row.author
-  && termsSchema.safeParse(row.payload.terms).success;
 
 export class SkillPublication {
   constructor({ store, catalogFor, service, build }) {
     Object.assign(this, { store, catalogFor, service, build });
+  }
+
+  effective(row) {
+    return row?.state === "aprobado_local" && (this.service.portal || (row.reviewer && row.reviewer !== row.author))
+      && termsSchema.safeParse(row.payload.terms).success;
   }
 
   async fingerprints(scope, id) {
@@ -51,7 +54,7 @@ export class SkillPublication {
 
   async active(scope) {
     const rows = await this.store.packageRows(scope);
-    return new Map(rows.filter(row => row.active && effective(row) && this.valid(row, row.payload.fingerprint,
+    return new Map(rows.filter(row => row.active && this.effective(row) && this.valid(row, row.payload.fingerprint,
       this.catalogFor(scope).skills.metadata(row.id)?.version)).map(row => [row.id, row.payload.fingerprint]));
   }
 
@@ -63,7 +66,7 @@ export class SkillPublication {
       const fingerprint = await this.fingerprints(scope, id);
       return Boolean(fingerprint && !revoked.some(row => row.payload.fingerprint === fingerprint));
     }
-    const active = rows.find(row => row.active && effective(row));
+    const active = rows.find(row => row.active && this.effective(row));
     if (!active || active.payload.fingerprint !== publication || revoked.some(row => row.payload.fingerprint === publication)) return false;
     const catalog = this.catalogFor(scope);
     return this.valid(active, await this.fingerprints(scope, id), catalog.skills.metadata(id)?.version);
@@ -81,20 +84,20 @@ export class SkillPublication {
       const row = newest.get(id);
       const fingerprint = row ? await this.fingerprints(scope, id) : null;
       const verified = row && this.valid(row, fingerprint, metadata.version);
-      const active = Boolean(verified && row.active && effective(row));
+      const active = Boolean(verified && row.active && this.effective(row));
       const revoked = row?.state === "retirado";
       const blockers = [];
       if (!fixtures.has(id)) blockers.push("Falta un caso funcional de publicación en el servidor.");
       if (row && !verified) blockers.push("Cambió la huella, la versión o la compilación verificada.");
       if (!row?.payload.terms) blockers.push("Faltan referencias de procedencia y derechos de uso.");
-      if (!row || !effective(row)) blockers.push("Falta aprobación humana.");
+      if (!row || !this.effective(row)) blockers.push("Falta aprobación humana.");
       if (revoked) blockers.push("La revisión fue revocada.");
       const allowed = {
         verificar: fixtures.has(id) && permissions.has("editar") && (!verified || row.state === "borrador") && !active
           && !rows.some(other => other.id === id && other.state === "retirado" && other.payload.fingerprint === fingerprint),
         enviar: verified && row.state === "borrador" && row.author === actor,
-        aprobar: verified && row.state === "revision" && row.author !== actor,
-        habilitar: verified && effective(row) && !active,
+        aprobar: verified && row.state === "revision" && (this.service.portal || row.author !== actor),
+        habilitar: verified && this.effective(row) && !active,
         deshabilitar: Boolean(row?.active),
         revocar: Boolean(row && !revoked),
       };
@@ -180,18 +183,21 @@ export class SkillPublication {
         if (metadata.license && terms.license !== metadata.license) throw studioError(409, "La licencia difiere del manifiesto.");
         const payload = { ...row.payload, terms };
         const submitted = await this.store.createVersion({ ...context, payload }, null, actor, db, () => payload, "skill_evidencia");
+        if (this.service.portal && permissions.has("publicar")) {
+          return this.store.updatePackage(submitted, "skill_publicar", "aprobado_local", true, actor, db);
+        }
         return this.store.updatePackage(submitted, "skill_enviar", "revision", false, actor, db);
       }
       const next = {
-        aprobar: row.state === "revision" && row.author !== actor && termsSchema.safeParse(row.payload.terms).success
+        aprobar: row.state === "revision" && (this.service.portal || row.author !== actor) && termsSchema.safeParse(row.payload.terms).success
           && ["aprobado_local", false],
-        habilitar: effective(row) && !row.active && ["aprobado_local", true],
-        deshabilitar: effective(row) && row.active && ["aprobado_local", false],
+        habilitar: this.effective(row) && !row.active && ["aprobado_local", true],
+        deshabilitar: this.effective(row) && row.active && ["aprobado_local", false],
         revocar: row.state !== "retirado" && ["retirado", false],
       }[action];
       if (!next) throw studioError(409, "La transición requiere el estado y responsable correspondientes.");
       if (!isCurrent()) throw studioError(409, "La sesión cambió.");
-      return this.store.updatePackage(row, "skill_" + action, ...next, actor, db);
+      return this.store.updatePackage(row, this.service.portal && action === "aprobar" ? "skill_aprobar_responsable" : "skill_" + action, ...next, actor, db);
     });
   }
 }

@@ -14,7 +14,7 @@ const browser = await chromium.launch({ executablePath, args: ["--use-fake-devic
 const origin = "http://127.0.0.1:8091";
 const endpoint = "/api/asistente";
 const actions = endpoint + "/acciones";
-const captures = path.join(root, "documentacion/capturas/red-alumni-ai-fases-18-19");
+const captures = path.join(root, ".assistant-lab/capturas/red-alumni-ai-fases-18-19");
 const demoFile = path.join(root, ".assistant-lab/phase-18-demo.json");
 const restartCheck = process.env.ALUMNI_PHASE18_RESTART_CHECK === "1";
 const visualsOnly = process.env.ALUMNI_PHASE18_VISUALS === "1";

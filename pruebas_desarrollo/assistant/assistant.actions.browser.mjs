@@ -14,7 +14,7 @@ const browser = await chromium.launch({ executablePath: binary });
 const base = "http://127.0.0.1:8091";
 const assistant = base + "/api/asistente";
 const prompt = "Créame un banner cinematográfico para un taller de redes y ciberseguridad utilizando los colores institucionales";
-const captures = path.resolve(root, process.env.ASSISTANT_BROWSER_CAPTURES ?? "documentacion/capturas/red-alumni-ai-fases-12-13");
+const captures = path.resolve(root, process.env.ASSISTANT_BROWSER_CAPTURES ?? ".assistant-lab/capturas/red-alumni-ai-fases-12-13");
 mkdirSync(captures, { recursive: true });
 
 async function session(user, viewport = { width: 1440, height: 900 }) {

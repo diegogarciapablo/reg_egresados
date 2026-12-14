@@ -121,7 +121,7 @@ function buildProfileView(graduate, activeUser) {
 
   const heroActions = el("div", { class: "profile-hero-actions" });
 
-  if (activeUser && (activeUser.id === graduate.userId || activeUser.email === graduate.personalEmail)) {
+  if (graduate.canDownloadCv) {
     const editModeBtn = el("a", {
       href: "/dashboard.html",
       class: "btn btn-primary",
@@ -129,28 +129,38 @@ function buildProfileView(graduate, activeUser) {
       html: `${typeof getSvgIcon === 'function' ? getSvgIcon("edit") : ''} Volver al modo edición`,
     });
     heroActions.appendChild(editModeBtn);
-  }
 
-  const downloadCvBtn = el("button", {
-    id: "downloadCvBtn",
-    class: "btn btn-secondary",
-    type: "button",
-    html: `${typeof getSvgIcon === 'function' ? getSvgIcon("file-pdf") : ''} Descargar CV en PDF`,
-    style: "display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;",
-  });
-  downloadCvBtn.addEventListener("click", () => {
-    const cvModal = document.getElementById("cvPreviewModal");
-    const cvSheetContainer = document.getElementById("cvSheetContainer");
-    if (cvModal && cvSheetContainer) {
-      cvModal.hidden = false;
-      if (window.renderFormalCv) {
-        window.renderFormalCv(cvSheetContainer, graduate);
-      } else if (window.buildFormalCvHtml) {
-        cvSheetContainer.innerHTML = window.buildFormalCvHtml(graduate);
+    const downloadCvBtn = el("button", {
+      id: "downloadCvBtn",
+      class: "btn btn-secondary",
+      type: "button",
+      text: "Descargar CV en PDF",
+    });
+    const actionStatus = el("span", { class: "muted", role: "status" });
+    downloadCvBtn.addEventListener("click", async () => {
+      downloadCvBtn.disabled = true;
+      actionStatus.textContent = "";
+      try {
+        const cv = await api.directory.getOwnerCv(graduate.registrationCode);
+        await import("/js/cv-exporter.js");
+        const preview = document.getElementById("cvPreviewModal");
+        window.renderFormalCv(document.getElementById("cvSheetContainer"), cv);
+        preview.hidden = false;
+        document.getElementById("closeCvModalBtn").focus();
+      } catch (err) {
+        actionStatus.textContent = err.message || "No se pudo abrir la vista previa del CV.";
+      } finally {
+        downloadCvBtn.disabled = false;
       }
-    }
-  });
-  heroActions.appendChild(downloadCvBtn);
+    });
+    heroActions.append(downloadCvBtn, actionStatus);
+  } else if (graduate.canMessage) {
+    heroActions.appendChild(el("a", {
+      href: `/mensajes?perfil=${encodeURIComponent(graduate.id)}`,
+      class: "btn btn-primary",
+      text: "Enviar mensaje",
+    }));
+  }
   heroBody.appendChild(heroActions);
 
   heroCard.appendChild(heroBody);
@@ -158,9 +168,19 @@ function buildProfileView(graduate, activeUser) {
 
   // --- SECCIÓN CONTACTO Y REDES PROFESIONALES ---
   const contactButtons = [];
+  if (!graduate.canDownloadCv) {
+    const placeholder = el("div", { class: "profile-contact-placeholder", "aria-hidden": "true" }, [
+      el("span", { text: "Correo electrónico" }), el("span", { text: "Teléfono de contacto" }),
+      el("span", { text: "Redes profesionales" }),
+    ]);
+    const message = graduate.canMessage ? "Puedes comunicarte con esta persona desde Mensajes."
+      : activeUser ? "Solo el titular puede consultar estos datos." : "Inicia sesión para contactar a través del portal.";
+    const note = el("p", { class: "muted", text: message });
+    container.appendChild(section("Datos de contacto reservados", el("div", {}, [placeholder, note]), "briefcase"));
+  }
 
   // 1. WhatsApp
-  if (graduate.phone) {
+  if (graduate.canDownloadCv && graduate.phone) {
     const cleanPhone = graduate.phone.replace(/[^0-9+]/g, "").replace(/^\+/, "");
     const waUrl = `https://wa.me/${cleanPhone}`;
     const btnWa = el("a", {
@@ -179,7 +199,7 @@ function buildProfileView(graduate, activeUser) {
   }
 
   // 2. Correo Personal (Gmail)
-  if (graduate.personalEmail) {
+  if (graduate.canDownloadCv && graduate.personalEmail) {
     const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(graduate.personalEmail)}`;
     const btnGmail = el("a", {
       href: gmailUrl,
@@ -197,7 +217,7 @@ function buildProfileView(graduate, activeUser) {
   }
 
   // 3. Correo Institucional
-  if (graduate.institutionalEmail) {
+  if (graduate.canDownloadCv && graduate.institutionalEmail) {
     const btnInst = el("a", {
       href: `mailto:${encodeURIComponent(graduate.institutionalEmail)}`,
       class: "btn-contact btn-brand-institutional",
@@ -255,15 +275,15 @@ function buildProfileView(graduate, activeUser) {
     },
   };
 
-  const allLinks = Array.isArray(graduate.professionalLinks) ? [...graduate.professionalLinks] : [];
+  const allLinks = graduate.canDownloadCv && Array.isArray(graduate.professionalLinks) ? [...graduate.professionalLinks] : [];
   // Fallbacks si quedaron valores en las columnas antiguas y no están en professionalLinks
-  if (!allLinks.some((l) => l.type === "linkedin") && graduate.linkedinUrl) {
+  if (graduate.canDownloadCv && graduate.linkedinUrl && !allLinks.some((l) => l.type === "linkedin")) {
     allLinks.push({ type: "linkedin", url: graduate.linkedinUrl });
   }
-  if (!allLinks.some((l) => l.type === "github") && graduate.githubUrl) {
+  if (graduate.canDownloadCv && graduate.githubUrl && !allLinks.some((l) => l.type === "github")) {
     allLinks.push({ type: "github", url: graduate.githubUrl });
   }
-  if (!allLinks.some((l) => l.type === "portfolio") && graduate.portfolioUrl) {
+  if (graduate.canDownloadCv && graduate.portfolioUrl && !allLinks.some((l) => l.type === "portfolio")) {
     allLinks.push({ type: "portfolio", url: graduate.portfolioUrl });
   }
 
@@ -700,10 +720,12 @@ function buildAdminModerationSection(graduate) {
       const res = await api.admin.moderateGraduate(graduate.id, {
         action: "observe",
         observations: rawValue,
+        revision: graduate.revision,
       });
       graduate.moderationStatus = "observed";
       graduate.visibility = "private";
       graduate.moderationObservations = rawValue;
+      graduate.revision = res.graduate.revision;
       syncModerationBadges();
       const pubSwitch = document.getElementById("adminMakePublicSwitch");
       if (pubSwitch) {
@@ -793,10 +815,12 @@ function buildAdminModerationSection(graduate) {
       const res = await api.admin.moderateGraduate(graduate.id, {
         action: "approve",
         makePublic: isPublic,
+        revision: graduate.revision,
       });
       graduate.moderationStatus = "approved";
       graduate.visibility = isPublic ? "public" : "private";
       graduate.moderationObservations = null;
+      graduate.revision = res.graduate.revision;
       syncModerationBadges();
       showAlert(alertBox, res.message || "Ficha aprobada exitosamente.", "success");
       if (typeof showToast === "function") showToast("Ficha aprobada con éxito.", "success");
@@ -903,6 +927,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (cvModal) {
     const closeCv = () => {
       cvModal.hidden = true;
+      document.getElementById("cvSheetContainer").replaceChildren();
+      document.getElementById("downloadCvBtn")?.focus();
     };
     closeCvModalBtn?.addEventListener("click", closeCv);
     cvModal.addEventListener("click", (e) => {
@@ -911,7 +937,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !cvModal.hidden) closeCv();
     });
+    const refreshSession = () => {
+      if (!cvModal.hidden) closeCv();
+      window.location.reload();
+    };
+    window.addEventListener("alumni:session-change", refreshSession);
+    if ("BroadcastChannel" in window) {
+      const updates = new BroadcastChannel("alumni:session");
+      updates.onmessage = ({ data }) => {
+        if (data === "changed") refreshSession();
+      };
+    }
     printCvBtn?.addEventListener("click", () => {
+      if (cvModal.hidden) return;
       document.body.classList.add("cv-printing");
       window.print();
     });

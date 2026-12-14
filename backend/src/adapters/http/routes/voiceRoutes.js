@@ -12,6 +12,7 @@ export function voiceRoutes(controller, { suggestionLimiter } = {}) {
   }
   router.get("/suggestions", requireAuth, requireAdmin, controller.listSuggestions);
   router.patch("/suggestions/:id", requireAuth, requireAdmin, controller.updateSuggestion);
+  router.post("/suggestions/:id/reply", requireAuth, requireAdmin, controller.replyToSuggestion);
   router.get("/pulse", controller.getCareerPulse);
 
   // Propuestas de la comunidad

@@ -49,6 +49,14 @@ function metric(name, value) {
   return box;
 }
 
+function engineSummary(data) {
+  const { preferences, circuit, catalogRevision } = data.catalog;
+  return data.ambiente === "integrado"
+    ? "Chat del portal: documental local. Motor de evaluación en Studio: " + preferences.engine + "."
+    : "Motor " + preferences.engine + " · candidato " + preferences.model +
+      " · circuito " + circuit + " · revisión " + catalogRevision.slice(0, 12) + ".";
+}
+
 function showOverview(state) {
   const section = element("section", "as-card");
   section.append(element("h2", "", "Resumen del ámbito"));
@@ -58,14 +66,13 @@ function showOverview(state) {
   const stats = element("div", "as-metrics");
   const skillCount = catalog.skills.filter(skill => ["habilitada", "deshabilitada"].includes(skill.estado)).length;
   stats.append(metric("Guías del catálogo", catalog.guides.length), metric("Aprobadas para consulta local", catalog.guides.filter(item => item.estado === "aprobada").length),
-    metric("Guías pendientes", catalog.guides.filter(item => item.estado === "pendiente_aprobacion").length), metric("Skills utilizables en laboratorio", skillCount),
+    metric("Guías pendientes", catalog.guides.filter(item => item.estado === "pendiente_aprobacion").length), metric("Skills utilizables", skillCount),
     metric("Skills con estado deshabilitado", catalog.skills.filter(item => item.estado === "deshabilitada").length),
     metric("Recorridos interactivos", catalog.interactive.length), metric("Consultas atendidas", counters.consultas ?? 0),
     metric("Consultas sin evidencia", counters.sin_respuesta ?? 0), metric("Útiles", counters.positivas ?? 0),
     metric("No fueron útiles", counters.negativas ?? 0), metric("Guías editoriales en índice", catalog.indexed));
-  section.append(stats, element("p", "", "Motor " + catalog.preferences.engine + " · candidato " + catalog.preferences.model +
-    " · circuito " + catalog.circuit + " · revisión " + catalog.catalogRevision.slice(0, 12) + "."));
-  section.append(element("p", "", "Proveedor externo deshabilitado por la configuración de este laboratorio."));
+  section.append(stats, element("p", "", engineSummary(data)));
+  section.append(element("p", "", "La inferencia se mantiene en el entorno local."));
   section.append(element("p", "", "Credencial del proveedor en este proceso · " + (data.credencialConfigurada ? "configurada" : "ausente")));
   section.append(table(["Tipo", "Estado", "Activas", "Versiones editoriales"], data.versions.filter(item => item.scope === state.scope)
     .map(item => [item.kind, item.state, item.active ? "Sí" : "—", item.total])));
@@ -173,6 +180,7 @@ export async function mountAssistantStudio(root, api) {
   async function render() {
     const number = ++state.sequence;
     for (const node of nav.children) node.setAttribute("aria-pressed", String(node.dataset.section === state.view));
+    window.dispatchEvent(new Event("alumni:screen-change"));
     content.replaceChildren(element("p", "as-empty", "Cargando datos autorizados…"));
     try {
       const data = await get("/resumen");
@@ -184,6 +192,7 @@ export async function mountAssistantStudio(root, api) {
         if (signal.aborted || number !== state.sequence) return;
         mountAgentDesk(content, {
           inventory, api, identity: state.context.identidad, signal, table, initial: agentView,
+          portal: state.context.entorno === "integrado",
           openProposal: proposal && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(proposal) ? proposal : null,
           edit: (id, agent) => {
             state.agentBase = { id, payload: { instructions: agent.instructions, alternatives: [], skills: agent.skills } };
@@ -203,6 +212,7 @@ export async function mountAssistantStudio(root, api) {
   async function collection(number) {
     const kind = state.view;
     const catalog = state.summary.catalog;
+    const autoPublish = state.summary?.ambiente === "integrado";
     const registered = await get("/versiones", { kind });
     const packages = kind === "skill" && catalog.packagePublication ? await get("/paquetes-skill") : [];
     const byPackage = new Map(packages.map(item => [item.id, item]));
@@ -226,7 +236,7 @@ export async function mountAssistantStudio(root, api) {
     if (can("editar") && can("configurar") && kind === "preferencias") acting.append(button("Editar configuración", "btn btn-primary",
       () => editor({ id: "preferencias", payload: catalog.preferences }, latest("preferencias"))));
     if (can("publicar") && kind === "guia") acting.append(button("Reindexar", "btn btn-secondary", async () => {
-      if (!confirm("¿Reconstruir la proyección de búsqueda del laboratorio?")) return;
+      if (!confirm("¿Reconstruir el índice de búsqueda de Assistant Studio?")) return;
       try {
         const result = await ask("/reindexar", "POST", { scope: state.scope });
         message("Índice disponible. Guías editoriales " + result.indexed + " · destinos sin archivo " + result.stale.length + ".");
@@ -240,8 +250,8 @@ export async function mountAssistantStudio(root, api) {
     function editor(item, base) {
       if (draftDirty && !confirm("¿Cerrar el formulario actual?")) return;
       draftDirty = false;
-      const form = draftForm({ kind, item, scope: state.scope, catalog, latest: base, message,
-        save: async body => { await ask("/version", "POST", body); draftDirty = false; message("Borrador guardado."); await render(); },
+      const form = draftForm({ kind, item, scope: state.scope, catalog, latest: base, message, autoPublish,
+        save: async body => { await ask("/version", "POST", body); draftDirty = false; message(autoPublish ? "Revisión publicada." : "Borrador guardado."); await render(); },
         validate: body => ask("/validar", "POST", body),
       });
       form.addEventListener("input", () => { draftDirty = true; });
@@ -311,7 +321,7 @@ export async function mountAssistantStudio(root, api) {
       try {
         const row = await ask(asURL("/version", versionRef(meta)));
         const inner = element("div");
-        inner.append(element("p", "", row.state + (row.active ? " · visible en laboratorio" : "") +
+        inner.append(element("p", "", row.state + (row.active ? " · visible en su ámbito" : "") +
           " · usuarios reales " + (row.users_authorized ? "sí" : "pendiente") +
           " · procesamiento externo " + (row.external_authorized ? "autorizado" : "deshabilitado")));
         inner.append(kind === "guia" ? markdownPreview(row.payload.content) :
@@ -346,7 +356,7 @@ export async function mountAssistantStudio(root, api) {
         }
         const optionsByState = [
           ["Enviar a revisión", "enviar", can("editar") && row.state === "borrador"],
-          ["Aprobar para laboratorio", "aprobar", can("aprobar") && row.state === "revision"],
+          ["Aprobar revisión", "aprobar", can("aprobar") && row.state === "revision"],
           ["Activar versión local", "activar", can("publicar") && row.state === "aprobado_local" && !row.active],
           ["Retirar versión", "retirar", can("publicar") && row.state !== "retirado"],
           ["Restaurar como borrador", "restaurar", can("editar") && row.state !== "borrador"],
@@ -376,7 +386,7 @@ export async function mountAssistantStudio(root, api) {
             button("Consultar revisión", "btn btn-secondary", () => void openVersion(row))])));
       if (kind === "agente") return;
       if (kind === "preferencias") {
-        baseList.replaceChildren(element("p", "", "Motor " + catalog.preferences.engine + " · modelo candidato " + catalog.preferences.model));
+        baseList.replaceChildren(element("p", "", engineSummary(state.summary)));
         return;
       }
       baseList.replaceChildren(element("h3", "", "Biblioteca del ámbito"));

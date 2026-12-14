@@ -1,6 +1,6 @@
 # Base de conocimiento de Red Alumni AI
 
-Esta carpeta contiene la documentación de Fase 1 para visitantes, graduados y administradores de Red Alumni Informática Yacuiba. Las guías se contrastaron con el código de `4d17060` y están pendientes de aprobación editorial. El repositorio conserva el informe de arquitectura original en [Fase 0](../../documentacion/RED_ALUMNI_AI_FASE_0.md).
+Esta carpeta contiene la documentación de Fase 1 para visitantes, graduados y administradores de Red Alumni Informática Yacuiba. Las guías se contrastaron con el código de `4d17060` y están pendientes de aprobación editorial. El repositorio conserva el informe de arquitectura original en [Fase 0](../../documentacion/historicos/RED_ALUMNI_AI_FASE_0.md).
 
 | Material | Ubicación |
 | --- | --- |

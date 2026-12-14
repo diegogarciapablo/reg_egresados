@@ -1,4 +1,5 @@
 import { AppError, NotFoundError } from "../../shared/errors/AppError.js";
+import { isPublished } from "../../domain/graduate/publication.js";
 
 export function makeUploadProfilePhoto({ graduateRepository, profilePhotoStore }) {
   return async function uploadProfilePhoto({ userId, file }) {
@@ -7,7 +8,7 @@ export function makeUploadProfilePhoto({ graduateRepository, profilePhotoStore }
     if (!graduate) throw new NotFoundError("No tienes ficha asociada");
 
     const photo = await profilePhotoStore.save(graduate, file);
-    const updated = await graduateRepository.update(graduate.id, { photoUrl: photo.url });
+    const updated = await graduateRepository.update(graduate.id, { photoUrl: photo.url }, true);
     return { photoUrl: updated.photoUrl };
   };
 }
@@ -21,7 +22,7 @@ export function makeGetProfilePhoto({ graduateRepository, profilePhotoStore }) {
 
     const isOwner = Boolean(userId && graduate.userId === userId);
     const isAdmin = userRole === "admin";
-    if (!isOwner && !isAdmin && graduate.visibility === "private") {
+    if (!isOwner && !isAdmin && !isPublished(graduate)) {
       throw new NotFoundError("Foto no encontrada");
     }
 
@@ -42,7 +43,7 @@ export function makeDeleteProfilePhoto({ graduateRepository, profilePhotoStore }
   return async function deleteProfilePhoto({ userId }) {
     const graduate = await graduateRepository.findByUserId(userId);
     if (!graduate) throw new NotFoundError("No tienes ficha asociada");
-    await graduateRepository.update(graduate.id, { photoUrl: null });
+    await graduateRepository.update(graduate.id, { photoUrl: null }, true);
     await profilePhotoStore.remove(graduate);
     return { photoUrl: null };
   };

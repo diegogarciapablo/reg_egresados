@@ -57,7 +57,7 @@ export function assistantActionRoutes(runtime, web, sessionStillAuthorized) {
         agents: Object.keys(agents).filter(agent => agents[agent].tools.includes(id)),
         input: z.toJSONSchema(tool.input, { unrepresentable: "any" }),
         output: z.toJSONSchema(tool.output, { unrepresentable: "any" }),
-        environment: "Farol 8091", evaluation: null,
+        environment: runtime.portal ? "Portal Red Alumni" : "Laboratorio Farol", evaluation: null,
       }));
       const [audit, metrics, workflowRuns, versions, editorial] = await Promise.all([
         allowed.has("auditar") ? engine.store.recent() : [],

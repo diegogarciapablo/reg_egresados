@@ -1,4 +1,4 @@
-import { AppError } from "../../shared/errors/AppError.js";
+import { AppError, ConflictError } from "../../shared/errors/AppError.js";
 import { env } from "../../config/env.js";
 
 export function makeModerationService({
@@ -19,6 +19,12 @@ export function makeModerationService({
       };
 
       const updated = await graduateRepository.requestPublish(graduate.id);
+      if (!updated) {
+        if (graduate.moderationStatus === "pending_review") {
+          return { success: true, message: "Tu ficha ya está en revisión.", graduate };
+        }
+        throw new ConflictError("La ficha cambió de estado. Recarga antes de solicitar revisión.");
+      }
 
       if (auditLogRepository) {
         const user = await userRepository.findById(userId);
@@ -67,13 +73,17 @@ export function makeModerationService({
       };
     },
 
-    async moderateGraduate(adminUserId, graduateId, { action, observations, makePublic }) {
+    async moderateGraduate(adminUserId, graduateId, { action, observations, makePublic, revision }) {
       const admin = await userRepository.findById(adminUserId);
       if (!admin || !admin.isAdmin()) throw new AppError("No autorizado", 403);
 
       const graduate = await graduateRepository.findById(graduateId);
       if (!graduate) throw new AppError("Perfil no encontrado", 404);
 
+      if (revision != null && revision !== graduate.revision) {
+        throw new ConflictError("La ficha cambió desde que la abriste. Recarga para revisar la versión actual.");
+      }
+      const reviewed = { expectedStatus: graduate.moderationStatus, expectedRevision: graduate.revision };
       const graduateUser = await userRepository.findById(graduate.userId);
 
       if (action === "observe") {
@@ -91,7 +101,9 @@ export function makeModerationService({
           status: "observed",
           observations: observations.trim(),
           visibility: "private",
+          ...reviewed,
         });
+        if (!updated) throw new ConflictError("La ficha cambió durante la revisión.");
 
         if (auditLogRepository) {
           await auditLogRepository.create({
@@ -130,7 +142,7 @@ export function makeModerationService({
       }
 
       if (action === "approve") {
-        const isPublic = Boolean(makePublic);
+        const isPublic = makePublic === true;
         const beforeState = {
           moderationStatus: graduate.moderationStatus,
           visibility: graduate.visibility,
@@ -141,7 +153,9 @@ export function makeModerationService({
           status: "approved",
           observations: null,
           visibility: isPublic ? "public" : "private",
+          ...reviewed,
         });
+        if (!updated) throw new ConflictError("La ficha cambió durante la revisión.");
 
         if (auditLogRepository) {
           await auditLogRepository.create({
@@ -165,7 +179,7 @@ export function makeModerationService({
           title: isPublic ? "¡Tu ficha profesional ha sido publicada!" : "Ficha profesional aprobada",
           message: isPublic
             ? "El administrador ha aprobado y publicado tu ficha profesional en el directorio público."
-            : "El administrador ha aprobado tu ficha profesional. Actualmente se encuentra visible solo con tu enlace.",
+            : "El administrador ha aprobado tu ficha profesional. Actualmente se mantiene privada.",
           link: notifyLink,
           type: "moderation_approved",
         });

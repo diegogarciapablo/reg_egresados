@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mensajes privados · Registro de Graduados</title>
+  <link rel="icon" type="image/png" href="/assets/logo-informatica.png" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/mensajes.css?v=20261214_bubbles" />
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <main class="container messages-page">
+    <header class="messages-heading">
+      <h1>Mensajes</h1>
+      <p class="muted">Conversaciones privadas entre dos personas del portal.</p>
+    </header>
+    <div class="card" id="messagesLogin" hidden>
+      <p>Inicia sesión para abrir tu bandeja y enviar mensajes desde el Directorio.</p>
+      <a class="btn btn-primary" href="/login">Iniciar sesión</a>
+    </div>
+    <p id="messagesStatus" class="muted" role="status">Cargando bandeja…</p>
+    <div class="messages-layout" id="messagesLayout" hidden>
+      <aside class="messages-sidebar" aria-labelledby="inboxTitle">
+        <header>
+          <h2 id="inboxTitle" tabindex="-1">Conversaciones</h2>
+          <a href="/directorio">Ir al Directorio</a>
+        </header>
+        <p class="muted" id="inboxEmpty" hidden>Inicia una conversación desde una ficha del Directorio.</p>
+        <ul class="messages-list" id="messagesInbox"></ul>
+        <button class="btn btn-secondary" id="inboxOlder" type="button" hidden>Más conversaciones</button>
+      </aside>
+      <section class="messages-thread" aria-labelledby="threadTitle">
+        <header>
+          <h2 id="threadTitle" tabindex="-1">Conversación</h2>
+        </header>
+        <p class="messages-placeholder muted" id="threadHint">Elige una conversación para ver el historial.</p>
+        <div class="messages-content" id="threadContent" hidden>
+          <button class="btn btn-secondary" id="threadOlder" type="button" hidden>Ver mensajes anteriores</button>
+          <ol id="messagesLog" class="messages-log" tabindex="0" aria-label="Historial de mensajes"></ol>
+          <form id="messageForm" class="messages-form">
+            <label for="messageText">Mensaje</label>
+            <textarea id="messageText" maxlength="2000" rows="2" required></textarea>
+            <button class="btn btn-primary" id="sendMessage" type="submit">Enviar</button>
+            <p class="muted" id="messageStatus" role="status"></p>
+          </form>
+        </div>
+      </section>
+    </div>
+    <a class="messages-back" id="messagesBack" href="#inboxTitle" hidden>Volver a conversaciones</a>
+  </main>
+  <script defer src="/js/api.js"></script>
+  <script defer src="/js/ui.js"></script>
+  <script defer src="/js/mensajes.js?v=20261214_bubbles"></script>
+</body>
+</html>

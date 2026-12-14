@@ -9,6 +9,7 @@ const migrationsDir = path.join(__dirname, "..", "migrations");
 export async function runMigrations() {
   const client = await pool.connect();
   try {
+    await client.query("SELECT pg_advisory_lock(191814, 32)");
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         name TEXT PRIMARY KEY,
@@ -63,7 +64,11 @@ export async function runMigrations() {
       }
     }
   } finally {
-    client.release();
+    try {
+      await client.query("SELECT pg_advisory_unlock(191814, 32)");
+    } finally {
+      client.release();
+    }
   }
 
   console.log("Migraciones completas.");

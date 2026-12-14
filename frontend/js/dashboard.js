@@ -419,7 +419,7 @@ function renderVisibilityToggle(graduate) {
   const moderationAlertBox = document.getElementById("moderationAlertBox");
   if (moderationAlertBox) {
     moderationAlertBox.innerHTML = "";
-    if (graduate.moderationStatus === "observed" && graduate.moderationObservations) {
+    if (graduate.moderationStatus !== "approved" && graduate.moderationObservations) {
       moderationAlertBox.appendChild(
         el("div", { class: "alert alert-warning", style: "margin-bottom: 20px; border-left: 4px solid #f59e0b;" }, [
           el("strong", { text: "Observaciones del Administrador: " }),
@@ -488,7 +488,7 @@ function renderVisibilityToggle(graduate) {
         graduate.visibility = updated.visibility;
         graduate.moderationStatus = "draft";
         renderVisibilityToggle(graduate);
-        showToast("Ficha ocultada del directorio público.", "info");
+        showToast("Ficha oculta y participación en Comunidad suspendida hasta aprobar la ficha.", "info");
       } catch (err) {
         showAlert(document.getElementById("generalAlert"), err.message || "Error al cambiar visibilidad.");
       } finally {
@@ -1632,12 +1632,33 @@ document.addEventListener("DOMContentLoaded", async () => {
   const confirmSavePrivateBtn = document.getElementById("confirmSavePrivateBtn");
 
   const closeSaveModal = () => {
-    if (saveOptionsModal) saveOptionsModal.hidden = true;
+    if (!saveOptionsModal || saveOptionsModal.hidden) return;
+    saveOptionsModal.hidden = true;
+    saveAllSectionsBtn?.focus();
   };
 
   if (saveAllSectionsBtn && saveOptionsModal) {
     saveAllSectionsBtn.addEventListener("click", () => {
       saveOptionsModal.hidden = false;
+      confirmSavePrivateBtn?.focus();
+    });
+    saveOptionsModal.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeSaveModal();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const controls = [...saveOptionsModal.querySelectorAll("button:not([disabled])")];
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
     });
     closeSaveOptionsModalBtn?.addEventListener("click", closeSaveModal);
     cancelSaveOptionsBtn?.addEventListener("click", closeSaveModal);
@@ -1677,7 +1698,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       const socialRows = [...socialList.children].map((row) => row._getData && row._getData()).filter(Boolean);
 
-      await api.profile.update({
+      const profileChanges = {
         firstName: firstNameVal,
         lastName: lastNameVal,
         graduationYear: Number(document.getElementById("graduationYear").value) || undefined,
@@ -1690,13 +1711,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         professionalLinks: socialRows,
         technologyIds: [...selectedTechnologies],
         softSkillIds: [...selectedSoftSkills],
-      });
-
-      // 2. Habilidades
-      await Promise.all([
-        api.profile.setTechnologies([...selectedTechnologies]),
-        api.profile.setSoftSkills([...selectedSoftSkills]),
-      ]);
+      };
 
       // 3. Idiomas
       if (languagesList) {
@@ -1709,7 +1724,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
           uniqueLangs.add(item.languageId);
         }
-        await api.profile.setLanguages(langRows);
+        profileChanges.languages = langRows;
       }
 
       // 4. Experiencias
@@ -1745,7 +1760,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       }
       const experiencesToSave = nonEmptyExpRows.map(({ data: { _incompleteDate, ...rest } }) => rest);
-      await api.profile.setExperiences(experiencesToSave);
+      profileChanges.experiences = experiencesToSave;
 
       // 5. Proyectos
       const projectRows = [...projectsList.children].map((row) => row._getData && row._getData()).filter(Boolean);
@@ -1755,7 +1770,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           throw new Error(`Campo con error: Proyectos #${i + 1} (Título): El título del proyecto es obligatorio.`);
         }
       }
-      await api.profile.setProjects(projectRows);
+      profileChanges.projects = projectRows;
 
       // 6. Certificados
       const certRows = [...certificatesList.children].map((row) => row._getData && row._getData()).filter(Boolean);
@@ -1768,13 +1783,25 @@ document.addEventListener("DOMContentLoaded", async () => {
           throw new Error(`Campo con error: Formación académica #${i + 1} (Título): Cada certificado de Formación Académica debe tener un título o nombre.`);
         }
       }
-      await api.profile.setCertificates(nonEmptyCertRows);
+      profileChanges.certificates = nonEmptyCertRows;
+      const updated = await api.profile.update(profileChanges);
+      Object.assign(graduate, updated);
+      renderVisibilityToggle(graduate);
 
       markAllStepsSaved();
 
       // 7. Si eligió solicitar revisión para publicar, disparar requestPublish()
       if (requestReview) {
-        const res = await api.profile.requestPublish();
+        let res;
+        try {
+          res = await api.profile.requestPublish();
+        } catch {
+          const message = "La ficha se guardó como privada. No se pudo solicitar revisión. Vuelve a solicitarla desde el estado de la ficha.";
+          showAlert(generalAlert, message, "error");
+          showToast(message, "error");
+          document.getElementById("visibilityBox")?.querySelector("button")?.focus();
+          return;
+        }
         graduate.visibility = "private";
         graduate.moderationStatus = "pending_review";
         renderVisibilityToggle(graduate);

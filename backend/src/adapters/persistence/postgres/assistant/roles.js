@@ -17,8 +17,10 @@ export function corpusRole(kind, scope) {
   return "ai_" + kind + "_" + scope;
 }
 
-export function assistantPool({ host, port = 5432, user, password, max = 2, readOnly = false }) {
-  if (!["localhost", "127.0.0.1", "::1", labHost].includes(host) ||
+export function assistantPool({ host, port = 5432, user, password, max = 2, readOnly = false, portal = false }) {
+  const validHost = ["localhost", "127.0.0.1", "::1", labHost].includes(host) ||
+    (portal && typeof host === "string" && /^[a-z0-9.-]+$/i.test(host));
+  if (!validHost ||
       !Number.isInteger(port) || port < 1 || port > 65535 || !password) {
     throw new Error("Configuración local de PostgreSQL incompleta.");
   }

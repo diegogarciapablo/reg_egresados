@@ -20,12 +20,6 @@ export class CertificateBatchWorker {
   }
 
   async start() {
-    try {
-      await this.repo.recoverStaleJobs();
-    } catch (err) {
-      // Table may not exist yet before migration 017 runs; retry lazily on tick.
-      if (err?.code !== "42P01") console.error("CertificateBatchWorker recover error:", err.message);
-    }
     this.schedule(500);
   }
 
@@ -54,7 +48,8 @@ export class CertificateBatchWorker {
       while (!this.stopped) {
         let jobs;
         try {
-          jobs = await this.repo.claimNextJobs(6);
+          await this.repo.recoverStaleJobs();
+          jobs = await this.repo.claimNextJobs(1);
         } catch (err) {
           if (err?.code === "42P01") break; // Migration 017 not applied yet
           throw err;
@@ -63,6 +58,12 @@ export class CertificateBatchWorker {
 
         for (const job of jobs) {
           if (this.stopped) break;
+          const heartbeat = setInterval(() => {
+            this.repo.renewBatchJobLease(job).catch(error => {
+              console.error("CertificateBatchWorker lease renewal error:", error.message);
+            });
+          }, 30000);
+          heartbeat.unref();
           try {
             let ctx = contextCache.get(job.batchId);
             if (!ctx) {
@@ -83,6 +84,7 @@ export class CertificateBatchWorker {
               folio,
               verificationCode,
               watermark: ctx.batch.isDemo,
+              official: !ctx.batch.isDemo,
             });
             await this.repo.completeBatchJob(job, {
               pdf,
@@ -93,6 +95,8 @@ export class CertificateBatchWorker {
             });
           } catch (err) {
             await this.repo.failBatchJob(job, err?.message || "Error al generar certificado");
+          } finally {
+            clearInterval(heartbeat);
           }
           // Yield to event loop so HTTP stays responsive during 500/1000-row batches
           await new Promise((r) => setImmediate(r));

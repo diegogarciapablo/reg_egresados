@@ -19,7 +19,7 @@ const sessionSecret = required("SESSION_SECRET");
 
 if (
   nodeEnv === "production" &&
-  (sessionSecret.length < 32 || sessionSecret === "cambia-este-valor-por-uno-largo-y-aleatorio")
+  (sessionSecret.length < 32 || /^(?:cambia|reemplaza)/i.test(sessionSecret))
 ) {
   throw new Error("En produccion SESSION_SECRET debe tener al menos 32 caracteres aleatorios.");
 }
@@ -28,9 +28,10 @@ export const env = {
   port: Number(required("PORT", "3000")),
   nodeEnv,
   sessionSecret,
+  trustProxy: process.env.TRUST_PROXY === "true",
   cookieSecure: process.env.COOKIE_SECURE === "true",
   corsOrigin: process.env.CORS_ORIGIN || false,
-  frontendUrl: process.env.FRONTEND_URL || "http://localhost:8080",
+  frontendUrl: process.env.FRONTEND_URL || "http://localhost:8084",
   smtp: {
     host: process.env.SMTP_HOST || "",
     port: Number(process.env.SMTP_PORT || 587),

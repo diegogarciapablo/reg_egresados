@@ -4,7 +4,7 @@ Este banco contiene 132 casos sintéticos. La regresión ejecuta sus expectativa
 
 ## Fase 30
 
-Con 30B, los casos `EV-GRA-024` y `EV-ADM-036` citan los pasos de ambas guías del recorrido sin cambiar el corpus ni los contratos del banco. La corrida de la imagen exacta en PostgreSQL sintético dio por modo 132/132 estados, 111/132 intenciones, 111/111 requisitos de fuentes, 4/4 afirmaciones anotadas, 9/9 abstenciones y 8/8 casos reservados. El motor habitual conserva el simulador. Las pruebas de inferencia local usan un adaptador controlado. [Informe funcional](../../../documentacion/RED_ALUMNI_AI_2_0_EVALUACION_FUNCIONAL.md#fase-30--entrega-y-demostración)
+Con 30B, los casos `EV-GRA-024` y `EV-ADM-036` citan los pasos de ambas guías del recorrido sin cambiar el corpus ni los contratos del banco. La corrida de la imagen exacta en PostgreSQL sintético dio por modo 132/132 estados, 111/132 intenciones, 111/111 requisitos de fuentes, 4/4 afirmaciones anotadas, 9/9 abstenciones y 8/8 casos reservados. El motor habitual conserva el simulador. Las pruebas de inferencia local usan un adaptador controlado. [Informe funcional](../../../documentacion/historicos/RED_ALUMNI_AI_2_0_EVALUACION_FUNCIONAL.md#fase-30--entrega-y-demostración)
 
 | Ámbito desde el que se hace la pregunta | Casos |
 | --- | ---: |
@@ -86,7 +86,7 @@ La comprobación de la candidata sin red y la repetición en 8093 validaron los 
 
 ### Distribución inmutable de Farol en 28A.5.2
 
-La modalidad de distribución ejecuta Farol desde `/opt/farol`, con backend, frontend, corpus, skills, migraciones y lockfile dentro de la imagen. El contexto se genera por lista de inclusión. Excluye `.env`, datos y medios operativos, credenciales de fixtures y material del desarrollo. La receta copia las dependencias y las rutas del sistema necesarias de la base local verificada, sin heredar su aplicación ni su configuración. El verificador coteja el inventario de archivos, sus SHA-256, las 207 entradas de producción con el lockfile y las versiones de Node y MCP. El proceso escribe la huella del manifiesto al arrancar y el gateway la publica en `X-Farol-Release-SHA256`. La huella de publicación de skills conserva su contrato anterior. [Receta de construcción](../../../Dockerfile.farol) · [Preparación y verificación](../../../backend/scripts/farolRelease.js)
+La modalidad de distribución ejecuta Farol desde `/opt/farol`, con backend, frontend, corpus, skills, migraciones y lockfile dentro de la imagen. El contexto se genera por lista de inclusión. Excluye `.env`, datos y medios operativos, credenciales de fixtures y material del desarrollo. La receta copia las dependencias y las rutas del sistema necesarias de la base local verificada, sin heredar su aplicación ni su configuración. El verificador coteja el inventario de archivos, sus SHA-256, las 207 entradas de producción con el lockfile y las versiones de Node y MCP. El proceso escribe la huella del manifiesto al arrancar y el gateway la publica en `X-Farol-Release-SHA256`. La huella de publicación de skills conserva su contrato anterior. [Receta de construcción](../../../docker/Dockerfile.farol) · [Preparación y verificación](../../../backend/scripts/farolRelease.js)
 
 1. Identifica la imagen base por SHA-256 completo y comprueba que su etiqueta local resuelve a ese mismo valor. Si el lockfile cambia, prepara y valida una base con el árbol exacto mediante el procedimiento autorizado de 26D. Conserva el identificador, la arquitectura y la plataforma de esa base.
 2. Para una versión con voz, toma una copia versionada de `voice` y `tts` fuera de los montajes de desarrollo. Genera el manifiesto desde Linux con `node backend/scripts/farolRelease.js resources <raíz-de-recursos>`. La raíz contiene solo los directorios de la versión. Conserva el manifiesto junto con esa copia y monta ambos directorios en solo lectura. El verificador comprueba también los enlaces internos. Los recursos reales de voz permanecen externos a la imagen y requieren revisar sus licencias antes de redistribuirlos. La generación de texto habitual sigue en el simulador.
@@ -111,7 +111,7 @@ El aborto cooperativo pide al adaptador que termine y descarta su eventual resul
 
 ### Consolidación operativa en 28A.7
 
-Las imágenes inmutables de 28A.7 se construyeron sin red a partir de la base local de 26D y se ejecutaron contra las bases de laboratorio en contenedores de ensayo sin puertos publicados. El manifiesto de cada imagen fija backend, frontend, corpus, configuración de arranque, lockfile y referencias de voz. Los secretos se suministraron como configuración externa. Se verificó la exclusión de `.env`, credenciales de fixtures, medios de aplicación, datos y artefactos de desarrollo de los contextos. [Receta](../../../Dockerfile.farol) · [Verificador de despliegue](../../../backend/scripts/farolRelease.js)
+Las imágenes inmutables de 28A.7 se construyeron sin red a partir de la base local de 26D y se ejecutaron contra las bases de laboratorio en contenedores de ensayo sin puertos publicados. El manifiesto de cada imagen fija backend, frontend, corpus, configuración de arranque, lockfile y referencias de voz. Los secretos se suministraron como configuración externa. Se verificó la exclusión de `.env`, credenciales de fixtures, medios de aplicación, datos y artefactos de desarrollo de los contextos. [Receta](../../../docker/Dockerfile.farol) · [Verificador de despliegue](../../../backend/scripts/farolRelease.js)
 
 | Versión | ID de imagen | SHA-256 del manifiesto |
 | --- | --- | --- |
@@ -195,7 +195,7 @@ La corrida final de la batería focalizada registró **151 pruebas aprobadas, ce
 
 El contexto acumulado y el enviado al proveedor coincidieron con la línea base de esta fase. El pico RSS del proceso que ejecutó ambos modos fue de 96,5 MiB. La línea base carece de una medición comparable de RSS. Las cifras de latencia corresponden a una corrida por versión. Se registraron 1.990 tokens de entrada estimados en el simulador y cero solicitudes externas. Se reutilizaron las dependencias instaladas y los límites del contenedor.
 
-La regresión documental usa `evaluate-phase3.mjs --solo-lectura --decisiones` con `labEnvironment()`. Para las pruebas focalizadas se usó `node --test --test-concurrency=1` dentro del contenedor 8093 con `ASSISTANT_MODE=off` en ese proceso, para omitir los casos condicionales con escritura en PostgreSQL. Chromium se reserva para cambios de interfaz. [Continuidad operativa](../../../documentacion/RED_ALUMNI_AI_CONTINUIDAD.md#punto-de-continuidad-25a-y-25b--10-de-diciembre-de-2026)
+La regresión documental usa `evaluate-phase3.mjs --solo-lectura --decisiones` con `labEnvironment()`. Para las pruebas focalizadas se usó `node --test --test-concurrency=1` dentro del contenedor 8093 con `ASSISTANT_MODE=off` en ese proceso, para omitir los casos condicionales con escritura en PostgreSQL. Chromium se reserva para cambios de interfaz. [Continuidad operativa](../../../documentacion/historicos/RED_ALUMNI_AI_CONTINUIDAD.md#punto-de-continuidad-25a-y-25b--10-de-diciembre-de-2026)
 
 ## Decisiones multinivel 24A
 

@@ -93,7 +93,7 @@ export async function stageRelease({ source = appRoot, target, version, baseImag
       assistant: files.filter(file => file.startsWith("backend/migrations/assistant/")).map(file => migrationName(file).slice(0, -4)) },
     resources: Object.fromEntries(Object.entries(resources).sort(([a], [b]) => a < b ? -1 : 1)) };
   await writeFile(path.join(target, "app/release.json"), encode(manifest));
-  await writeFile(path.join(target, "Dockerfile"), await readFile(await regularFile(source, "Dockerfile.farol")));
+  await writeFile(path.join(target, "Dockerfile"), await readFile(await regularFile(source, "docker/Dockerfile.farol")));
   return manifest;
 }
 

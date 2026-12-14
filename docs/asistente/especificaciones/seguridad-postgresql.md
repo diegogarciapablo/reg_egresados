@@ -36,4 +36,4 @@ Express resuelve primero la sesión activa con el middleware existente. El route
 | Proveedor o almacenamiento indisponible | Degradación local en el ámbito permitido. Gestión se cierra si no se puede comprobar la autorización. |
 | Reinicios, roles previos, migraciones 001–019 y actividad simultánea de emisión | El historial se conserva, los flujos siguen operativos y el rendimiento queda dentro del umbral acordado en Fase 0. |
 
-[Composición de Express](../../../backend/src/app.js) · [Middleware de sesión y rol](../../../backend/src/adapters/http/middleware/auth.js) · [Pool actual](../../../backend/src/config/database.js) · [Migrador actual](../../../backend/scripts/migrate.js) · [Informe de Fase 0](../../../documentacion/RED_ALUMNI_AI_FASE_0.md)
+[Composición de Express](../../../backend/src/app.js) · [Middleware de sesión y rol](../../../backend/src/adapters/http/middleware/auth.js) · [Pool actual](../../../backend/src/config/database.js) · [Migrador actual](../../../backend/scripts/migrate.js) · [Informe de Fase 0](../../../documentacion/historicos/RED_ALUMNI_AI_FASE_0.md)

@@ -22,7 +22,7 @@ El proyecto está diseñado bajo una arquitectura limpia y desacoplada (Clean Ar
 │  ┌───────────────────────────┐      ┌───────────────────────────────┐  │
 │  │     egresados2-frontend   │      │      egresados2-backend       │  │
 │  │   Nginx Alpine (Webserver)│◄────►│   Node.js 20+ Express (API)   │  │
-│  │   Puerto expuesto: 8084   │      │   Puerto interno: 3004        │  │
+│  │   Loopback: 8084          │      │   Puerto interno: 3000        │  │
 │  └───────────────────────────┘      └──────────────┬────────────────┘  │
 │                                                    │                   │
 │                                                    ▼                   │
@@ -62,7 +62,7 @@ El proyecto está diseñado bajo una arquitectura limpia y desacoplada (Clean Ar
   * Grillas centradas de **3 columnas** (`max-width: 1140px`, 9 tarjetas por página) en `/directorio` y `/posgrados`, adaptables a 2 columnas en tablet (`≤940px`) y 1 columna en móvil (`≤600px`).
 * **Asistentes Multipaso (`frontend/js/wizard-stepper.js`):** Componente reutilizable para formularios guiados por etapas en Registro, Mi Ficha Profesional, Cartas de Presentación, Buzón de Comunidad y modales administrativos.
 * **Portada Cinematográfica y Banner Studio (`frontend/banner-studio/`):**
-  * Carrusel público responsivo con 6 banners institucionales (18 variantes WebP para desktop, tablet y móvil).
+  * Carrusel público responsivo con los banners institucionales activos, incluido el acceso a Certificados digitales.
   * Editor visual embebido en Gestión Admin (`/admin.html?entity=banners`) con capas gráficas/estructurales, encuadre por dispositivo, vista previa aislada, biblioteca multimedia y conversor de imágenes asistido por WebAssembly (`vendor/vtracer/`).
 * **Generación de Documentos:** Motor de exportación de Currículum Vitae ejecutivo de 2 columnas a PDF/impresión (`cv-exporter.js`).
 
@@ -116,44 +116,21 @@ flowchart TB
 
 ---
 
-## 2. Estructura del Proyecto, Rutas Limpias y Seguridad
+## 2. Estructura del proyecto, rutas y seguridad
 
-### 2.1. Árbol de Directorios del Repositorio
+### 2.1. Directorios
+
+```text
+backend/               Dominio, casos de uso, adaptadores, scripts y migraciones SQL
+backend/multimedia/    Archivos persistentes fuera de Git
+frontend/              Páginas, CSS, JS, recursos, Banner Studio y Certificate Studio
+docker/                Dockerfile del backend, frontend y Farol, Compose local y del VPS
+docs/asistente/        Corpus que carga Farol y contratos editoriales
+documentacion/         Documentación vigente e índice de históricos
+pruebas_desarrollo/    Pruebas de módulos, laboratorio y herramientas de auditoría
 ```
-registro-egresados2/
-├── backend/
-│   ├── migrations/                # 15 migraciones SQL secuenciales (001_... a 015_banner_studio.sql)
-│   ├── multimedia/                # Volumen persistente: photos/, certificates/, posgrados/, banners/
-│   ├── scripts/                   # migrate.js, start.js y scripts seed opcionales de desarrollo
-│   └── src/                       # Arquitectura Hexagonal (adapters, application, config, domain, shared)
-├── frontend/
-│   ├── assets/                    # Escudo oficial UAJMS y logotipo de Ingeniería Informática
-│   ├── banner-studio/             # Módulo de portada cinematográfica, editor visual, assets WebP y vtracer WASM
-│   ├── css/
-│   │   ├── styles.css             # Sistema de diseño institucional UAJMS, topbar, grillas y wizards
-│   │   ├── cartas.css             # Estilos del editor y visor de cartas de presentación
-│   │   └── comunidad.css          # Estilos del módulo Comunidad Alumni & Voz del Egresado
-│   ├── js/                        # Módulos ES/Vanilla (api, ui, wizard-stepper, directory, dashboard, posgrados, comunidad, admin, etc.)
-│   ├── portada.html               # Página principal (/) con navbar compartido y carrusel de banners
-│   ├── index.html                 # Directorio público de graduados (/directorio)
-│   ├── perfil.html                # Ficha pública individual (/perfil/:slug)
-│   ├── dashboard.html             # Mi Ficha Profesional multipaso (/fichapersonal)
-│   ├── posgrados.html             # Catálogo de posgrados (/posgrados)
-│   ├── posgrado-detalle.html      # Detalle de programa (/posgrados/:slug)
-│   ├── comunidad.html             # Comunidad Alumni, propuestas, foro técnico y radiografía (/comunidad)
-│   ├── cartas.html                # Cartas de presentación
-│   ├── admin.html                 # Panel de Gestión + Banner Studio embebido
-│   ├── login.html / registro.html / recuperar-password.html / restablecer-password.html / verificar-correo.html
-│   ├── nginx.conf                 # Rutas limpias, proxy /api/ y CSP aislada para Banner Studio
-│   └── Dockerfile                 # Imagen Docker Nginx Alpine
-├── documentacion/                 # Documentación oficial única del proyecto
-├── pruebas_desarrollo/            # Suites de auditoría SAST y pruebas unitarias de Banner Studio
-├── Dockerfile                     # Imagen Docker del backend Node.js
-├── docker-compose.yml             # Orquestación local (PostgreSQL 16 + pgAdmin + Backend + Frontend)
-├── docker-compose.vps.yml         # Orquestación producción VPS (límites de memoria y red aislada)
-├── package.json                   # Scripts operativos y dependencias
-└── README.md                      # Guía rápida de instalación y despliegue
-```
+
+El backend usa módulos, fuentes y logos de Certificate Studio que se empaquetan desde `frontend/`. El manifiesto de Farol incluye el corpus y registra la huella de sus archivos.
 
 ### 2.2. Rutas Limpias Configuradas en Nginx (`frontend/nginx.conf`) y Express (`backend/src/app.js`)
 | Ruta Pública | Vista Servida | Descripción |
@@ -170,89 +147,72 @@ registro-egresados2/
 ### 2.3. Reglas de No Ruptura y Aislamiento
 1. **Puntos de entrada HTML en raíz de `frontend/`:** Los correos enviados por el backend enlazan a `/verificar-correo.html?token=...` y `/restablecer-password.html?token=...`; no deben moverse de carpeta.
 2. **CSP aislada para Banner Studio:** Únicamente `/banner-studio/studio.html`, `/banner-studio/preview.html` y `/portada.html` habilitan `worker-src 'self' blob:` y `'wasm-unsafe-eval'` para el conversor `vtracer`, sin relajar la CSP global.
-3. **Semillas aisladas de producción:** Las migraciones (`001`–`015`) contienen únicamente esquema DDL, catálogos base (`002`, `008`, `012`) y los 6 banners institucionales empaquetados (`015`). Ningún script `seed*.js` de datos de prueba comunitarios se ejecuta automáticamente en `npm run migrate` ni en `npm start`.
+3. **Migraciones y datos de prueba.** Las migraciones `001`–`022` crean el esquema, los catálogos y los diseños iniciales de Banner Studio y Certificate Studio. `npm run migrate` no ejecuta los scripts de datos ficticios.
+4. **Sesiones y publicación.** El portal valida la sesión en PostgreSQL y renueva el vencimiento tras cada solicitud autenticada. Solo la acción de moderación administrativa hace público un perfil. La participación de Comunidad sigue el estado de aprobación de la ficha.
 
----
+## 3. Configuración y despliegue
 
-## 3. Variables de Entorno (`.env`)
+Ejecuta los comandos desde la raíz del repositorio. Compose conserva el nombre del proyecto y los montajes existentes. El backend accede a PostgreSQL por la red interna. El navegador usa `/api` desde el mismo origen.
 
-```ini
-NODE_ENV=production
-PORT=3000
+### Equipo local
 
-# Puertos expuestos en el servidor host
-FRONTEND_PORT=8084
-BACKEND_PORT=3004
+Copia [el entorno de ejemplo](../.env.example) a `.env` al crear una instalación. Conserva las variables locales existentes. Los puertos predeterminados son `8084` para el portal, `3004` para la API directa, `5435` para PostgreSQL y `5054` para pgAdmin. Los tres últimos se enlazan a loopback de forma predeterminada. Si cambias el puerto del portal, alinea `FRONTEND_PORT`, `FRONTEND_URL` y `CORS_ORIGIN` en `.env`.
 
-# Base de datos interna (PostgreSQL)
-DB_HOST=egresados2-db
-DB_PORT=5432
-DB_USER=egresados_user
-DB_PASSWORD=TuPasswordSeguro_2026!
-DB_NAME=egresados_db
-
-# Seguridad y dominios
-SESSION_SECRET=genera-un-hash-largo-aleatorio-de-64-caracteres
-FRONTEND_URL=https://alumniinformaticayacuiba.duckdns.org
-CORS_ORIGIN=https://alumniinformaticayacuiba.duckdns.org
-COOKIE_SECURE=false
-
-# Servicio de correo electrónico (SMTP)
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=465
-SMTP_SECURE=true
-SMTP_USER=tucorreo@gmail.com
-SMTP_PASS=tuclaveapp16letras
-SMTP_FROM="Alumni Informática Yacuiba <tucorreo@gmail.com>"
-```
-
----
-
-## 4. Guía de Despliegue Local y en Servidor VPS
-
-### 4.1. Equipo Local (`docker-compose.yml`)
 ```bash
-docker compose up -d --wait db
-docker compose build backend frontend
-docker compose run --rm --no-deps backend sh -ec 'mkdir -p backend/multimedia/banners && test -w backend/multimedia/banners'
-docker compose run --rm --no-deps backend npm run migrate
-docker compose up -d
+docker compose --env-file .env -f docker/docker-compose.yml up -d --wait db
+docker compose --env-file .env -f docker/docker-compose.yml build backend frontend
+docker compose --env-file .env -f docker/docker-compose.yml run --rm --no-deps backend npm run migrate
+docker compose --env-file .env -f docker/docker-compose.yml up -d
 ```
 
-### 4.2. Servidor VPS (`docker-compose.vps.yml`)
+El backend puede ejecutarse directamente con `npm ci`, `npm run migrate` y `npm run dev` si los datos de conexión apuntan a una instancia accesible de PostgreSQL. Node usa `PORT` como puerto HTTP y la URL de la página debe coincidir con `FRONTEND_URL`.
+
+### Servidor VPS
+
+Parte de [el ejemplo del VPS](../.env.vps.example). Configura `DB_PASSWORD`, un `SESSION_SECRET` aleatorio, `FRONTEND_URL` con el dominio HTTPS y `CERTIFICATE_VERIFICATION_URL` con la URL pública de verificación. El proxy HTTPS del host reenvía el tráfico al Nginx de Compose en loopback y establece `X-Forwarded-Proto: https`. Las cookies del VPS usan `Secure`.
+
+Antes de actualizar un entorno existente, guarda una copia de la base y `backend/multimedia`. Prepara el directorio `backend/multimedia/banners` con permisos de escritura para el usuario del backend. El Compose de VPS conserva el volumen de PostgreSQL y el montaje de multimedia.
+
 ```bash
-# 1. Actualizar código desde main
-cd /opt/proyecto/reg_egresados
-git fetch --all --prune
-git pull origin main
-
-# 2. Asegurar BD lista y compilar imágenes
-sudo docker compose -f docker-compose.vps.yml up -d --wait egresados2-db
-sudo docker compose -f docker-compose.vps.yml build egresados2-backend egresados2-frontend
-
-# 3. Verificar permisos de escritura en multimedia de Banner Studio y aplicar migraciones pendientes (hasta 015)
-sudo docker compose -f docker-compose.vps.yml run --rm --no-deps egresados2-backend sh -ec 'mkdir -p backend/multimedia/banners && test -w backend/multimedia/banners'
-sudo docker compose -f docker-compose.vps.yml run --rm --no-deps egresados2-backend npm run migrate
-
-# 4. Recrear/reiniciar servicios
-sudo docker compose -f docker-compose.vps.yml up -d --force-recreate egresados2-backend egresados2-frontend
+docker compose --env-file .env -f docker/docker-compose.vps.yml up -d --wait egresados2-db
+docker compose --env-file .env -f docker/docker-compose.vps.yml build egresados2-backend egresados2-frontend
+docker compose --env-file .env -f docker/docker-compose.vps.yml run --rm --no-deps egresados2-backend npm run migrate
+docker compose --env-file .env -f docker/docker-compose.vps.yml up -d egresados2-backend egresados2-frontend
 ```
 
-### 4.3. Diagnóstico y Pruebas Automatizadas
+La difusión de posgrados sigue creando avisos internos cuando SMTP no está configurado. Para enviar correos, configura las variables `SMTP_*` y verifica que la salida esté disponible. Certificate Studio requiere `CERTIFICATE_VERIFICATION_URL` en producción al encolar una emisión.
+
+### Farol en el portal principal
+
+Con `FAROL_ENABLED=true`, el portal sirve el widget, Assistant Studio y MCP desde su mismo origen. Comparte la cookie y el registro `portal_sessions`. PostgreSQL conserva la base del portal y una base lógica separada `red_alumni_ai_lab` para corpus, Studio y acciones. Los roles de Farol acceden solo a sus propios esquemas y vistas. El dictado queda fuera del portal y la lectura en voz alta usa una voz local en español del navegador. El chat habitual del portal utiliza orientación documental local. La simulación se usa en la evaluación de Assistant Studio. El widget envía un identificador de pantalla o de paso al endpoint relativo `/api/asistente/contexto`. El backend cruza ese identificador con el rol de la sesión vigente, valida los destinos y mantiene el ámbito del corpus separado de los accesos que puede sugerir. Los formularios envían a Farol el identificador de la sección, sin sus valores. El historial visible no se reutiliza como tarea al cambiar de pantalla.
+
+Configura `FAROL_SECRET` con un valor aleatorio de al menos 32 caracteres y mantenlo estable. Define `FAROL_STUDIO_ADMIN` con el UUID de la cuenta administradora responsable. Al guardar una revisión válida, Assistant Studio la publica en su ámbito y registra el responsable. El equipo operador ejecuta la preparación con rol administrador de PostgreSQL y las variables del entorno del portal, después de las migraciones base y antes del arranque con Farol habilitado:
+
 ```bash
-# Estado y logs en VPS
-sudo docker compose -f docker-compose.vps.yml ps
-sudo docker compose -f docker-compose.vps.yml logs -f --tail=100 egresados2-backend
-sudo docker compose -f docker-compose.vps.yml logs -f --tail=50 egresados2-frontend
-
-# Pruebas unitarias de contratos y validación raster de Banner Studio
-node --test pruebas_desarrollo/banner-studio/validation.test.mjs
-
-# Suite de auditoría SAST y cabeceras
-npm run audit:all
+docker compose --env-file .env -f docker/docker-compose.yml run --rm --no-deps backend npm run farol:setup
 ```
 
----
+En el VPS, despliega la misma revisión integrada del frontend, backend y corpus, y conserva el origen HTTPS del portal. El servicio `egresados2-backend` lee las variables Farol de `.env` mediante Compose. Nginx del portal ya reenvía `/api/asistente/` al backend y las páginas conservan sus rutas limpias.
+
+En una instalación nueva con Farol, tras aplicar las migraciones base y con PostgreSQL disponible, ejecuta la misma preparación con el Compose del servidor:
+
+```bash
+docker compose --env-file .env -f docker/docker-compose.vps.yml run --rm --no-deps egresados2-backend npm run farol:setup
+```
+
+La preparación conserva las ediciones de Studio. La búsqueda del portal utiliza las guías publicadas. Las guías base pendientes requieren revisión editorial antes de aparecer como fuentes. Si actualizas una instalación de Farol existente, conserva el volumen de PostgreSQL y el valor de `FAROL_SECRET`.
+
+Para trasladar la biblioteca revisa los respaldos y prepara un manifiesto JSON con `version: 1` y `records`. Cada entrada tiene `scope`, `kind`, `id`, `revision`, `payload`, `state` y `active`. Incluye solo las revisiones editoriales útiles y sus recursos requeridos. El corpus y recursos versionados se instalan con el código. En el contenedor monta el manifiesto revisado en solo lectura y ejecuta `npm run farol:import -- --manifest /ruta/manifest.json --author UUID_ADMIN --dry-run`. Si el manifiesto tiene un revisor histórico verificable en el portal, registra su UUID distinto con `--reviewer`. Repite sin `--dry-run` tras verificar el informe. La importación es transaccional, mantiene los estados y rechaza revisiones incompatibles. Los paquetes de Skill se verifican en el destino antes de publicar.
+
+Antes de retirar un entorno anterior, verifica en la instancia integrada los flujos de roles, sesiones y archivos, y conserva respaldo de los datos y configuración. Retira los contenedores antiguos con sus nombres exactos después de comprobar que el portal funciona sin ellos. Las pruebas sintéticas conservan sus fixtures y dependencias en entornos de prueba.
+
+### Comprobación y mantenimiento
+
+- Usa `docker compose --env-file .env -f docker/docker-compose.yml config --quiet` para validar Compose local. Usa el archivo del VPS desde su entorno para validar la segunda configuración.
+- Abre el portal y comprueba `GET /api/health`. El estado `200` comprueba que la API alcanza PostgreSQL y encuentra las migraciones requeridas. `503` indica que la instancia todavía no está lista.
+- Ejecuta `npm test` para Banner Studio y Certificate Studio. Consulta [las herramientas de auditoría](../pruebas_desarrollo/README.md) y [el procedimiento del laboratorio Farol](../docs/asistente/evaluacion/README.md) para comprobaciones específicas.
+- Comprueba la portada y `GET /api/asistente/contexto?pantalla=publico%3Aportada` en el origen del portal. Verifica que cambiar de Directorio a un programa de Posgrados cambie la orientación, que los pasos de un formulario tengan su resumen y que Gestión y Assistant Studio respeten los permisos de la sesión. La [cronología de continuidad](historicos/RED_ALUMNI_AI_CONTINUIDAD.md) documenta versiones y ensayos anteriores.
+- Los borradores del manual generado se crean con `node backend/scripts/generate_manuals.js` y se guardan por defecto en `.assistant-lab/manuales-generados/`. Las copias de referencia anteriores están en el [índice histórico](historicos/README.md).
 
 ## 5. Estrategia SEO, URLs Amigables y Control de Caché
 * **Slugs de Perfil (`/perfil/:slug`) y Posgrados (`/posgrados/:slug`):** URLs semánticas con compatibilidad hacia atrás por `registration_code` o `id` UUID y prevención automática de colisiones de slug al registrar homónimos.

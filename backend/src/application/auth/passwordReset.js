@@ -3,17 +3,17 @@ import bcrypt from "bcrypt";
 import { AppError } from "../../shared/errors/AppError.js";
 import { env } from "../../config/env.js";
 
+const resetRequested = {
+  success: true,
+  message: "Si el correo electrónico se encuentra registrado, recibirás un enlace para restablecer tu contraseña.",
+};
+
 export function makeRequestPasswordReset({ userRepository, graduateRepository, emailService }) {
   return async function requestPasswordReset({ email }) {
     const cleanEmail = String(email || "").trim().toLowerCase();
     const user = await userRepository.findByEmail(cleanEmail);
 
-    if (!user || !user.isActive) {
-      return {
-        success: true,
-        message: "Si el correo electrónico se encuentra registrado, recibirás un enlace para restablecer tu contraseña.",
-      };
-    }
+    if (!user || !user.isActive) return resetRequested;
 
     const graduate = graduateRepository ? await graduateRepository.findByUserId(user.id) : null;
     const recipientName = graduate ? `${graduate.firstName} ${graduate.lastName}` : "Usuario";
@@ -22,7 +22,7 @@ export function makeRequestPasswordReset({ userRepository, graduateRepository, e
     const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
     const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 horas de validez
 
-    await userRepository.createPasswordResetToken(user.id, tokenHash, expiresAt);
+    if (!await userRepository.createPasswordResetToken(user.id, tokenHash, expiresAt)) return resetRequested;
 
     const resetUrl = `${env.frontendUrl}/restablecer-password.html?token=${rawToken}`;
 
@@ -30,12 +30,8 @@ export function makeRequestPasswordReset({ userRepository, graduateRepository, e
       to: user.email,
       name: recipientName,
       resetUrl,
-    });
-
-    return {
-      success: true,
-      message: "Se ha enviado un enlace de recuperación a tu correo electrónico.",
-    };
+    }).catch(() => console.error("No se pudo enviar el correo de recuperación."));
+    return resetRequested;
   };
 }
 
@@ -53,8 +49,9 @@ export function makeResetPassword({ userRepository }) {
     }
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
-    await userRepository.updatePassword(tokenRecord.user_id, passwordHash);
-    await userRepository.deletePasswordResetTokens(tokenRecord.user_id);
+    if (!await userRepository.consumePasswordResetToken(tokenRecord.user_id, tokenHash, passwordHash)) {
+      throw new AppError("El enlace de recuperación no es válido o ya ha expirado.", 400);
+    }
 
     return {
       success: true,

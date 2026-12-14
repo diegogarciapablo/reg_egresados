@@ -26,6 +26,10 @@ export function assertProfileEligibility(graduate, user) {
     throw new ForbiddenError("No se encontró el perfil de egresado asociado a la cuenta.");
   }
 
+  if (graduate.moderationStatus !== "approved") {
+    throw new ForbiddenError("Tu ficha debe estar aprobada para participar en la comunidad.");
+  }
+
   const missing = [];
   if (!graduate.photoUrl) {
     missing.push("foto de perfil");

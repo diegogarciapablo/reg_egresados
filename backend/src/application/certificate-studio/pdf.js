@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import { AppError } from "../../shared/errors/AppError.js";
 import { toPdfImageBuffer } from "./media.js";
 import { FOLIO_FIELD, systemField, VERIFICATION_CODE_FIELD } from "../../../../frontend/certificate-studio/system-fields.js";
+import { issueDesign } from "../../../../frontend/certificate-studio/issue-design.js";
 import { layerBounds } from "../../../../frontend/certificate-studio/layer-geometry.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -232,8 +233,8 @@ async function resolveAssetBuffer(assets, assetId) {
   return toPdfImageBuffer(entry.mimeType, entry.content);
 }
 
-export async function renderCertificate({ template, participant, assets, verificationUrl, folio, verificationCode, watermark = false }) {
-  const page = template.document;
+export async function renderCertificate({ template, participant, assets, verificationUrl, folio, verificationCode, watermark = false, official = false }) {
+  const page = issueDesign(template, { official });
   const width = pt(page.width);
   const height = pt(page.height);
 

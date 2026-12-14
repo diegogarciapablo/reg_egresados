@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { AppError, NotFoundError, ForbiddenError } from "../../../shared/errors/AppError.js";
 import { assertProfileEligibility, checkProfileEligibility } from "../../../application/communityVoice/profileEligibility.js";
 
@@ -6,6 +7,7 @@ export function makeCommunityVoiceController({
   graduateRepository,
   userRepository,
   notificationRepository,
+  emailService,
 }) {
   return {
     // ------------------------------------------
@@ -34,16 +36,12 @@ export function makeCommunityVoiceController({
           throw new AppError("Debes indicar qué aspectos propones mejorar o cambiar.");
         }
 
-        let resolvedEmail = contactEmail || null;
-        let resolvedUserId = req.user ? req.user.id : null;
-
-        if (wantsResponse) {
-          if (!resolvedUserId && !resolvedEmail) {
-            throw new AppError("Para solicitar una respuesta debes iniciar sesión o indicar un correo de contacto válido.");
-          }
-          if (resolvedUserId && !resolvedEmail && req.user.email) {
-            resolvedEmail = req.user.email;
-          }
+        const resolvedUserId = req.user?.id ?? null;
+        const resolvedEmail = wantsResponse && !resolvedUserId && typeof contactEmail === "string"
+          ? contactEmail.trim()
+          : null;
+        if (wantsResponse && !resolvedUserId && !z.string().email().max(254).safeParse(resolvedEmail).success) {
+          throw new AppError("Para solicitar una respuesta debes iniciar sesión o indicar un correo válido.");
         }
 
         const suggestion = await communityVoiceRepository.createSuggestion({
@@ -102,6 +100,31 @@ export function makeCommunityVoiceController({
       }
     },
 
+    async replyToSuggestion(req, res, next) {
+      try {
+        const text = z.string().trim().min(1).max(2000).safeParse(req.body?.message);
+        if (!text.success) throw new AppError("Escribe una respuesta de hasta 2.000 caracteres.");
+        const suggestion = await communityVoiceRepository.getSuggestionById(req.params.id);
+        if (!suggestion) throw new NotFoundError("Sugerencia no encontrada.");
+        if (!suggestion.wants_response) throw new AppError("El autor no solicitó una respuesta.");
+
+        const recipient = suggestion.user_id && await userRepository.findById(suggestion.user_id);
+        const title = "Respuesta a tu sugerencia";
+        if (recipient?.isActive) {
+          await notificationRepository.create({ userId: recipient.id, title, message: text.data, type: "info" });
+        } else if (suggestion.contact_email && emailService.hasSmtp) {
+          await emailService.sendNotificationEmail({
+            to: suggestion.contact_email, name: "Participante", title, message: text.data,
+          });
+        } else {
+          throw new AppError("No se encontró un canal de respuesta disponible.", 409);
+        }
+        res.json({ success: true, message: "Respuesta enviada." });
+      } catch (err) {
+        next(err);
+      }
+    },
+
     async getCareerPulse(req, res, next) {
       try {
         const stats = await communityVoiceRepository.getCareerPulseStats();
@@ -148,29 +171,20 @@ export function makeCommunityVoiceController({
         }
 
         const { id } = req.params;
-        const proposal = await communityVoiceRepository.getProposalById(id);
-        if (!proposal) throw new NotFoundError("Propuesta no encontrada");
-
-        // 1. Validar completitud de perfil (40% y verificado)
         const graduate = await graduateRepository.findByUserId(req.user.id);
         assertProfileEligibility(graduate, req.user);
-
-        // 2. Validar voto semanal
-        const { hasVoted, lastVoteAt } = await communityVoiceRepository.hasUserVotedThisWeek(id, req.user.id);
-        if (hasVoted) {
+        const { votesCount, lastVoteAt } = await communityVoiceRepository.voteProposal(id, req.user.id);
+        if (lastVoteAt) {
           return res.status(400).json({
-            error: "Ya has apoyado esta propuesta esta semana. Podrás votar nuevamente transcurridos 7 días desde tu último voto.",
+            error: "Ya has apoyado esta propuesta esta semana. Podrás votar nuevamente transcurridos 7 días.",
             lastVoteAt,
           });
         }
 
-        // 3. Registrar voto
-        const newVotesCount = await communityVoiceRepository.voteProposal(id, req.user.id);
-
         res.json({
           success: true,
           message: "¡Gracias por apoyar esta iniciativa! Tu voto ha sido contabilizado.",
-          votesCount: newVotesCount,
+          votesCount,
         });
       } catch (err) {
         next(err);

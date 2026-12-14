@@ -4056,3 +4056,64 @@ dialog.cs-modal--media { max-width: min(720px, calc(100% - 2rem)); }
   .cs-overview-table { font-size: 0.77rem; }
   .cs-overview-table .btn { padding-inline: 0.35rem; }
 }
+
+dialog.cs-modal--notice { max-width: min(460px, calc(100% - 2rem)); }
+.cs-modal--notice .cs-modal-body {
+  background: #fff;
+  color: var(--cs-text);
+  display: block;
+}
+.cs-modal--notice p { margin: 0 0 1rem; line-height: 1.55; }
+.cs-notice-actions { display: flex; gap: .55rem; flex-wrap: wrap; justify-content: flex-end; }
+.cs-guide-edit { color: #185b9b; }
+.cs-guide-start { color: #8b2541; }
+#certificateStudioSection .cs-issue-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  align-items: center;
+  padding: .65rem .75rem;
+  margin-bottom: .65rem;
+  border: 1px solid var(--cs-border);
+  border-radius: .5rem;
+  background-color: var(--cs-surface-alt);
+}
+#certificateStudioSection .cs-issue-choice p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--cs-muted);
+  font-size: .85rem;
+}
+.cs-issue-switch { display: inline-flex; align-items: center; gap: .55rem; font-weight: 650; cursor: pointer; }
+.cs-issue-switch input {
+  appearance: none;
+  position: relative;
+  width: 2.5rem;
+  height: 1.5rem;
+  border-radius: 99px;
+  border: 1px solid #526077;
+  background: #d3dae4;
+  cursor: pointer;
+}
+.cs-issue-switch input::before {
+  content: "";
+  position: absolute;
+  top: .15rem;
+  left: .15rem;
+  width: 1.06rem;
+  height: 1.06rem;
+  border-radius: 50%;
+  background: white;
+}
+.cs-issue-switch input:checked { background: #175946; border-color: #175946; }
+.cs-issue-switch input:checked::before { left: 1.15rem; }
+.cs-issue-switch input:focus-visible { outline: 2px solid var(--cs-navy); outline-offset: 3px; }
+.cs-issue-mode-badge {
+  border-radius: 99px;
+  padding: .15rem .55rem;
+  background: #f8e7d3;
+  color: #773f12;
+  font-size: .82rem;
+  font-weight: 700;
+}
+.cs-issue-mode-badge.is-official { background: #dbefe6; color: #175946; }

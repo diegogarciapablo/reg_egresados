@@ -11,7 +11,7 @@ const interactions = [
     ["De acuerdo.", "Perfecto. Seguimos cuando quieras."]],
   [/^(?:(?:ahora si )?(?:ya )?(?:esta funcionando|funciona)(?: (?:perfectamente|bien))?|(?:ahora si |ya )?(?:se resolvio|me funciono|me sirvio))$/, "comentario",
     ["Qué bien que te funcionó.", "Me alegra que hayas podido continuar."]],
-  [/^(?:que puedes hacer|en que (?:me )?(?:puedes ayudar|ayudas)|como (?:me )?puedes ayudar)(?: por mi| aqui| (?:en|desde) (?:esta pantalla|este modulo))?$/, "capacidades"],
+  [/^(?:que (?:puedes hacer|sabes hacer|cosas puedes hacer)|en que (?:me )?(?:puedes ayudar(?:me)?|ayudas)|como (?:me )?puedes ayudar(?:me)?)(?: por mi| aqui| (?:en|desde) (?:esta pantalla|este modulo))?$/, "capacidades"],
   [/^que puedo hacer en red alumni$/, "capacidades"],
   [/^(?:dime |cuentame )?(?:quien eres|cual es tu nombre|como te llamas|que es farol)$/, "identidad"],
   [/^(?:(?:quiero|puedo|como puedo) )?probar (?:el|mi) microfono$/, "microfono"],
@@ -34,13 +34,14 @@ const moduleTopics = {
   admin: { banners: "trabajar con diseños en Banner Studio", "certificados-studio": "trabajar con plantillas y revisar un lote de certificados" },
 };
 
-function capabilityText({ scope, screen, features, conversation }) {
+function capabilityText({ scope, screen, features, conversation, describe }) {
   if (scope === "admin" && screen === "banners" && features?.banner) {
     return "En Banner Studio puedo preparar una vista previa con tu imagen y guardar un borrador si lo confirmas. Puedes publicarlo desde el editor.";
   }
   if (scope === "admin" && screen === "certificados-studio" && features?.certificates) {
     return "Puedo revisar un CSV de participantes con una plantilla activa y pasar el lote a Certificate Studio. La emisión se confirma en el estudio.";
   }
+  if (describe) return describe();
   const modules = moduleTopics[scope] ?? {};
   const topic = Object.hasOwn(modules, screen) ? modules[screen] : conversation.topics?.[scope];
   return topic ? "Puedo orientarte sobre " + topic + "." : "Puedo ayudarte a encontrar información y seguir los pasos disponibles en tu sesión.";

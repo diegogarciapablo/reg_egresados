@@ -5,6 +5,8 @@ import { containsSensitiveValue, hasInstructionInjection } from "./text.js";
 import { improvementProposal } from "./FeedbackService.js";
 import { boundedRead, contextBytes, conversationTurn, DecisionMetrics, decisionRecord, escalation } from "./decisions.js";
 import { reportProgress } from "./progressEvents.js";
+import { integratedCapabilities } from "./integratedCapabilities.js";
+import { certificateFallback } from "./portalScreens.js";
 import { assessDocumentaryQuestion, documentaryQuestion } from "./documentGrounding.js";
 
 const terminalIntents = new Set([
@@ -13,10 +15,11 @@ const terminalIntents = new Set([
 
 export class AssistantService {
   constructor({ catalogs, repositories, feedback, evaluation = false, provider = new DeterministicProvider(),
-    decisionLimits, inferenceProvider, conversation, domain = alumniDomain(conversation), log = () => {} }) {
+    decisionLimits, inferenceProvider, integrated = false, conversation, domain = alumniDomain(conversation), log = () => {} }) {
     this.catalogs = catalogs;
     this.feedback = feedback;
     this.evaluation = evaluation;
+    this.integrated = integrated;
     this.provider = provider;
     this.guard = domain.guard;
     this.router = domain.router;
@@ -56,7 +59,7 @@ export class AssistantService {
   async evaluateSkills({ scope, principal, query, screen, history = [], data = {}, orchestrator, actionContext,
     publications, saveArtifact, allowed = () => true, verificationSources }) {
     this.guard.authorize(scope, principal);
-    if (!this.evaluation || !this.skillConsumer) throw new Error("Evaluación de Skills indisponible.");
+    if (!(this.evaluation || this.portal) || !this.skillConsumer) throw new Error("Evaluación de Skills indisponible.");
     const subject = actionContext?.scope === scope && actionContext?.principal?.id === principal?.id
       ? actionContext : undefined;
     const start = performance.now();
@@ -130,9 +133,12 @@ export class AssistantService {
     if (history.length) turn.localBytes += contextBytes(history);
     try {
       signal.throwIfAborted();
-      const conversational = !containsSensitiveValue(query) && !hasInstructionInjection(query)
+      const catalog = this.catalogs.forScope(scope);
+      const capabilities = this.integrated ? integratedCapabilities(scope, catalog, screen, this.catalogs.forScope("publico"), request.page) : undefined;
+      const safeQuery = !containsSensitiveValue(query) && !hasInstructionInjection(query);
+      const conversational = safeQuery
         ? conversationTurn(query, { scope, screen, voice, features: request.features, variant: this.turns,
-          conversation: this.conversation, hasTopic: history.length > 0 })
+          conversation: this.conversation, hasTopic: history.length > 0, describe: capabilities?.describe })
         : {};
       const skillInProgress = skillTurn?.continuation || skillTurn?.data !== undefined;
       const { local, lead } = conversational;
@@ -142,7 +148,6 @@ export class AssistantService {
         return finish(local.clarification ? localReply(local.intent, "aclaracion", lead || "Cuéntame un poco más.", local.clarification)
           : localReply(local.intent, "respondida", local.text));
       }
-      const catalog = this.catalogs.forScope(scope);
       turn.classification = this.classify(scope, catalog, query, screen, history, request.screenSection);
       const denied = ["acceso_no_autorizado", "accion_no_autorizada"];
       const topic = !skillInProgress && conversational.query && !denied.includes(turn.classification.intent.intent)
@@ -161,7 +166,26 @@ export class AssistantService {
       const action = await actionTurn?.(turn.actionBudget);
       signal.throwIfAborted();
       if (action) return finish({ response: action });
-      const output = await this.#answer({ ...request, query: topic, history }, turn);
+      const editorialStudio = this.isEditorial(intent) && Boolean(this.studioCanHelp?.(principal));
+      const canGuide = safeQuery && !skillInProgress && (!this.isEditorial(intent) || editorialStudio) && !denied.includes(intent.intent);
+      const guidance = canGuide && capabilities?.match(topic, request.screenSection,
+        intent.continuation && !intent.compound ? intent.phrase : undefined);
+      const replyWithGuidance = async guide => {
+        const output = localReply("orientacion", guide.clarification ? "aclaracion" : "respondida", guide.text, guide.clarification);
+        if (guide.link) output.response.enlaces = [guide.link];
+        if (request.recordFeedback !== false && this.feedback) {
+          output.response.feedbackTicket = await this.feedback.record(output.signals, principal);
+        }
+        return finish(output);
+      };
+      if (guidance && (!intent.guides.length || guidance.contextual && !intent.continuation)) return replyWithGuidance(guidance);
+      const certificate = canGuide && certificateFallback(scope, intent);
+      const destination = certificate ? catalog.navigation.get("admin.certificados") : null;
+      const fallback = certificate ? { text: certificate, ...(destination
+        ? { link: { id: "admin.certificados", titulo: "Certificate Studio", ruta: destination.ruta } } : {}) }
+        : canGuide && (guidance?.specific ? guidance : (capabilities?.screenFallback(topic) ?? guidance));
+      const output = await this.#answer({ ...request, query: topic, history }, turn, { certificate, fallback });
+      if (output.guidance) return replyWithGuidance(output.guidance);
       if (topic !== query && lead && !output.response.habilidad && output.response.estado !== "denegada") {
         output.response = { ...output.response, texto: lead + " " + output.response.texto };
       }
@@ -181,7 +205,7 @@ export class AssistantService {
   }
 
   async #answer({ scope, principal, query, screen, history = [], preferences = {}, clientIp, recordFeedback = true,
-    skillTurn, sessionBinding, authorizeInference, requestSignal, onProgress, screenSection }, turn) {
+    skillTurn, sessionBinding, authorizeInference, requestSignal, onProgress, screenSection }, turn, { certificate, fallback } = {}) {
     const scopeProvider = this.providerFor?.(scope);
     const provider = scopeProvider ?? this.provider;
     const providerTimeout = () => AbortSignal.timeout(provider.configuration.timeoutMs);
@@ -228,7 +252,7 @@ export class AssistantService {
           ? this.retriever.retrieve(scope, { ...intent, guides: learningGuides }, skills, catalog, false, signal, new Set(learningGuides))
           : this.retriever.retrieve(scope, documentQuestion?.operands ? { ...intent, compound: true, documentComparison: true } : intent,
             skills, catalog, this.evaluation, signal,
-            intent.reason === "practica_banner" ? new Set(intent.guides) : undefined));
+            certificate || intent.reason === "practica_banner" ? new Set(intent.guides) : undefined));
         signal.throwIfAborted();
       } catch (error) {
         report(signal.aborted ? signal.reason?.name === "TimeoutError" ? "plazo" : "cancelado" : "error");
@@ -257,10 +281,10 @@ export class AssistantService {
       }
     }
     report?.(evidence ? "recuperada" : "sin_evidencia");
+    if (!evidence && fallback && !turn?.reason) return { guidance: fallback };
     const context = this.context.build({ scope, intent, evidence, catalog, skills, module, evaluation: this.evaluation });
     context.grounding = assessDocumentaryQuestion(documentQuestion, evidence);
     if (context.grounding?.comparison) context.evidence = { ...evidence, related: [context.grounding.comparison] };
-    context.originalLocal = this.originalLocal;
     if (studioGuide) context.studioDestination = catalog.navigation.get(this.editorial.destinationId);
     if (!evidence && !turn?.reason) context.interfaceHelp = this.interfaceHelp?.(scope, intent, catalog);
     let inference;

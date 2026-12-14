@@ -2,7 +2,7 @@
 
 8 de diciembre de 2026 · Red Alumni Informática Yacuiba — UAJMS · `main` en `4d17060`
 
-La Fase 1 entrega la base documental y los contratos de capacitación. Continúa el diseño aprobado de Express integrado, PostgreSQL 16, búsqueda textual en español y conocimiento separado para visita, sesión y Gestión. La futura integración de IA será configurable, con preferencia por una modalidad gratuita aprobada y limitada. El funcionamiento base usa navegación, textos y recorridos deterministas. El proveedor externo y la recuperación con `pgvector` quedan condicionados a las pruebas y aprobaciones de fases futuras. [Informe de Fase 0](../../documentacion/RED_ALUMNI_AI_FASE_0.md)
+La Fase 1 entrega la base documental y los contratos de capacitación. Continúa el diseño aprobado de Express integrado, PostgreSQL 16, búsqueda textual en español y conocimiento separado para visita, sesión y Gestión. La futura integración de IA será configurable, con preferencia por una modalidad gratuita aprobada y limitada. El funcionamiento base usa navegación, textos y recorridos deterministas. El proveedor externo y la recuperación con `pgvector` quedan condicionados a las pruebas y aprobaciones de fases futuras. [Informe de Fase 0](../../documentacion/historicos/RED_ALUMNI_AI_FASE_0.md)
 
 ## Entregables y cobertura
 

@@ -91,13 +91,47 @@ export class PgUserRepository extends UserRepository {
     return rows.map(toUser);
   }
 
+  async _withUserLock(userId, action) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const { rows } = await client.query(
+        "SELECT id FROM users WHERE id = $1 AND is_active FOR UPDATE", [userId],
+      );
+      const result = rows.length ? await action(client) : null;
+      await client.query("COMMIT");
+      return result;
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async consumePasswordResetToken(userId, tokenHash, passwordHash) {
+    return this._withUserLock(userId, async (client) => {
+      const { rows } = await client.query(
+        `DELETE FROM password_reset_tokens
+         WHERE user_id = $1 AND token_hash = $2 AND expires_at > clock_timestamp()
+         RETURNING user_id`, [userId, tokenHash],
+      );
+      if (!rows.length) return false;
+      await client.query("UPDATE users SET password_hash = $1 WHERE id = $2", [passwordHash, userId]);
+      await client.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [userId]);
+      return true;
+    });
+  }
+
   async createPasswordResetToken(userId, tokenHash, expiresAt) {
-    await this.pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1 OR expires_at < NOW()", [userId]);
-    await this.pool.query(
-      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
-       VALUES ($1, $2, $3)`,
-      [userId, tokenHash, expiresAt]
-    );
+    return this._withUserLock(userId, async (client) => {
+      await client.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [userId]);
+      await client.query(
+        `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+         VALUES ($1, $2, $3)`, [userId, tokenHash, expiresAt],
+      );
+      return true;
+    });
   }
 
   async findPasswordResetToken(tokenHash) {

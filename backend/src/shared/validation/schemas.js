@@ -89,7 +89,7 @@ export const profileUpdateSchema = z.object({
   phone: z.string().max(40).nullable().optional(),
   personalEmail: z.string().email("Correo personal invalido").max(254).nullable().optional(),
   institutionalEmail: z.string().email("Correo institucional invalido").max(254).nullable().optional(),
-  professionalLinks: z.array(professionalLinkSchema).max(15).optional().default([]),
+  professionalLinks: z.array(professionalLinkSchema).max(15).optional(),
   githubUrl: httpUrlSchema.nullable().optional(),
   linkedinUrl: httpUrlSchema.nullable().optional(),
   portfolioUrl: httpUrlSchema.nullable().optional(),
@@ -116,7 +116,10 @@ export const graduateLanguageItemSchema = z.object({
 });
 
 export const languagesSelectionSchema = z.object({
-  languages: z.array(graduateLanguageItemSchema).max(10),
+  languages: z.array(graduateLanguageItemSchema).max(10).refine(
+    items => new Set(items.map(item => item.languageId)).size === items.length,
+    "No puedes agregar el mismo idioma más de una vez.",
+  ),
 });
 
 export const coverLetterSelectionsSchema = z.object({
@@ -196,6 +199,14 @@ export const certificateSchema = z.object({
 export const certificatesSelectionSchema = z.object({
   certificates: z.array(certificateSchema).max(30),
 });
+
+export const fullProfileUpdateSchema = profileUpdateSchema
+  .extend({
+    languages: languagesSelectionSchema.shape.languages.optional(),
+    experiences: experiencesSelectionSchema.shape.experiences.optional(),
+    projects: projectsSelectionSchema.shape.projects.optional(),
+    certificates: certificatesSelectionSchema.shape.certificates.optional(),
+  });
 
 export const recommendationSchema = z.object({
   authorName: z.string().min(1).max(150),

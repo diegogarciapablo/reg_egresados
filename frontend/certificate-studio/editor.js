@@ -649,7 +649,12 @@ export function mountEditor(panel, state, announce, setTemplate, { onExpandChang
         }
       } else if (item.type === "image") {
         const img = document.createElement("img");
-        img.alt = "";
+        img.alt = item.role === "signature" ? item.name : "";
+        if (item.role === "signature") {
+          img.addEventListener("error", () => {
+            if (img.isConnected) announce("No se pudo cargar la firma. Comprueba que el recurso siga disponible en Firmas.", true);
+          }, { once: true });
+        }
         img.src = assetUrl(item.assetId);
         img.style.objectFit = item.preserveAspect === false ? "fill" : "contain";
         node.append(img);
@@ -1919,7 +1924,14 @@ export function mountEditor(panel, state, announce, setTemplate, { onExpandChang
       const defaultKind = activeDrawer === "signatures" ? "signature" : activeDrawer === "seals" ? "seal" : "image";
       const filtered = assets.filter((a) => kindMap[activeDrawer].includes(a.kind));
 
-      body.append(buildUploadForm(defaultKind, "Subir a biblioteca", (asset) => {
+      if (activeDrawer === "signatures") {
+        const help = document.createElement("p");
+        help.className = "cs-drawer-hint";
+        help.textContent = "Selecciona el archivo y pulsa Subir e insertar firma. Luego guarda la plantilla.";
+        body.append(help);
+      }
+      const submitLabel = activeDrawer === "signatures" ? "Subir e insertar firma" : "Subir a biblioteca";
+      body.append(buildUploadForm(defaultKind, submitLabel, (asset) => {
         addImageLayer(asset);
         renderDrawer();
       }, activeDrawer === "images"));
@@ -1951,6 +1963,14 @@ export function mountEditor(panel, state, announce, setTemplate, { onExpandChang
     f.className = "cs-upload-form";
     const nameEl = Object.assign(document.createElement("input"), { name: "name", required: true, maxLength: 160, placeholder: "Nombre del recurso" });
     const fileEl = Object.assign(document.createElement("input"), { name: "file", type: "file", accept: "image/png,image/jpeg,image/webp", required: true });
+    if (defaultKind === "signature") {
+      let suggestedName = "";
+      fileEl.addEventListener("change", () => {
+        if (nameEl.value && nameEl.value !== suggestedName) return;
+        suggestedName = (fileEl.files[0]?.name ?? "").replace(/\.[^.]+$/, "").trim().slice(0, 160);
+        nameEl.value = suggestedName;
+      });
+    }
     const kindEl = allowCategoryChoice
       ? Object.assign(makeSelect([["image", "Imagen"], ["logo", "Logotipo"], ["frame", "Marco"], ["decorative", "Decorativo"]], defaultKind), { name: "kind" })
       : Object.assign(document.createElement("input"), { name: "kind", type: "hidden", value: defaultKind });
@@ -1972,7 +1992,10 @@ export function mountEditor(panel, state, announce, setTemplate, { onExpandChang
         assets.unshift(asset);
         f.reset();
         onUploaded(asset);
-        announce(`Recurso «${asset.name}» guardado en la biblioteca.`);
+        if (defaultKind !== "signature" || page.layers.some((layer) => layer.assetId === asset.id)) {
+          announce(defaultKind === "signature" ? `Firma «${asset.name}» insertada. Guarda la plantilla para conservarla.`
+            : `Recurso «${asset.name}» guardado en la biblioteca.`);
+        }
       } catch (error) {
         announce(error.message, true);
       } finally {

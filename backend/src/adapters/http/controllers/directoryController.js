@@ -1,6 +1,8 @@
 export function makeDirectoryController({
   getDirectory,
+  checkReadiness,
   getPublicProfile,
+  getOwnerCvProfile,
   getProfilePhoto,
   getCertificateFile,
   listTechnologies,
@@ -9,7 +11,12 @@ export function makeDirectoryController({
 }) {
   return {
     async health(req, res) {
-      res.json({ status: "ok" });
+      try {
+        if (await checkReadiness()) return res.json({ status: "ok" });
+      } catch {
+        // La API puede responder mientras la base aún no está lista.
+      }
+      return res.status(503).json({ status: "unavailable" });
     },
 
     async getPhoto(req, res, next) {
@@ -56,9 +63,18 @@ export function makeDirectoryController({
     },
 
     async getByCode(req, res, next) {
+      res.set("Cache-Control", "private, no-store");
       try {
-        const profile = await getPublicProfile(req.params.registrationCode, req.session?.userId);
+        const profile = await getPublicProfile(req.params.registrationCode, req.user?.id);
         res.json(profile);
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async getCvProfile(req, res, next) {
+      try {
+        res.json(await getOwnerCvProfile(req.params.registrationCode, req.user?.id));
       } catch (err) {
         next(err);
       }

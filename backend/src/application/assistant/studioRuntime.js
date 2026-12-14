@@ -125,12 +125,13 @@ function createProvider(preferences, mode, budget, log) {
 }
 
 export async function openAssistantStudio(runtime, env, capabilities, launchMode) {
-  if (!runtime.evaluation || env.NODE_ENV !== "test" || env.ASSISTANT_MODE !== "laboratorio") {
+  const portal = runtime.portal === true;
+  if (!portal && (!runtime.evaluation || env.NODE_ENV !== "test" || env.ASSISTANT_MODE !== "laboratorio")) {
     throw new Error("Assistant Studio requiere el laboratorio aislado.");
   }
   const opened = [];
   const connect = (role, readOnly = false) => {
-    const pool = assistantPool({ host: env.ASSISTANT_PGHOST, user: role, max: 2, readOnly,
+    const pool = assistantPool({ host: env.ASSISTANT_PGHOST, user: role, port: Number(env.ASSISTANT_PGPORT ?? 5432), max: 2, readOnly, portal,
       password: env["ASSISTANT_" + role.toUpperCase() + "_PASSWORD"] });
     opened.push(pool);
     return pool;
@@ -168,7 +169,10 @@ export async function openAssistantStudio(runtime, env, capabilities, launchMode
         await Promise.all(scopes.map(async scope => {
           const { pool, view } = readers.get(scope);
           const { rows } = await pool.query("SELECT kind,object_id AS id,scope,revision,payload FROM " + view + " ORDER BY kind,object_id");
-          staged.set(scope, buildStudioScope(fileCatalog.forScope(scope), scope, rows, launchMode));
+          const catalog = buildStudioScope(fileCatalog.forScope(scope), scope, rows, launchMode);
+          if (portal) catalog.interfaceTours = new Set([...catalog.tutorials.tours]
+            .filter(([, tour]) => tour.estado === "habilitado").map(([id]) => id));
+          staged.set(scope, catalog);
         }));
         for (const [scope, catalog] of staged) {
           const current = snapshot.get(scope);
@@ -286,7 +290,7 @@ export async function openAssistantStudio(runtime, env, capabilities, launchMode
     const publications = runtime.service.skillTrialBuild
       ? new SkillPublication({ store, catalogFor: scope => catalog.forScope(scope),
         service: runtime.service, build: runtime.service.skillTrialBuild }) : null;
-    runtime.studio = { store, validate, sync, refresh, view, run, capabilities, publications,
+    runtime.studio = { store, validate, sync, refresh, view, run, capabilities, publications, portal,
       credentialConfigured: Boolean(env.ASSISTANT_LLM_API_KEY?.trim()),
       signal: (scope, module, category) => signalPool.query("INSERT INTO assistant_studio.tour_signals(scope,module_id,category) VALUES($1,$2,$3) " +
         "ON CONFLICT(scope,module_id,category,day) DO UPDATE SET total=assistant_studio.tour_signals.total+1", [scope, module, category]),

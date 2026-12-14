@@ -80,7 +80,7 @@ export function projectTour(tour, catalog, scope) {
       sensitive: step.siFalta === "cerrar_sin_cambios",
     });
   }
-  return { id: tour.id, title: tour.titulo, scope, route: destination.ruta, version: tour.version,
+  return { id: tour.id, title: tour.titulo, scope, module: tour.modulo, route: destination.ruta, version: tour.version,
     expected: tour.resultado, practice: tour.modo === "practica_sintetica", steps };
 }
 
@@ -90,9 +90,10 @@ export function listWebTours(catalog, scope, evaluation) {
 }
 
 export function getWebTour(catalog, scope, id, evaluation) {
-  const tour = catalog.tutorials.get(id, evaluation)
-    ?? additionalWebTours.find(item => item.acceso === scope && item.id === id);
-  if (!evaluation && !catalog.interfaceTours?.has(id) &&
+  const additional = additionalWebTours.find(item => item.acceso === scope && item.id === id);
+  const tour = catalog.tutorials.get(id, evaluation) ?? additional;
+  const portalTour = catalog.interfaceTours?.has(id) || (catalog.interfaceTours && tour === additional);
+  if (!evaluation && !portalTour &&
       (!tour || tour.estado !== "habilitado" || tour.guias.some(guide => catalog.guides.get(guide)?.estado !== "aprobada"))) return null;
   return tour ? projectTour(tour, catalog, scope) : null;
 }

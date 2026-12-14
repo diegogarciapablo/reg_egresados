@@ -475,7 +475,7 @@ export class PgCertificateStudioRepository {
       const invalid = checked.find(({ errors }) => errors.length);
       if (invalid) throw new AppError(`Fila ${invalid.row}: ${invalid.errors.join(" ")}`);
       const participants = checked.map(({ values }) => values);
-      const isDemo = Boolean(template.isDemo || input.isDemo);
+      const isDemo = input.issuanceMode == null ? Boolean(template.isDemo || input.isDemo) : input.issuanceMode === "test";
       const eventName = input.eventName || "";
       const filenamePattern = input.filenamePattern || "{folio}_{nombre}";
       const requestHash = await batchRequestHash(client, template, participants, isDemo);
@@ -508,7 +508,7 @@ export class PgCertificateStudioRepository {
         const folio = await this.allocateFolio(issuedAt, { isDemo, client });
         const token = randomBytes(32).toString("base64url");
         const verificationCode = generateVerificationCode();
-        const pdf = await render({ template, participant, assets, token, folio, verificationCode, watermark: isDemo });
+        const pdf = await render({ template, participant, assets, token, folio, verificationCode, watermark: isDemo, official: !isDemo });
         totalBytes += pdf.length;
         if (totalBytes > 64 * 1024 * 1024) throw new AppError("El lote supera 64 MB en emisión síncrona. Usa emisión por cola.");
         await client.query(
@@ -538,7 +538,7 @@ export class PgCertificateStudioRepository {
       const invalid = checked.find(({ errors }) => errors.length);
       if (invalid) throw new AppError(`Fila ${invalid.row}: ${invalid.errors.join(" ")}`);
       const participants = checked.map(({ values }) => values);
-      const isDemo = Boolean(template.isDemo || input.isDemo);
+      const isDemo = input.issuanceMode == null ? Boolean(template.isDemo || input.isDemo) : input.issuanceMode === "test";
       const eventName = input.eventName || "";
       const filenamePattern = input.filenamePattern || "{folio}_{nombre}";
       const requestHash = await batchRequestHash(client, template, participants, isDemo);
@@ -574,43 +574,71 @@ export class PgCertificateStudioRepository {
   }
 
   async recoverStaleJobs() {
-    await this.pool.query(
-      `UPDATE certificate_studio_batch_jobs
-       SET status = 'pending', updated_at = now()
-       WHERE status = 'processing'`,
-    );
+    return this.transaction(async client => {
+      const { rows: batches } = await client.query(`
+        SELECT b.id, b.cancelled_at FROM certificate_studio_batches b
+        WHERE EXISTS (
+          SELECT 1 FROM certificate_studio_batch_jobs j WHERE j.batch_id = b.id
+            AND j.status = 'processing' AND (j.lease_expires_at IS NULL OR j.lease_expires_at <= clock_timestamp())
+        ) ORDER BY b.id FOR UPDATE OF b SKIP LOCKED`);
+      for (const batch of batches) {
+        await client.query(
+          `UPDATE certificate_studio_batch_jobs
+           SET status = CASE WHEN $2::boolean THEN 'cancelled' ELSE 'pending' END,
+               lease_token = NULL, lease_expires_at = NULL, updated_at = now()
+           WHERE batch_id = $1 AND status = 'processing'
+             AND (lease_expires_at IS NULL OR lease_expires_at <= clock_timestamp())`,
+          [batch.id, Boolean(batch.cancelled_at)],
+        );
+        await this.syncBatchStatus(batch.id, client);
+      }
+    });
   }
 
   async claimNextJobs(limit = 5) {
-    return this.transaction(async (client) => {
+    return this.transaction(async client => {
+      const { rows: [batch] } = await client.query(`
+        SELECT b.id FROM certificate_studio_batches b
+        WHERE b.status IN ('queued', 'processing') AND b.cancelled_at IS NULL
+          AND EXISTS (SELECT 1 FROM certificate_studio_batch_jobs j WHERE j.batch_id = b.id AND j.status = 'pending')
+        ORDER BY b.created_at, b.id LIMIT 1 FOR UPDATE OF b SKIP LOCKED`);
+      if (!batch) return [];
       const { rows } = await client.query(
         `WITH next_jobs AS (
-           SELECT j.id, j.batch_id
-           FROM certificate_studio_batch_jobs j
-           JOIN certificate_studio_batches b ON b.id = j.batch_id
-           WHERE j.status = 'pending' AND b.status IN ('queued', 'processing')
-           ORDER BY b.created_at ASC, j.position ASC
-           FOR UPDATE OF j SKIP LOCKED
-           LIMIT $1
+           SELECT id FROM certificate_studio_batch_jobs WHERE batch_id = $1 AND status = 'pending'
+           ORDER BY position LIMIT $2 FOR UPDATE SKIP LOCKED
          )
          UPDATE certificate_studio_batch_jobs j
-         SET status = 'processing', attempts = j.attempts + 1, updated_at = now()
-         FROM next_jobs n
-         WHERE j.id = n.id
-         RETURNING j.id, j.batch_id AS "batchId", j.position, j.participant_name AS "participantName", j.participant_data AS "participantData"`,
-        [limit],
+         SET status = 'processing', attempts = j.attempts + 1, updated_at = now(),
+             lease_token = gen_random_uuid(), lease_expires_at = clock_timestamp() + interval '2 minutes'
+         FROM next_jobs WHERE j.id = next_jobs.id
+         RETURNING j.id, j.batch_id AS "batchId", j.position, j.participant_name AS "participantName",
+                   j.participant_data AS "participantData", j.lease_token AS "leaseToken"`,
+        [batch.id, limit],
       );
-      if (rows.length) {
-        const batchIds = [...new Set(rows.map((r) => r.batchId))];
-        await client.query(
-          `UPDATE certificate_studio_batches
-           SET status = 'processing'
-           WHERE id = ANY($1::uuid[]) AND status = 'queued'`,
-          [batchIds],
-        );
-      }
+      await client.query(
+        "UPDATE certificate_studio_batches SET status = 'processing' WHERE id = $1 AND status = 'queued'", [batch.id],
+      );
       return rows;
     });
+  }
+
+  async renewBatchJobLease(job) {
+    const { rowCount } = await this.pool.query(
+      `UPDATE certificate_studio_batch_jobs SET lease_expires_at = clock_timestamp() + interval '2 minutes'
+       WHERE id = $1 AND status = 'processing' AND lease_token = $2 AND lease_expires_at > clock_timestamp()`,
+      [job.id, job.leaseToken],
+    );
+    return rowCount === 1;
+  }
+
+  async _lockBatchJob(client, job) {
+    await client.query("SELECT id FROM certificate_studio_batches WHERE id = $1 FOR UPDATE", [job.batchId]);
+    const { rowCount } = await client.query(
+      `SELECT id FROM certificate_studio_batch_jobs WHERE id = $1 AND batch_id = $2 AND status = 'processing'
+        AND lease_token = $3 AND lease_expires_at > clock_timestamp() FOR UPDATE`, [job.id, job.batchId, job.leaseToken],
+    );
+    return rowCount === 1;
   }
 
   async getBatchJobContext(batchId) {
@@ -633,6 +661,7 @@ export class PgCertificateStudioRepository {
 
   async completeBatchJob(job, { pdf, token, folio, verificationCode, isDemo }) {
     return this.transaction(async (client) => {
+      if (!await this._lockBatchJob(client, job)) return false;
       const issuedAt = new Date();
       const { rows: [issue] } = await client.query(
         `INSERT INTO certificate_studio_issues
@@ -647,7 +676,7 @@ export class PgCertificateStudioRepository {
       );
       await client.query(
         `UPDATE certificate_studio_batch_jobs
-         SET status = 'completed', issue_id = COALESCE($2, issue_id), error_message = NULL, updated_at = now()
+         SET status = 'completed', issue_id = COALESCE($2, issue_id), error_message = NULL, lease_token = NULL, lease_expires_at = NULL, updated_at = now()
          WHERE id = $1`,
         [job.id, issue?.id ?? null],
       );
@@ -657,9 +686,10 @@ export class PgCertificateStudioRepository {
 
   async failBatchJob(job, errorMessage) {
     return this.transaction(async (client) => {
+      if (!await this._lockBatchJob(client, job)) return false;
       await client.query(
         `UPDATE certificate_studio_batch_jobs
-         SET status = 'failed', error_message = $2, updated_at = now()
+         SET status = 'failed', error_message = $2, lease_token = NULL, lease_expires_at = NULL, updated_at = now()
          WHERE id = $1`,
         [job.id, String(errorMessage || "Error al generar PDF").slice(0, 500)],
       );
@@ -768,7 +798,7 @@ export class PgCertificateStudioRepository {
       );
       if (updated.rowCount > 0) {
         await client.query(
-          "UPDATE certificate_studio_batches SET status = 'queued' WHERE id = $1",
+          "UPDATE certificate_studio_batches SET status = 'queued', cancelled_at = NULL WHERE id = $1",
           [id],
         );
         await this.record(client, actor, "certificate_batch", id, "retry_failed", { count: updated.rowCount });

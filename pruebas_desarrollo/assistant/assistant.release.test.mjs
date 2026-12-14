@@ -14,7 +14,7 @@ test("H-03 conserva dos instantáneas e identifica cualquier cambio en código o
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, content);
   };
-  await write("Dockerfile.farol", "# Sintético\n");
+  await write("docker/Dockerfile.farol", "# Sintético\n");
   await write("package.json", "{}");
   await write("package-lock.json", "{}");
   await write("backend/migrations/001_fixture.sql", "SELECT 1;\n");

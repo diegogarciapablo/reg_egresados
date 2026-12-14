@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { AppError, ForbiddenError, NotFoundError } from "../../../shared/errors/AppError.js";
 import { awaitAbortable } from "../../../shared/awaitAbortable.js";
 import { alumniActionScope } from "../policy.js";
+import { portalSessionDigest } from "./actionPolicy.js";
 
 const writeTool = "banner.create_draft";
 const blocked = new ForbiddenError("La operación no está autorizada para tu sesión.");
@@ -207,6 +208,7 @@ export class ActionEngine {
             user: context.user, operationId: id, binding: context.binding,
             isCurrent: () => context.isCurrent() && Date.parse(row.expires_at) > Date.now(),
           };
+          execution.isCurrent[portalSessionDigest] = context.portalSessionDigest;
           let saved;
           if (prepared.claimed) {
             if (row.workflow_closed || row.workflow_paused) throw new AppError("La tarea ya no admite esta confirmación.", 409);

@@ -31,10 +31,10 @@ export function assistantLabEnabled(env) {
   return env.NODE_ENV === "test" && env.ASSISTANT_MODE === "laboratorio" && env.ASSISTANT_ENABLED !== "false";
 }
 
-export function readAlumniRuntimeSettings(env, { host, root, evaluation }) {
+export function readAlumniRuntimeSettings(env, { host, root, evaluation, portal }) {
   const lab = assistantLabEnabled(env);
-  const trial = evaluation && host === labHost && lab && env.ASSISTANT_SKILLS_20B2_TRIAL === "true" && root === defaultCorpusRoot;
-  const decisionLimits = lab && env.ASSISTANT_DECISION_ENGINE === "true" ? decisionSettings(env) : undefined;
+  const trial = portal || (evaluation && host === labHost && lab && env.ASSISTANT_SKILLS_20B2_TRIAL === "true" && root === defaultCorpusRoot);
+  const decisionLimits = portal || (lab && env.ASSISTANT_DECISION_ENGINE === "true") ? decisionSettings(env) : undefined;
   const llm = readLlmConfiguration(decisionLimits && env.ASSISTANT_LLM_PROVIDER !== "simulado"
     ? { ASSISTANT_LLM_ENABLED: "false" } : env);
   return { trial, decisionLimits, llm, personality: assistantPersonality(env),
@@ -45,14 +45,14 @@ export function readAlumniRuntimeSettings(env, { host, root, evaluation }) {
 
 export async function createAssistantRuntime({
   host, port = 5432, root = defaultCorpusRoot, passwords, evaluation = false, log = () => {},
-  llmEnv = {}, simulatedAdapter, feedbackEnabled = true, reviewedSkills,
+  llmEnv = {}, simulatedAdapter, feedbackEnabled = true, reviewedSkills, portal = false,
 }) {
   const pools = [];
   let artifactTimer;
   let generation;
   const slot = { busy: false };
   const connect = (user, max, readOnly = false) => {
-    const pool = assistantPool({ host, port, user, password: passwords[user], max, readOnly });
+    const pool = assistantPool({ host, port, user, password: passwords[user], max, readOnly, portal });
     pools.push(pool);
     return pool;
   };
@@ -62,10 +62,10 @@ export async function createAssistantRuntime({
   };
   try {
     const { trial, decisionLimits, llm, personality, domain, managedInferenceDirectory, synthesisDirectory } =
-      readAlumniRuntimeSettings(llmEnv, { host, root, evaluation });
+      readAlumniRuntimeSettings(llmEnv, { host, root, evaluation, portal });
     const trialPins = trial ? new Map(Object.entries(JSON.parse(await readFile(
       new URL("./skills/trialPins.json", import.meta.url), "utf8")))) : undefined;
-    const catalogs = new AssistantCatalogs(root, log, { reviewedSkills: evaluation ? reviewedSkills : undefined, trialPins });
+    const catalogs = new AssistantCatalogs(root, log, { reviewedSkills: evaluation || portal ? reviewedSkills : undefined, trialPins });
     const versions = await catalogs.reload();
     const repositories = new Map();
     await Promise.all(scopes.map(async scope => {
@@ -83,7 +83,7 @@ export async function createAssistantRuntime({
     }
     let provider = new DeterministicProvider(undefined, { personality });
     if (llm.reason) log({ event: "assistant_llm_disabled", reason: llm.reason });
-    if (evaluation && llm.settings.enabled && llm.settings.provider !== "local") {
+    if ((evaluation || portal) && llm.settings.enabled && llm.settings.provider !== "local") {
       let modelPool;
       try {
         const adapter = llm.settings.provider === "simulado" ? (simulatedAdapter ?? new SimulatedAdapter())
@@ -119,7 +119,8 @@ export async function createAssistantRuntime({
         log({ event: "assistant_llm_disabled", reason: "perfil_local_no_disponible" });
       }
     }
-    const service = new AssistantService({ catalogs, repositories, feedback, evaluation, provider, decisionLimits, inferenceProvider, domain, log });
+    const service = new AssistantService({ catalogs, repositories, feedback, evaluation, integrated: portal,
+      provider, decisionLimits, inferenceProvider, domain, log });
     let artifacts;
     if (trial) {
       const documentFonts = await loadDocumentFonts();
@@ -132,10 +133,10 @@ export async function createAssistantRuntime({
         service.skillConversation.prune();
       }, 30000).unref();
     }
-    const transcription = trial ? configuredLocalTranscription(llmEnv, slot) : undefined;
+    const transcription = trial && !portal ? configuredLocalTranscription(llmEnv, slot) : undefined;
     const synthesis = synthesisDirectory
       ? new LocalSynthesisAdapter({ engine: new PiperEngine(synthesisDirectory), slot }) : undefined;
-    return { catalogs, versions, feedback, close, evaluation, repositories, service, artifacts, transcription, synthesis, generation };
+    return { catalogs, versions, feedback, close, evaluation, portal, repositories, service, artifacts, transcription, synthesis, generation };
   } catch (error) {
     await close();
     throw error;

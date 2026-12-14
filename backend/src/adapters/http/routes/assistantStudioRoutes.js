@@ -20,17 +20,18 @@ const transition = z.strictObject({
   candidate: refSchema.optional(), runId: z.uuid().optional(),
 });
 
-export function assistantStudioRoutes(studio, web) {
+export function assistantStudioRoutes(studio, web, sessionStillAuthorized) {
   const router = Router();
   let evaluating = 0;
   router.use(express.json({ limit: "65kb" }));
   const route = (permission, action) => async (req, res) => {
     const principal = sessionPrincipal(req);
-    if (!principal) return res.status(401).json({ error: "Inicia sesión en el laboratorio." });
+    if (!principal) return res.status(401).json({ error: "Inicia sesión para acceder a Assistant Studio." });
     const allowed = studio.capabilities.get(principal.id);
     if (principal.role !== "admin" || !allowed?.has(permission)) return res.status(403).json({ error: "Careces de ese permiso de Assistant Studio." });
     if (!web.accepts(req, "admin")) return res.status(409).json({ error: "La sesión cambió." });
     try {
+      if (studio.portal && !await sessionStillAuthorized(web.actionSession(req), req)) return res.sendStatus(401);
       return res.json(await action(req, principal.id, allowed));
     } catch (error) {
       const status = error instanceof z.ZodError ? 400 : error.status ?? 503;
@@ -41,7 +42,7 @@ export function assistantStudioRoutes(studio, web) {
   };
 
   router.get("/resumen", route("consultar", async (req, actor, allowed) => ({
-    ambiente: "laboratorio", egreso: false, credencialConfigurada: studio.credentialConfigured,
+    ambiente: studio.portal ? "integrado" : "laboratorio", egreso: false, credencialConfigurada: studio.credentialConfigured,
     permisos: [...allowed], ...await studio.store.overview(),
     catalog: studio.view(scopeSchema.parse(req.query.scope)),
   })));
@@ -65,10 +66,14 @@ export function assistantStudioRoutes(studio, web) {
     if (!guide) throw studioError(404, "Guía de referencia no disponible.");
     return { id, content: await readCorpusFile(studio.root, path.join("catalogos", guide.archivo)), metadata: guide };
   }));
-  router.post("/version", route("editar", (req, actor, allowed) => {
+  router.post("/version", route("editar", async (req, actor, allowed) => {
     const input = draftSchema.parse(req.body);
     if (["preferencias", "agente"].includes(input.kind) && !allowed.has("configurar")) throw studioError(403, "Configuración restringida.");
-    return studio.store.draft(input, actor, studio.validate);
+    if (!studio.portal) return studio.store.draft(input, actor, studio.validate);
+    if (!allowed.has("publicar")) throw studioError(403, "Se requiere permiso de publicación.");
+    const result = await studio.store.publish(input, actor, studio.validate);
+    await studio.sync();
+    return result;
   }));
   router.post("/validar", route("evaluar", async req => {
     const input = draftSchema.parse(req.body);

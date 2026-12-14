@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -40,9 +40,9 @@ function isStoredCertificate(filename) {
 
 export class CertificateFileStore extends CertificateStore {
   async save(graduateOrId, file) {
-    const { id, folderName } = resolveGraduateFolder(graduateOrId);
+    const { id } = resolveGraduateFolder(graduateOrId);
     const extension = detectCertificateFormat(file);
-    const userDirectory = path.join(storageRoot, folderName);
+    const userDirectory = path.join(storageRoot, id);
     const filename = `cert-${randomUUID()}.${extension}`;
     await mkdir(userDirectory, { recursive: true });
     await writeFile(path.join(userDirectory, filename), file.buffer, { flag: "wx" });
@@ -64,10 +64,10 @@ export class CertificateFileStore extends CertificateStore {
     if (!isStoredCertificate(filename)) return null;
 
     const candidatePaths = [
-      path.join(storageRoot, folderName, filename),
-      path.join(storageRoot, folderName, "certificates", filename),
       path.join(storageRoot, id, filename),
       path.join(storageRoot, id, "certificates", filename),
+      path.join(storageRoot, folderName, filename),
+      path.join(storageRoot, folderName, "certificates", filename),
     ];
 
     for (const filePath of candidatePaths) {
@@ -82,31 +82,6 @@ export class CertificateFileStore extends CertificateStore {
         if (error.code === "ENOENT") continue;
         throw error;
       }
-    }
-
-    // Fallback en caso de que el usuario haya cambiado su nombre despues de subir el documento
-    try {
-      const subdirs = await readdir(storageRoot, { withFileTypes: true });
-      for (const entry of subdirs) {
-        if (!entry.isDirectory()) continue;
-        for (const candidate of [
-          path.join(storageRoot, entry.name, filename),
-          path.join(storageRoot, entry.name, "certificates", filename),
-        ]) {
-          try {
-            const buffer = await readFile(candidate);
-            const extension = path.extname(filename).slice(1).toLowerCase();
-            return {
-              buffer,
-              contentType: certificateFormats[extension].contentType,
-            };
-          } catch (err) {
-            if (err.code !== "ENOENT") throw err;
-          }
-        }
-      }
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
     }
 
     return null;

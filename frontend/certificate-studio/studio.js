@@ -5,6 +5,7 @@ import { mountMediaLibrary } from "./media-library.js";
 import { mountImport } from "./import.js";
 import { mountGenerate, mountHistory } from "./issuance.js";
 import { studioRequest } from "./api.js";
+import { showStudioDialog } from "./studio-dialog.js";
 
 const tabs = [
   ["dashboard", "Centro de control", "shieldCheck"],
@@ -57,6 +58,7 @@ export function mountStudio(root) {
   }).observe(topbar);
   let managementScroll = null;
   let activeSection;
+  let sectionVersion = 0;
 
   function setExpanded(expanded) {
     if (root.classList.contains("cs-studio-expanded") === expanded) return;
@@ -83,6 +85,8 @@ export function mountStudio(root) {
   function select(id, { focus = false } = {}) {
     const visibleTop = (topbar?.getBoundingClientRect().bottom || 0) + 12;
     const revealNavigation = activeSection && activeSection !== id && studioBar.getBoundingClientRect().top < visibleTop;
+    const entering = activeSection !== id;
+    const version = ++sectionVersion;
     activeSection = id;
 
     for (const [key, { button, panel }] of panels) {
@@ -96,7 +100,7 @@ export function mountStudio(root) {
     status.dataset.error = "false";
 
     const loaders = {
-      templates: renderTemplates,
+      templates: () => renderTemplates(entering, version),
       dashboard: renderDashboardPanel,
       media: renderMediaPanel,
       editor: renderEditor,
@@ -158,12 +162,25 @@ export function mountStudio(root) {
     });
   }
 
-  async function renderTemplates() {
+  async function renderTemplates(entering, version) {
     const panel = panels.get("templates").panel;
     await mountGallery(panel, {
       onCreateNew: () => { setTemplate(null); state.editorVersionToken += 1; select("editor", { focus: true }); },
       onOpenTemplate: (full) => { setTemplate(full); state.editorVersionToken += 1; select("editor", { focus: true }); },
       notify: announce,
+    });
+    if (!entering || version !== sectionVersion || !panel.isConnected || panel.hidden) return;
+    const edit = document.createElement("strong");
+    edit.className = "cs-guide-edit";
+    edit.textContent = "editar";
+    const start = document.createElement("strong");
+    start.className = "cs-guide-start";
+    start.textContent = "iniciar el proceso";
+    await showStudioDialog(panel, {
+      title: "Mis plantillas",
+      content: ["Selecciona ", edit, " en una de las plantillas para ", start],
+      acceptLabel: "Entendido",
+      returnFocus: panels.get("templates").button,
     });
   }
 

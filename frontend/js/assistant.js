@@ -2,7 +2,7 @@ import { bindHistory, clearHistory, maxTurns, restoreHistory, saveHistory } from
 import { answerCard, button, element, environmentLabel, icon, robotIcon, safeDestination } from "./assistant-render.js";
 import { actionCard, bannerControls, certificateBatchControls, workflowCard } from "./assistant-actions.js";
 import { mountTourEngine } from "./assistant-tour.js";
-import { mountAssistantVoice, mountAssistantPlayback, speakLocal } from "./assistant-voice.js";
+import { mountAssistantVoice, mountAssistantPlayback, localSpeechAvailable, speakLocal, stopLocalSpeech } from "./assistant-voice.js";
 
 const protectedScopes = new Set(["graduados", "admin"]);
 const profileSections = new Set(["general", "skills", "languages", "experiences", "projects", "certificates", "review"]);
@@ -10,33 +10,71 @@ const socialIntents = new Set(["saludo", "identidad", "capacidades", "agradecimi
 const scopeLabels = { publico: "Orientación pública", graduados: "Ayuda para graduados", admin: "Capacitación en Gestión" };
 const publicPaths = {
   "/": "portada", "/portada": "portada", "/directorio": "directorio", "/index": "directorio",
-  "/registro": "cuenta", "/login": "cuenta", "/recuperar-password": "cuenta",
-  "/restablecer-password": "cuenta", "/verificar-correo": "cuenta",
-  "/posgrados": "posgrados", "/posgrado-detalle": "posgrados",
+  "/registro": "cuenta:registro", "/login": "login", "/recuperar-password": "cuenta:recuperacion",
+  "/restablecer-password": "cuenta:restablecer", "/verificar-correo": "cuenta:verificar",
+  "/posgrados": "posgrados", "/posgrado-detalle": "posgrados:detalle",
   "/perfil": "perfil", "/verificar-certificado": "verificacion",
 };
+const certificateSections = new Set(["dashboard", "templates", "editor", "import", "generate", "history", "media"]);
+const assistantStudioSections = new Set(["resumen", "guia", "skill", "recorrido", "preferencias", "laboratorio", "aprendizaje", "agentes"]);
+const registrationSections = new Set(["personal", "account", "review"]);
+const letterSections = new Set(["sender", "target", "narrative", "skills"]);
+const mailboxSections = new Set(["pulso", "opinion"]);
+const programSections = new Set(["identity", "dates", "content", "media"]);
 
-const cleanPath = value => value.replace(/\/$/, "").replace(/\.html$/, "") || "/";
+const cleanPath = value => value.replace(/\.html$/, "").replace(/\/$/, "") || "/";
+
+function selectedSection(selector, prefix, sections) {
+  const selected = document.querySelector(selector + ' [aria-selected="true"]');
+  const section = selected?.id.startsWith(prefix) ? selected.id.slice(prefix.length) : null;
+  return sections.has(section) && selected.getClientRects().length ? section : null;
+}
+
+function onSection(page, selector, prefix, sections) {
+  const section = selectedSection(selector, prefix, sections);
+  return section ? page + ":" + section : page;
+}
 
 function screen() {
   const path = cleanPath(location.pathname);
   const params = new URLSearchParams(location.search);
-  if (path === "/admin") return "admin:" + (params.get("entity") || "gestion");
-  if (path === "/fichapersonal" || path === "/dashboard") return "graduado:ficha";
-  if (path === "/cartas") return "graduado:cartas";
+  if (path === "/admin") {
+    const entity = params.get("entity") || "gestion";
+    if (entity === "certificate-studio") return onSection("admin:certificate-studio", ".cs-tabs", "cs-tab-", certificateSections);
+    if (entity === "posgrados") return onSection("admin:posgrados", "#posgradoStepperNav", "wizardTab-", programSections);
+    if (entity === "assistant-studio") {
+      const activeTab = document.querySelector('#assistantStudioSection .as-studio > .as-nav [aria-pressed="true"]');
+      const section = activeTab?.dataset.section;
+      return section && assistantStudioSections.has(section) && activeTab.getClientRects().length
+        ? "admin:assistant-studio:" + section
+        : "admin:assistant-studio";
+    }
+    return "admin:" + entity;
+  }
+  if (path === "/fichapersonal" || path === "/dashboard") {
+    return onSection("graduado:ficha", "#dashboardStepperNav", "wizardTab-", profileSections);
+  }
+  if (path === "/cartas") return onSection("graduado:cartas", "#letterStepperNav", "wizardTab-", letterSections);
+  if (path === "/registro") return onSection("publico:cuenta:registro", "#registroStepperNav", "wizardTab-", registrationSections);
   if (path === "/comunidad" || path.startsWith("/comunidad/")) {
-    if (params.get("tab") === "gestion") return "admin:comunidad";
-    return params.get("tab") === "radiografia" ? "publico:radiografia" : "publico:comunidad";
+    const tab = params.get("tab") ?? document.querySelector('.community-tab-btn[aria-selected="true"]')?.dataset.tab;
+    if (tab === "gestion") return "admin:comunidad";
+    if (tab === "radiografia") return "publico:radiografia";
+    if (tab === "ayuda") return "publico:comunidad:ayuda";
+    if (tab === "buzon") return onSection("publico:comunidad:buzon", "#buzonWizardNav", "wizardTab-", mailboxSections);
+    return "publico:comunidad";
   }
   if (path.startsWith("/perfil/")) return "publico:perfil";
-  if (path.startsWith("/posgrados/")) return "publico:posgrados";
+  if (path.startsWith("/posgrados/")) return "publico:posgrados:detalle";
   return publicPaths[path] ? "publico:" + publicPaths[path] : null;
 }
 
+function pagePosition(page = screen()) {
+  return page && [location.pathname, location.search, page].join("\n");
+}
+
 function activeProfileSection(scope) {
-  if (scope !== "graduados" || screen() !== "graduado:ficha") return undefined;
-  const section = document.querySelector('#dashboardStepperNav [aria-selected="true"]')?.id.replace(/^wizardTab-/, "");
-  return profileSections.has(section) ? section : undefined;
+  return scope === "graduados" ? selectedSection("#dashboardStepperNav", "wizardTab-", profileSections) : undefined;
 }
 
 function buildView() {
@@ -202,6 +240,7 @@ export async function mountAssistant(client) {
   let failed;
   let refreshing;
   let displayedPage;
+  let refreshingPage;
   let expiryTimer;
   let unsaved = false;
   let panelAnimation;
@@ -211,6 +250,7 @@ export async function mountAssistant(client) {
   let activeCertificate;
   let skillContinuation;
   let voice;
+  let retryTransient = false;
   let playback;
   const activity = { request: null, capture: null, playback: null };
   const tours = mountTourEngine(client, {
@@ -261,13 +301,13 @@ export async function mountAssistant(client) {
     view.input.setAttribute("aria-label", token ? "Datos JSON de la habilidad" : "Pregunta para " + (context?.farol ?? "Red Alumni AI"));
     if (voice) voice.control.hidden = Boolean(token || !context?.vozLocal);
   }
-  const clear = () => {
+  const resetConversation = () => {
     voice?.close();
     playback?.stop();
+    stopLocalSpeech();
     pending?.controller.abort();
     pending = null;
     failed = null;
-    turns = [];
     activeTask = null;
     activeBanner = null;
     activeCertificate = null;
@@ -277,6 +317,10 @@ export async function mountAssistant(client) {
       setActivity("request");
       notice("");
     }
+  };
+  const clear = () => {
+    resetConversation();
+    turns = [];
   };
   const clearSession = () => {
     playback?.reset();
@@ -316,11 +360,13 @@ export async function mountAssistant(client) {
       view.panel.hidden = false;
       view.launcher.hidden = true;
       if (focus) view.input.focus({ preventScroll: true });
-      scrollToEnd();
+      if (context?.entorno === "integrado") view.transcript.scrollTop = 0;
+      else scrollToEnd();
       return;
     }
     voice?.close();
     playback?.stop();
+    stopLocalSpeech();
     view.settings.open = false;
     const hidePanel = () => {
       view.panel.hidden = true;
@@ -345,14 +391,9 @@ export async function mountAssistant(client) {
     view.tasks.hidden = !(context.acciones && context.ambito === "admin");
     if (voice) voice.control.hidden = Boolean(skillContinuation || !context.vozLocal);
     if (playback) playback.preference.hidden = !context.lecturaLocal;
-    const originalEval = context.entorno === "original-local" && context.evaluacionLocal === true;
-    view.environment.textContent = environmentLabel(context) + (originalEval ? " · Guías en evaluación" : "");
+    view.environment.textContent = environmentLabel(context);
     view.environment.classList.toggle("ra-ai-environment--lab", context.entorno === "laboratorio");
-    view.note.textContent = originalEval
-      ? "Evaluación documental local (sin guardar conversaciones). Evita datos personales."
-      : context.entorno === "original-local"
-        ? "Orientación local. Evita incluir datos personales."
-        : "Evita incluir datos personales.";
+    view.note.textContent = "Evita incluir datos personales.";
     const farol = context.farol;
     view.root.classList.toggle("ra-ai-farol", Boolean(farol));
     const launchLabel = "Abrir " + (farol ?? "Red Alumni AI");
@@ -363,9 +404,13 @@ export async function mountAssistant(client) {
     view.scope.textContent = context.titulo;
     view.welcomeTitle.textContent = context.modulo === "portada"
       ? (farol ? "¿Qué quieres hacer hoy?" : context.presentacion?.bienvenida ?? "¿En qué puedo ayudarte?") : context.titulo;
-    view.welcomeText.textContent = welcomeCopy(context.ambito);
+    view.welcomeText.textContent = context.resumenPantalla ?? welcomeCopy(context.ambito);
     view.suggestions.replaceChildren(...context.sugerencias.map(value =>
       button(value, "ra-ai-suggestion", () => void ask(value, value))));
+    const quickLink = context.accesoPantalla;
+    if (quickLink && safeDestination(context, quickLink.ruta, quickLink.id)) {
+      view.suggestions.append(button(quickLink.titulo, "ra-ai-suggestion", () => void navigate(quickLink.ruta, quickLink.id)));
+    }
     const matches = (context.recorridos ?? []).filter(item => cleanPath(new URL(item.route, location.origin).pathname) === cleanPath(location.pathname)
         && new URL(item.route, location.origin).search === location.search);
     for (const item of matches) {
@@ -383,7 +428,7 @@ export async function mountAssistant(client) {
   async function navigate(route, id) {
     const existing = context;
     if (!existing || !safeDestination(existing, route, id)) return;
-    if (protectedScopes.has(existing.ambito)) {
+    if (protectedScopes.has(existing.ambito) || existing.accesoPantalla?.id === id) {
       const fresh = await refresh(true);
       if (!fresh || fresh.identidad !== existing.identidad || fresh.ambito !== existing.ambito || !safeDestination(fresh, route, id)) return;
     }
@@ -400,6 +445,8 @@ export async function mountAssistant(client) {
   }
 
   const actions = {
+    hasLocalVoice: localSpeechAvailable,
+    stopSpeech: stopLocalSpeech,
     listen(turn) {
       if (voice?.active) notice("Termina el dictado antes de escuchar.");
       else void listenToAnswer(turn);
@@ -678,7 +725,7 @@ export async function mountAssistant(client) {
     const previous = log.scrollTop;
     const nearBottom = log.scrollHeight - previous - log.clientHeight < 88;
     const fragment = document.createDocumentFragment();
-    view.welcome.hidden = view.suggestions.hidden = Boolean(context.farol && turns.length);
+    view.welcome.hidden = view.suggestions.hidden = Boolean(context.entorno !== "integrado" && context.farol && turns.length);
     for (const turn of turns) {
       fragment.append(element("p", "ra-ai-user", turn.question));
       if (turn.answer?.workflow) fragment.append(workflowCard(turn.answer.workflow, context, turn, actions));
@@ -750,7 +797,7 @@ export async function mountAssistant(client) {
 
   async function ask(value, suggestion, skill, banner, certificates) {
     const query = value.trim();
-    if (!context || pending || voice?.active || query.length < 2 || query.length > 450) return;
+    if (!context || pagePosition() !== displayedPage || pending || voice?.active || query.length < 2 || query.length > 450) return;
     const existing = context;
     const registration = !skill && existing.ambito === "publico" && cleanPath(location.pathname) === "/registro"
       ? window.registrationAssistantHelp?.(query) : null;
@@ -762,9 +809,11 @@ export async function mountAssistant(client) {
       renderMessages(true);
       return;
     }
-    const history = turns.filter(turn => turn.answer && turn.followUp).slice(-3).map(turn => turn.followUp);
+    const history = turns.filter(turn => turn.answer && turn.followUp && turn.page === displayedPage)
+      .slice(-3).map(turn => turn.followUp);
     failed = null;
-    const turn = { question: skill?.datos ? "Datos de la habilidad" : query, followUp: skill ? null : query, suggestion };
+    const turn = { question: skill?.datos ? "Datos de la habilidad" : query, followUp: skill ? null : query,
+      page: displayedPage, suggestion };
     const controller = new AbortController();
     const progressController = new AbortController();
     const job = { controller, turn };
@@ -782,8 +831,10 @@ export async function mountAssistant(client) {
       const tracking = existing.progresoTurno === true && client.progress && globalThis.crypto?.randomUUID?.();
       const draftId = existing.acciones && existing.modulo === "banners" ? new URLSearchParams(location.search).get("draft") : null;
       const section = activeProfileSection(existing.ambito);
+      const page = screen();
       const response = client.ask(existing.ambito, existing.identidad, {
         consulta: query, modulo: existing.modulo, historial: history,
+        ...(existing.entorno === "integrado" && page ? { pantalla: page } : {}),
         ...(section ? { seccionFicha: section } : {}),
         ...(tracking ? { seguimiento: tracking } : {}),
         ...(skill ? { habilidad: skill } : {}),
@@ -828,7 +879,11 @@ export async function mountAssistant(client) {
         activeTask = answer.workflow;
         turns = turns.filter(item => item === turn || item.answer?.workflow?.id !== activeTask.id);
       }
-      if (answer.evaluacionLocal === true && context.entorno !== "original-local") {
+      if (context.entorno === "integrado") {
+        saveHistory(context, turns.filter(({ question, answer }) => question && answer
+          && !answer.accion && !answer.workflow && !answer.habilidad && !answer.banner && !answer.certificados
+          && answer.estado !== "denegada" && answer.intencion !== "fuera_alcance"));
+      } else if (answer.evaluacionLocal === true) {
         saveHistory(context, turns.filter(item => item.answer?.evaluacionLocal === true || item.restored));
       }
       showWorkflowStatus(answer.workflow, answer.accion);
@@ -876,33 +931,37 @@ export async function mountAssistant(client) {
   function connectView() {
     view = buildView();
     setActivity("request");
-    playback = mountAssistantPlayback(notice, state => setActivity("playback", state),
-      () => view.input.focus({ preventScroll: true }));
-    voice = mountAssistantVoice(view.input, {
-      notice,
-      getTranscriber() {
-        const current = context;
-        if (!current?.vozLocal || !current.identidad || pending || skillContinuation) return null;
-        const authorized = () => context?.identidad === current.identidad && context.ambito === current.ambito
-          && context.modulo === current.modulo && !pending && opened;
-        return async (audio, signal) => {
-          if (!authorized()) return null;
-          const result = await client.transcribe(current.ambito, current.identidad, audio, signal);
-          return authorized() ? result : null;
-        };
-      },
-      onCapture() { playback.stop(); notice(""); },
-      onState: state => setActivity("capture", state),
-      onTranscript(text) {
-        const draft = view.input.value;
-        void ask(text);
-        if (draft) view.input.value = draft;
-        if (pending) view.cancel.focus({ preventScroll: true });
-      },
-    });
-    view.form.insertBefore(voice.control, view.send);
-    view.form.after(voice.panel, playback.controls);
-    view.options.prepend(playback.preference);
+    if (context.entorno !== "integrado") {
+      playback = mountAssistantPlayback(notice, state => setActivity("playback", state),
+        () => view.input.focus({ preventScroll: true }));
+      voice = mountAssistantVoice(view.input, {
+        notice,
+        getTranscriber() {
+          const current = context;
+          if (!current?.vozLocal || !current.identidad || pending || skillContinuation) return null;
+          const authorized = () => context?.identidad === current.identidad && context.ambito === current.ambito
+            && context.modulo === current.modulo && !pending && opened;
+          return async (audio, signal) => {
+            if (!authorized()) return null;
+            const result = await client.transcribe(current.ambito, current.identidad, audio, signal);
+            return authorized() ? result : null;
+          };
+        },
+        onCapture() { playback.stop(); notice(""); },
+        onState: state => setActivity("capture", state),
+        onTranscript(text) {
+          const draft = view.input.value;
+          void ask(text);
+          if (draft) view.input.value = draft;
+          if (pending) view.cancel.focus({ preventScroll: true });
+        },
+      });
+      view.form.insertBefore(voice.control, view.send);
+      view.form.after(voice.panel, playback.controls);
+      view.options.prepend(playback.preference);
+    } else {
+      window.speechSynthesis?.addEventListener?.("voiceschanged", () => { if (opened) renderMessages(); });
+    }
     view.launcher.addEventListener("click", () => toggle(true));
     view.minimize.addEventListener("click", () => toggle(false));
     view.close.addEventListener("click", () => { if (expanded) resize(); toggle(false); });
@@ -973,7 +1032,7 @@ export async function mountAssistant(client) {
       if (view.settings.open) {
         view.settings.open = false;
         view.settingsToggle.focus();
-      } else if (voice.active) {
+      } else if (voice?.active) {
         voice.close();
         voice.control.focus();
         notice("Dictado cancelado.");
@@ -987,13 +1046,16 @@ export async function mountAssistant(client) {
   async function refresh(force = false) {
     const page = screen();
     if (!page) return null;
-    if (!force && page === displayedPage) return context;
+    const position = pagePosition(page);
+    if (!force && position === displayedPage) return context;
+    if (!force && refreshing && position === refreshingPage) return null;
     refreshing?.abort();
     const controller = new AbortController();
     refreshing = controller;
+    refreshingPage = position;
     try {
       const data = await client.context(page, AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]));
-      if (refreshing !== controller || !scopeLabels[data?.ambito] || !Array.isArray(data.destinos) || !Array.isArray(data.sugerencias)) return null;
+      if (refreshing !== controller || position !== pagePosition() || !scopeLabels[data?.ambito] || !Array.isArray(data.destinos) || !Array.isArray(data.sugerencias)) return null;
       const switched = !context || context.ambito !== data.ambito || context.identidad !== data.identidad;
       if (switched) {
         clear();
@@ -1001,15 +1063,26 @@ export async function mountAssistant(client) {
         turns = restoreHistory(data).map(turn => ({ ...turn, restored: true }));
         if (view) view.input.value = "";
       }
-      const changed = switched || page !== displayedPage || data.modulo !== context?.modulo
-        || data.vozLocal !== context?.vozLocal || data.lecturaLocal !== context?.lecturaLocal;
-      if (changed && skillContinuation) setSkillInput(null);
+      const relocated = position !== displayedPage;
+      const changed = switched || relocated || data.modulo !== context?.modulo
+        || data.vozLocal !== context?.vozLocal || data.lecturaLocal !== context?.lecturaLocal
+        || data.resumenPantalla !== context?.resumenPantalla || data.titulo !== context?.titulo
+        || data.accesoPantalla?.ruta !== context?.accesoPantalla?.ruta
+        || JSON.stringify(data.sugerencias) !== JSON.stringify(context?.sugerencias);
+      if (!switched && relocated) {
+        resetConversation();
+        turns = turns.filter(turn => turn.answer).map(turn => ({ ...turn, followUp: null }));
+      }
       context = data;
-      displayedPage = page;
+      retryTransient = false;
+      displayedPage = position;
       if (!view) connectView();
       view.root.hidden = false;
       if (changed) renderContext();
-      if (switched) renderMessages();
+      if (switched || relocated) {
+        renderMessages();
+        if (data.entorno === "integrado") view.transcript.scrollTop = 0;
+      }
       tours.sync(data);
       clearTimeout(expiryTimer);
       if (data.expiracion) expiryTimer = setTimeout(() => {
@@ -1020,30 +1093,40 @@ export async function mountAssistant(client) {
     } catch (error) {
       if (refreshing !== controller) return null;
       if ([401, 403, 404, 409].includes(error.status)) {
+        retryTransient = false;
         clearSession();
-        displayedPage = page;
-      } else if (context && protectedScopes.has(context.ambito) && view) {
-        view.root.hidden = true;
+        displayedPage = position;
+      } else {
+        retryTransient = true;
+        if (context && protectedScopes.has(context.ambito) && view) view.root.hidden = true;
       }
       return null;
+    } finally {
+      if (refreshing === controller) refreshing = null;
     }
   }
 
   const changed = () => {
-    if (screen() === displayedPage) return;
+    if (pagePosition() === displayedPage) return;
+    pending?.controller.abort();
     voice?.close();
     playback?.stop();
+    stopLocalSpeech();
     if (view && context && protectedScopes.has(context.ambito)) view.root.hidden = true;
     void refresh();
   };
-  const sessionChanged = () => { clearSession(); void refresh(true); };
+  const sessionChanged = () => { stopLocalSpeech(); clearSession(); void refresh(true); };
   window.addEventListener("alumni:screen-change", changed);
   window.addEventListener("popstate", changed);
   window.addEventListener("hashchange", changed);
   window.visualViewport?.addEventListener("resize", syncVisualViewport);
   window.visualViewport?.addEventListener("scroll", syncVisualViewport);
   window.addEventListener("focus", () => void refresh(true));
-  window.addEventListener("pageshow", event => { if (event.persisted) sessionChanged(); });
+  window.addEventListener("pageshow", event => {
+    if (!event.persisted) return;
+    if (context?.identidad && view) view.root.hidden = true;
+    void refresh(true);
+  });
   window.addEventListener("alumni:session-change", sessionChanged);
   window.addEventListener("alumni:tour-unavailable", event => notice(event.detail));
   if (typeof BroadcastChannel !== "undefined") {
@@ -1051,17 +1134,22 @@ export async function mountAssistant(client) {
     channel.onmessage = event => { if (event.data === "changed") sessionChanged(); };
   }
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { voice?.close(); playback?.stop(); }
+    if (document.hidden) { voice?.close(); playback?.stop(); stopLocalSpeech(); }
     if (view && context && protectedScopes.has(context.ambito)) view.root.hidden = true;
     if (!document.hidden) void refresh(true);
   });
-  window.addEventListener("pagehide", () => { voice?.close(); playback?.stop(); });
+  window.addEventListener("pagehide", () => { voice?.close(); playback?.stop(); stopLocalSpeech(); });
   document.addEventListener("input", event => {
     if (context && protectedScopes.has(context.ambito) && !view?.root.contains(event.target)) unsaved = true;
   }, true);
   document.addEventListener("click", () => setTimeout(() => {
-    if (screen() !== displayedPage) changed();
+    changed();
   }, 0), true);
-  setInterval(() => { if (!document.hidden) void refresh(true); }, 15_000);
+  const screensObserver = new MutationObserver(records => {
+    if (records.some(record => !view?.root.contains(record.target))) changed();
+  });
+  screensObserver.observe(document.body, { childList: true, subtree: true, attributes: true,
+    attributeFilter: ["aria-selected", "hidden"] });
+  setInterval(() => { if ((context || retryTransient) && !document.hidden) void refresh(true); }, 15_000);
   await refresh(true);
 }
