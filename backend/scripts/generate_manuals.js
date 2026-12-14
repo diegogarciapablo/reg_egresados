@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "../..");
 const docsRoot = path.join(rootDir, "docs/asistente");
-const outRoot = path.join(rootDir, "documentacion/manuales");
+const outRoot = path.resolve(rootDir, process.env.MANUALS_OUTPUT_DIR || ".assistant-lab/manuales-generados");
 const mdDir = path.join(outRoot, "markdown");
 const htmlDir = path.join(outRoot, "html");
 const pdfDir = path.join(outRoot, "pdf");
@@ -18,8 +18,7 @@ const SCOPES = ["publico", "graduados", "admin"];
 const ENV_MATRIX_MD = [
   "| Entorno | Puerto / Ruta | Datos | Asistente AI | Assistant Studio |",
   "| --- | --- | --- | --- | --- |",
-  "| Sistema original | `http://127.0.0.1:8080/` | Base original (`egresados_db`, 19 migraciones) | Deshabilitado (`404`) | No disponible |",
-  "| Integración original | `http://127.0.0.1:8081/` | Base original + corpus aislado solo lectura | Documental local (3 recorridos por defecto; 68 guías y 12 recorridos con `-EvaluacionLocal` opt-in) | Vista solo consulta (edición restringida a Farol) |",
+  "| Portal único | `http://127.0.0.1:8084/` | Datos del portal y biblioteca lógica de Farol | Integrado en el mismo origen | Publicación por la cuenta responsable |",
   "| Laboratorio Farol (simulado) | `http://127.0.0.1:8091/` | Base ficticia (`red_alumni_ai_ui`) + corpus y acciones (`020`–`028`) | Híbrido simulado con tareas de sesión y confirmaciones | Alumni Agent Studio con separación editorial |",
   "| Laboratorio Farol (documental) | `http://127.0.0.1:8092/` | Base ficticia + corpus aislado | Documental puro (regresiones) | Disponible con separación editorial |",
   "| Futuro despliegue en producción | Dominio institucional (no ejecutado) | Pendiente de aprobación institucional y permisos reales | Pendiente de validación y autorización | Pendiente de roles editoriales separados |",
@@ -219,7 +218,7 @@ function buildManuals(corpus) {
       "",
       "### Recorridos interactivos disponibles para usuarios",
       "",
-      "| Recorrido | Ámbito | Ruta | Integración original (`8081`) | Laboratorio Farol (`8091`/`8092`) |",
+      "| Recorrido | Ámbito | Ruta | Integración original (`8084`) | Laboratorio Farol (`8091`/`8092`) |",
       "| --- | --- | --- | --- | --- |",
       "| Buscar graduados en el Directorio (`tour-directorio`) | Público | `/directorio` | Habilitado | Habilitado |",
       "| Verificar un certificado (`tour-verificacion`) | Público | `/verificar-certificado` | Habilitado | Habilitado |",
@@ -231,9 +230,9 @@ function buildManuals(corpus) {
       "",
       "## 2. Capturas de referencia (entorno de laboratorio Farol)",
       "",
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-4-5/publico-1366.png", "Captura de laboratorio (Farol): burbuja de orientación pública en escritorio 1366 × 768 con fuentes y valoración."),
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-6-7-8/recorrido-directorio-320.png", "Captura de laboratorio (Farol): recorrido interactivo del Directorio en móvil 320 × 568."),
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-4-5/graduado-390.png", "Captura de laboratorio (Farol): asistencia en Mi Ficha Profesional en móvil 390 × 844 con cuenta ficticia."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-4-5/publico-1366.png", "Captura de laboratorio (Farol): burbuja de orientación pública en escritorio 1366 × 768 con fuentes y valoración."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-6-7-8/recorrido-directorio-320.png", "Captura de laboratorio (Farol): recorrido interactivo del Directorio en móvil 320 × 568."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-4-5/graduado-390.png", "Captura de laboratorio (Farol): asistencia en Mi Ficha Profesional en móvil 390 × 844 con cuenta ficticia."),
       "",
       sectionFromGuides("3. Guías para visitantes públicos", pubGuides, moduleLabels),
       sectionFromGuides("4. Guías para graduados autenticados", gradGuides, moduleLabels),
@@ -260,7 +259,7 @@ function buildManuals(corpus) {
       "",
       "### Notas de seguridad administrativa",
       "",
-      "- En la integración original (`http://127.0.0.1:8081/admin.html`), la sesión y el rol se validan contra `/api/auth/me` del sistema original. Las cuentas ficticias de Farol no tienen acceso.",
+      "- En el portal (`http://127.0.0.1:8084/admin.html`), Assistant Studio usa la sesión habitual y el permiso del administrador responsable.",
       "- El asistente documental local nunca ejecuta acciones destructivas, no modifica contraseñas ni sustituye confirmaciones humanas.",
       "- Evitar introducir nombres reales, correos institucionales, folios o contraseñas dentro del chat del asistente.",
       "",
@@ -288,8 +287,8 @@ function buildManuals(corpus) {
       "",
       "## 2. Capturas de referencia (entorno de laboratorio Farol)",
       "",
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-4-5/gestion-banner-1920.png", "Captura de laboratorio (Farol): convivencia de Red Alumni AI con Banner Studio en escritorio 1920 × 1080."),
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-6-7-8/recorrido-banner-1920.png", "Captura de laboratorio (Farol): recorrido interactivo guiado sobre controles reales del iframe de Banner Studio."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-4-5/gestion-banner-1920.png", "Captura de laboratorio (Farol): convivencia de Red Alumni AI con Banner Studio en escritorio 1920 × 1080."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-6-7-8/recorrido-banner-1920.png", "Captura de laboratorio (Farol): recorrido interactivo guiado sobre controles reales del iframe de Banner Studio."),
       "",
       sectionFromGuides("3. Procedimientos y solución de errores de Banner Studio", bannerGuides, moduleLabels),
     ].join("\n"),
@@ -319,8 +318,8 @@ function buildManuals(corpus) {
       "",
       "## 2. Capturas de referencia (entorno de laboratorio Farol)",
       "",
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-4-5/gestion-certificados-1920.png", "Captura de laboratorio (Farol): integración del panel de ayuda en Certificate Studio Pro en escritorio 1920 × 1080."),
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-6-7-8/recorrido-excel-1920.png", "Captura de laboratorio (Farol): recorrido interactivo de importación Excel en Certificate Studio Pro."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-4-5/gestion-certificados-1920.png", "Captura de laboratorio (Farol): integración del panel de ayuda en Certificate Studio Pro en escritorio 1920 × 1080."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-6-7-8/recorrido-excel-1920.png", "Captura de laboratorio (Farol): recorrido interactivo de importación Excel en Certificate Studio Pro."),
       "",
       sectionFromGuides("3. Procedimientos y diagnóstico de Certificate Studio Pro", certGuides, moduleLabels),
     ].join("\n"),
@@ -338,7 +337,7 @@ function buildManuals(corpus) {
       "",
       `> **${DRAFT_NOTICE}**`,
       "",
-      "> **Disponibilidad** · La edición funciona en Farol. La integración original `8081` ofrece la vista de consulta y el sistema original `8080` mantiene el asistente deshabilitado.",
+      "> **Disponibilidad** · La cuenta administradora responsable guarda y publica desde el portal en `8084`.",
       "",
       "## 1. Disponibilidad por entorno",
       "",
@@ -385,12 +384,12 @@ function buildManuals(corpus) {
       "",
       "## 5. Capturas de referencia (entorno de laboratorio Farol)",
       "",
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-16-17/06-comunicado-en-agent-studio.png", "Borrador de comunicado de la campaña de desarrollo web en Agent Studio."),
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-16-17/08-agent-studio-movil.png", "Laboratorio de agentes en la vista móvil."),
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-18-19/04-recuperada-tras-reinicio.png", "Campaña recuperada desde su sesión de Farol tras reiniciar el servicio."),
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-6-7-8/assistant-studio-1920.png", "Captura de laboratorio (Farol): vista principal de Assistant Studio en escritorio 1920 × 1080."),
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-6-7-8/laboratorio-1366.png", "Captura de laboratorio (Farol): evaluador sintético de revisiones en 1366 × 768."),
-      makeFigure("documentacion/capturas/red-alumni-ai-fases-6-7-8/aprendizaje-1366.png", "Captura de laboratorio (Farol): bandeja de señales técnicas y aprendizaje supervisado en 1366 × 768."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-16-17/06-comunicado-en-agent-studio.png", "Borrador de comunicado de la campaña de desarrollo web en Agent Studio."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-16-17/08-agent-studio-movil.png", "Laboratorio de agentes en la vista móvil."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-18-19/04-recuperada-tras-reinicio.png", "Campaña recuperada desde su sesión de Farol tras reiniciar el servicio."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-6-7-8/assistant-studio-1920.png", "Captura de laboratorio (Farol): vista principal de Assistant Studio en escritorio 1920 × 1080."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-6-7-8/laboratorio-1366.png", "Captura de laboratorio (Farol): evaluador sintético de revisiones en 1366 × 768."),
+      makeFigure("documentacion/historicos/capturas/red-alumni-ai-fases-6-7-8/aprendizaje-1366.png", "Captura de laboratorio (Farol): bandeja de señales técnicas y aprendizaje supervisado en 1366 × 768."),
     ].join("\n"),
   });
 
@@ -398,7 +397,7 @@ function buildManuals(corpus) {
   const guideRows = guides.map(g => `| \`${g.id}\` | ${g.acceso} | \`${g.modulo}\` | \`${g.ruta}\` | \`${g.estado}\` |`).join("\n");
   const skillRows = skills.map(s => `| \`${s.id}\` | ${s.acceso} | ${s.nombre} | ${s.intenciones.join(", ")} | ${s.origen} |`).join("\n");
   const tourRows = tours.map(t => {
-    const inOriginal = ["tour-directorio", "tour-verificacion", "tour-cv"].includes(t.id) ? "Sí" : "No (solo Farol)";
+    const inOriginal = ["tour-directorio", "tour-verificacion", "tour-cv"].includes(t.id) ? "Sí" : "No (portal único)";
     return `| \`${t.id}\` | ${t.acceso} | ${t.categoria} | \`${t.rutaInicial}\` | ${t.pasos.length} | ${inOriginal} |`;
   }).join("\n");
 
@@ -421,12 +420,10 @@ function buildManuals(corpus) {
       "",
       "- **Base principal (`egresados_db`)**: PostgreSQL 16 sobre volumen `reg_egresados_colores_egresados_pg_data` con **19 migraciones** (`001` a `019`). Contiene **0 tablas ni esquemas del asistente**.",
       "- **Base aislada del asistente (`egresados_ai_lab_db`)** · PostgreSQL 16 en la red interna `egresados_ai_lab_net`, sin puerto publicado al host. Aloja `red_alumni_ai_lab` y `red_alumni_ai_ui`. Las migraciones aisladas `020`–`028` abarcan corpus, presupuesto, edición, acciones, flujos, memoria de trabajo y confirmación de fondos.",
-      "- **Puerta de enlace original (`egresados_ai_original_local`, `127.0.0.1:8081`)**: proxy de loopback implementado en `originalAssistantGateway.js`, `originalLocalRuntime.js` y `assistantOriginalLocal.js`. Reenvía tráfico de la aplicación a `http://egresados_frontend` y atiende `/api/asistente/*` localmente con pools de solo lectura (`ai_read_publico`, `ai_read_graduados`, `ai_read_admin`).",
       "- **Control de red**: la red de borde `egresados_ai_lab_ui_net` opera con `enable_ip_masquerade=false` (sin NAT saliente) y el gateway rechaza cabeceras de proxy (`forwarded`, `x-real-ip`, `x-forwarded-*`), orígenes externos y rutas con `//` o `\\`.",
       "",
       "## 2. Seguridad, autenticación y roles PostgreSQL",
       "",
-      "- **Autenticación real en `8081`**: `readOriginalPrincipal` extrae exclusivamente el par firmado `session` + `session.sig` (descarta `alumni_lab_session`, cookies duplicadas o sin firma) y revalida contra `GET /api/auth/me` con `redirect: 'error'`. Verifica `user.isActive === true`, UUID válido y rol real en servidor.",
       "- **Vinculación de sesión**: `createAssistantWeb` genera un token HMAC-SHA256 (`x-alumni-context`) ligado a `(user.id, user.role, sha256(cookie))` con clave aleatoria por proceso. El cambio de cuenta, expiración o cierre invalida inmediatamente el historial privado.",
       "- **Principio de mínimo privilegio en PostgreSQL**: los lectores `ai_read_*` solo tienen `SELECT` sobre las vistas aprobadas de su ámbito; `ai_eval_*` solo se usan en laboratorio; `ai_events`, `ai_llm_budget`, `ai_studio` y `ai_studio_signal` tienen permisos acotados por tabla. El rol propietario `assistant_lab_owner` nunca atiende consultas de usuarios.",
       "- **Protección de credenciales y datos**: `.env` y `.assistant-lab/` están excluidos de Git y del contexto Docker. `containsSensitiveValue` bloquea correos, códigos personales y credenciales antes de enrutar consultas. `original-local` desactiva escritura de feedback (`feedbackEnabled: false`) y señales de recorridos (`context?.entorno === 'original-local'`).",
@@ -440,17 +437,12 @@ function buildManuals(corpus) {
       "## 4. Comandos operativos locales",
       "",
       "```powershell",
-      "# Iniciar o detener solo la integración original con Alumni AI (127.0.0.1:8081)",
-      ".\\pruebas_desarrollo\\assistant\\run-original-local.ps1",
-      "# Modalidad explícita de evaluación documental local (deshabilitada por defecto; 68 guías en evaluación y 12 recorridos)",
-      ".\\pruebas_desarrollo\\assistant\\run-original-local.ps1 -EvaluacionLocal",
-      ".\\pruebas_desarrollo\\assistant\\run-original-local.ps1 -Detener",
       "",
       "# Iniciar o detener el laboratorio Farol híbrido simulado (8091) o documental (8092)",
       ".\\pruebas_desarrollo\\assistant\\run-web-lab.ps1",
       ".\\pruebas_desarrollo\\assistant\\run-web-lab.ps1 -Modo documental",
       "",
-      "# Ejecutar suite completa de Node (59 pruebas) + banco de 132 casos (con 8081/8091/8092 detenidos)",
+      "# Ejecutar suite completa de Node (59 pruebas) + banco de 132 casos (con servicios de pruebas detenidos)",
       ".\\pruebas_desarrollo\\assistant\\run-local.ps1",
       "",
       "# Regenerar manuales (Markdown, HTML y PDF)",
@@ -464,7 +456,7 @@ function buildManuals(corpus) {
       "### 5.1 Arquitectura y requisitos del VPS",
       "",
       "- **Arquitectura recomendada**: mantener el servicio principal de Red Alumni (`egresados2-frontend`, `egresados2-backend`, `egresados2-db`) separado de la base del corpus del asistente (`red_alumni_ai_lab`) en red interna Docker sin exposición pública del puerto 5432.",
-      "- **Requisitos mínimos adicionales del VPS**: +512 MB RAM dedicados para el servicio del asistente y PostgreSQL de corpus (adicionales a los límites actuales de `docker-compose.vps.yml`), 1 vCPU compartida, volumen persistente dedicado para el corpus y cifrado TLS en el proxy inverso.",
+      "- **Requisitos mínimos adicionales del VPS**: +512 MB RAM dedicados para el servicio del asistente y PostgreSQL de corpus (adicionales a los límites actuales de `docker/docker-compose.vps.yml`), 1 vCPU compartida, volumen persistente dedicado para el corpus y cifrado TLS en el proxy inverso.",
       "- **Configuración segura**: definir `CERTIFICATE_VERIFICATION_URL` con dominio HTTPS institucional, mantener `COOKIE_SECURE=true` detrás de HTTPS, restringir `ASSISTANT_ENABLED` mediante interruptor explícito, aplicar `rate-limit`, `helmet`, `Cache-Control: no-store` y prohibir cabeceras de suplantación no confiables.",
       "- **Migraciones aisladas** · Aplicar `001`–`019` en la base de la aplicación y `020`–`028` exclusivamente en la base separada del asistente con roles PostgreSQL de mínimo privilegio (`ai_read_*`, `ai_events`, `ai_llm_budget`, `ai_studio`, `ai_actions`).",
       "- **Gestión de credenciales y presupuesto Groq**: almacenar `ASSISTANT_LLM_API_KEY` en variables de entorno protegidas del host (fuera del repositorio y sin exposición en logs), mantener límites estrictos de RPM/TPM y cuota diaria por ámbito en `assistant_events.llm_budget`, con degradación automática a motor documental al agotarse el saldo.",
@@ -475,7 +467,7 @@ function buildManuals(corpus) {
       "",
       "1. **Revisión y aprobación humana de las 68 guías** actualmente en `pendiente_aprobacion` (`0` guías publicadas).",
       "2. **Asignación de permisos editoriales reales con separación de funciones** (actualmente existe un único administrador `admin@example.test`, insuficiente para aprobación dual).",
-      "3. **Validación manual autenticada** en `127.0.0.1:8081` con la cuenta administrativa original y una cuenta real de graduado.",
+      "3. **Validación manual autenticada** en `127.0.0.1:8084` con la cuenta administrativa original y una cuenta real de graduado.",
       "4. **Validación real de GroqCloud a través del endpoint operativo** (actualmente solo validado mediante el evaluador sintético de Fase 3.1 con Taller Farol) y revisión institucional de la política de privacidad / Zero Data Retention de Groq.",
       "5. **Aprovisionamiento de infraestructura y variables de producción** (TLS, `CERTIFICATE_VERIFICATION_URL`, cuotas, monitoreo y alertas en VPS).",
       "",
@@ -495,7 +487,7 @@ function buildManuals(corpus) {
       "",
       `### 6.3 Recorridos interactivos (${tours.length})`,
       "",
-      "| ID | Ámbito | Tipo | Ruta inicial | Pasos | Habilitado en `8081` |",
+      "| ID | Ámbito | Tipo | Ruta inicial | Pasos | Habilitado en `8084` |",
       "| --- | --- | --- | --- | ---: | --- |",
       tourRows,
     ].join("\n"),
@@ -503,18 +495,18 @@ function buildManuals(corpus) {
 
   // 7. Guías rápidas de procedimientos principales
   const quickPick = [
-    ["pub-directorio", "8080 · 8081 · Farol", "tour-directorio (8081 y Farol)"],
-    ["pub-registro", "8080 · 8081 · Farol", "tour-registro (solo Farol)"],
-    ["pub-verificar-certificado", "8080 · 8081 · Farol", "tour-verificacion (8081 y Farol)"],
-    ["grad-editar-ficha", "8080 · 8081 · Farol", "tour-ficha (solo Farol)"],
-    ["grad-cv", "8080 · 8081 · Farol", "tour-cv (8081 y Farol)"],
-    ["grad-cartas", "8080 · 8081 · Farol", "Guía documental"],
-    ["grad-publicar-consulta", "8080 · 8081 · Farol", "Guía documental"],
-    ["adm-moderar-ficha", "8080 · 8081 · Farol", "Guía documental"],
-    ["adm-banner-crear", "8080 · 8081 · Farol", "tour-banner (solo Farol)"],
-    ["adm-cert-plantilla", "8080 · 8081 · Farol", "tour-cert-plantilla (solo Farol)"],
-    ["adm-cert-importar", "8080 · 8081 · Farol", "tour-cert-excel (solo Farol)"],
-    ["adm-cert-emision-lote", "8080 · 8081 · Farol", "Guía documental"],
+    ["pub-directorio", "Portal único", "tour-directorio (portal único)"],
+    ["pub-registro", "Portal único", "tour-registro (portal único)"],
+    ["pub-verificar-certificado", "Portal único", "tour-verificacion (portal único)"],
+    ["grad-editar-ficha", "Portal único", "tour-ficha (portal único)"],
+    ["grad-cv", "Portal único", "tour-cv (portal único)"],
+    ["grad-cartas", "Portal único", "Guía documental"],
+    ["grad-publicar-consulta", "Portal único", "Guía documental"],
+    ["adm-moderar-ficha", "Portal único", "Guía documental"],
+    ["adm-banner-crear", "Portal único", "tour-banner (portal único)"],
+    ["adm-cert-plantilla", "Portal único", "tour-cert-plantilla (portal único)"],
+    ["adm-cert-importar", "Portal único", "tour-cert-excel (portal único)"],
+    ["adm-cert-emision-lote", "Portal único", "Guía documental"],
   ];
   const byId = new Map(guides.map(g => [g.id, g]));
   const quickCards = quickPick.map(([id, availability, tourNote], idx) => {

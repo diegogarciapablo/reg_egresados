@@ -1,5 +1,7 @@
 import { AppError, NotFoundError } from "../../shared/errors/AppError.js";
+import { isPublished } from "../../domain/graduate/publication.js";
 import { assertOwnsGraduate } from "./updateGraduateProfile.js";
+import { validateCertificateAttachments } from "./certificateAttachment.js";
 
 export function makeUpdateGraduateTechnologies({ graduateRepository, userRepository, auditLogRepository }) {
   return async function updateGraduateTechnologies({ userId, technologyIds }) {
@@ -121,16 +123,11 @@ export function makeUpdateGraduateExperiences({ graduateRepository, userReposito
   };
 }
 
-export function makeUpdateGraduateCertificates({ graduateRepository, userRepository, auditLogRepository }) {
+export function makeUpdateGraduateCertificates({ graduateRepository, userRepository, auditLogRepository, certificateFileStore }) {
   return async function updateGraduateCertificates({ userId, certificates }) {
     const graduate = await assertOwnsGraduate({ graduateRepository, userId });
     const oldCerts = (await graduateRepository.getFullProfile(graduate.id))?.certificates || [];
-    const ownedPrefix = `/api/graduates/certificates/${graduate.id}/`;
-    for (const cert of certificates) {
-      if (cert.fileUrl && cert.fileUrl.startsWith("/api/") && !cert.fileUrl.startsWith(ownedPrefix)) {
-        throw new AppError("No puedes asociar un archivo digital que pertenece a otro perfil.");
-      }
-    }
+    await validateCertificateAttachments(graduate, certificates, oldCerts, certificateFileStore);
     const result = await graduateRepository.setCertificates(graduate.id, certificates);
 
     if (auditLogRepository) {
@@ -170,11 +167,16 @@ export function makeGetCertificateFile({ graduateRepository, certificateFileStor
 
     const isOwner = Boolean(userId && graduate.userId === userId);
     const isAdmin = userRole === "admin";
-    if (!isOwner && !isAdmin && graduate.visibility === "private") {
+    if (!isOwner && !isAdmin && !isPublished(graduate)) {
       throw new NotFoundError("Certificado no encontrado");
     }
 
-    const file = await certificateFileStore.read(graduate, filename);
+    const { certificates } = await graduateRepository.getFullProfile(graduate.id);
+    const path = `/api/graduates/certificates/${graduate.id}/${filename}`;
+    const attached = certificates.some(cert => cert.file_url === path);
+    if (!attached && !isOwner && !isAdmin) throw new NotFoundError("Certificado no encontrado");
+
+    const file = await certificateFileStore.read(attached ? graduate : graduate.id, filename);
     if (!file) throw new NotFoundError("Certificado no encontrado");
     return file;
   };

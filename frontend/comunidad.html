@@ -306,12 +306,13 @@
           <div id="answersList"></div>
 
           <!-- Formulario de Respuesta -->
+          <p id="threadReplyStatus" role="status" hidden></p>
           <div class="reply-form-card">
             <h4 class="reply-form-title">Tu respuesta</h4>
             <p class="reply-form-desc">
               Tu aporte aparecerá con tu nombre, distintivo verificado y sello docente si corresponde, quedando disponible como referencia técnica para la comunidad.
             </p>
-            <textarea id="replyContent" rows="4" class="community-textarea" placeholder="Escribe tu orientación o solución técnica aquí..."></textarea>
+            <textarea id="replyContent" aria-label="Tu respuesta" rows="4" class="community-textarea" placeholder="Escribe tu orientación o solución técnica aquí..."></textarea>
             <div class="reply-form-actions">
               <button type="button" id="btnSubmitReply" class="btn btn-primary">Publicar Respuesta</button>
             </div>
@@ -452,11 +453,11 @@
             <div class="suggestion-options-box">
               <label class="suggestion-option-check">
                 <input type="checkbox" id="suggestionIsAnonymous">
-                <span><strong>Enviar de forma anónima</strong> (no se vinculará tu identidad ni correo a este mensaje)</span>
+                <span><strong>Enviar de forma anónima</strong> (el equipo que revisa la sugerencia no verá tu identidad)</span>
               </label>
               <label class="suggestion-option-check">
                 <input type="checkbox" id="suggestionWantsResponse">
-                <span><strong>Quiero recibir una respuesta oficial de la dirección</strong> (requiere iniciar sesión con tu usuario)</span>
+                <span><strong>Quiero recibir una respuesta oficial de la dirección</strong> (inicia sesión para recibirla en tus notificaciones)</span>
               </label>
             </div>
           </div>
@@ -597,10 +598,15 @@
         </div>
 
         <div class="community-form-field">
-          <label for="manageAdminNotes" class="community-form-label">Notas internas / Respuesta oficial:</label>
-          <textarea id="manageAdminNotes" rows="4" class="community-textarea" placeholder="Notas de seguimiento de la dirección o respuesta formal que se enviará al correo del graduado..."></textarea>
+          <label for="manageAdminNotes" class="community-form-label">Notas internas:</label>
+          <textarea id="manageAdminNotes" rows="4" class="community-textarea" placeholder="Notas de seguimiento de la dirección..."></textarea>
         </div>
 
+        <div id="manageReplyGroup" class="community-form-field" hidden>
+          <label for="manageReply" class="community-form-label">Respuesta para el autor</label>
+          <textarea id="manageReply" rows="3" maxlength="2000" class="community-textarea"></textarea>
+          <button type="button" class="btn btn-secondary" id="btnSendSuggestionReply">Enviar respuesta</button>
+        </div>
         <div id="manageRejectionGroup" class="community-form-field" style="display: none;">
           <label for="manageRejectionReason" class="community-form-label community-form-label-danger">Motivo de desestimación (explicación de no viabilidad):</label>
           <textarea id="manageRejectionReason" rows="3" class="community-textarea community-textarea-danger" placeholder="Explica con respeto y claridad por qué no es viable en este momento..."></textarea>

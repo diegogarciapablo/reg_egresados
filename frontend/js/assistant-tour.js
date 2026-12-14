@@ -79,7 +79,7 @@ export function mountTourEngine(client, { onOpen, onClose }) {
   const reported = new Set();
 
   function signal(category) {
-    if (!tour || !inModule() || !client.tourSignal || context?.entorno === "original-local") return;
+    if (!tour || !inModule() || !client.tourSignal) return;
     const event = tour.id + "." + index + "." + category;
     if (reported.has(event)) return;
     reported.add(event);

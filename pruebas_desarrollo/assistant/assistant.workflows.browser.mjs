@@ -14,7 +14,7 @@ const origin = "http://127.0.0.1:8091";
 const actions = "/api/asistente/acciones";
 const studio = "/api/asistente/studio";
 const adminRoute = "/admin?entity=assistant-studio";
-const captures = path.join(root, "documentacion/capturas/red-alumni-ai-fases-16-17");
+const captures = path.join(root, ".assistant-lab/capturas/red-alumni-ai-fases-16-17");
 mkdirSync(captures, { recursive: true });
 const browser = await chromium.launch({ executablePath: binary });
 

@@ -238,13 +238,14 @@ function renderProposalCard(proposal) {
   const statusLabel = statusLabels[proposal.status] || proposal.status;
 
   const hasVoted = Boolean(proposal.has_voted_this_week);
+  const isOpen = proposal.status === "open";
 
   card.innerHTML = `
     <div class="proposal-vote-box">
       <div class="proposal-vote-count" id="votesCount-${proposal.id}">${proposal.votes_count || 0}</div>
       <div class="proposal-vote-label">Apoyos</div>
-      <button type="button" class="btn-vote-weekly ${hasVoted ? 'voted' : ''}" data-id="${proposal.id}" ${hasVoted ? 'disabled' : ''}>
-        ${hasVoted ? '✓ Apoyaste' : '▲ Apoyar'}
+      <button type="button" class="btn-vote-weekly ${hasVoted ? 'voted' : ''}" data-id="${proposal.id}" ${!isOpen || hasVoted ? 'disabled' : ''}>
+        ${!isOpen ? 'Votación cerrada' : hasVoted ? '✓ Apoyaste' : '▲ Apoyar'}
       </button>
     </div>
     <div class="proposal-content">
@@ -374,6 +375,10 @@ function prependCommunityAvatar(badge, photoUrl) {
 function renderQuestionCard(req) {
   const card = document.createElement("div");
   card.className = "qa-card";
+  if (req.disabled) {
+    card.append(el("p", { text: req.description }));
+    return card;
+  }
 
   const isResolved = Boolean(req.is_resolved);
   const techChips = Array.isArray(req.technologies)
@@ -446,6 +451,15 @@ async function openQuestionThread(requestId) {
   techsEl.innerHTML = "";
   answersListEl.innerHTML = '<div class="empty-state">Cargando respuestas...</div>';
 
+  const replyInput = document.getElementById("replyContent");
+  const replyButton = document.getElementById("btnSubmitReply");
+  replyInput.disabled = true;
+  replyButton.disabled = true;
+  const replyForm = replyInput.closest(".reply-form-card");
+  const replyStatus = document.getElementById("threadReplyStatus");
+  replyStatus.hidden = true;
+  replyStatus.replaceChildren();
+  replyForm.hidden = true;
   try {
     const res = await api.communityHelp.getRequest(requestId);
     const req = res.request;
@@ -453,6 +467,23 @@ async function openQuestionThread(requestId) {
 
     titleEl.textContent = req.title;
     bodyEl.textContent = req.description;
+    if (req.disabled) {
+      answersCountText.textContent = "";
+      answersListEl.replaceChildren();
+      return;
+    }
+    const eligibility = currentUser
+      ? await api.voice.getMyEligibility().catch(() => null)
+      : { eligible: true };
+    const canReply = Boolean(eligibility?.eligible);
+    replyForm.hidden = !canReply;
+    if (!canReply) {
+      replyStatus.textContent = eligibility?.reason || "No se pudo comprobar si puedes participar. Vuelve a cargar el hilo.";
+      if (eligibility?.reason) replyStatus.append(" ", el("a", { href: "/fichapersonal", text: "Ir a Mi ficha" }));
+      replyStatus.hidden = false;
+    }
+    replyInput.disabled = !canReply;
+    replyButton.disabled = !canReply;
 
     const authorName = `${req.first_name || ""} ${req.last_name || ""}`.trim() || "Graduado";
     const dateFormatted = new Date(req.created_at).toLocaleDateString("es-ES", {
@@ -493,7 +524,7 @@ async function openQuestionThread(requestId) {
       );
     } else {
       answersListEl.innerHTML = "";
-      const isQuestionAuthor = currentGraduate && currentGraduate.id === req.graduate_id;
+      const isQuestionAuthor = req.is_own && canReply;
 
       answers.forEach((ans) => {
         answersListEl.appendChild(renderAnswerCard(ans, req, isQuestionAuthor));
@@ -507,6 +538,10 @@ async function openQuestionThread(requestId) {
 function renderAnswerCard(answer, request, isQuestionAuthor) {
   const card = document.createElement("div");
   card.className = `answer-card ${answer.is_accepted ? 'accepted-solution' : ''}`;
+  if (answer.disabled) {
+    card.append(el("p", { text: answer.content }));
+    return card;
+  }
 
   const authorName = `${answer.first_name || ""} ${answer.last_name || ""}`.trim() || "Graduado";
   const dateFormatted = new Date(answer.created_at).toLocaleDateString("es-ES", {
@@ -773,7 +808,7 @@ async function loadRadiography() {
         <div class="kpi-card">
           <div class="kpi-card-title">Inserción en Informática / TI</div>
           <div class="kpi-card-number is-emerald">${itPercent}%</div>
-          <div class="kpi-card-sub">${data.itRelation.software_it} de las ${itTotal} experiencias laborales registradas fueron en desarrollo de software o TI pura</div>
+          <div class="kpi-card-sub">${data.itRelation.software_it} de las ${itTotal} registros por área publicados corresponden a desarrollo de software o TI pura</div>
           <div class="metrics-progress-bar">
             <div class="metrics-progress-fill-it" style="width: ${itPercent}%;" title="Software / TI: ${itPercent}%"></div>
             <div class="metrics-progress-fill-rel" style="width: ${relPercent}%;" title="Rol Relacionado: ${relPercent}%"></div>
@@ -1373,6 +1408,26 @@ function initEventHandlers() {
     if (rejGroup) rejGroup.style.display = isNotViable ? "block" : "none";
   });
 
+  document.getElementById("btnSendSuggestionReply")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const input = document.getElementById("manageReply");
+    if (!input.value.trim()) {
+      input.focus();
+      return notifyCommunity("Escribe una respuesta antes de enviarla.", "error");
+    }
+    button.disabled = true;
+    try {
+      const id = document.getElementById("manageSuggestionId").value;
+      await api.voice.replyToSuggestion(id, input.value.trim());
+      input.value = "";
+      notifyCommunity("Respuesta enviada.", "success");
+    } catch (err) {
+      notifyCommunity(err.message || "No se pudo enviar la respuesta.", "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   document.getElementById("btnSaveManage")?.addEventListener("click", async () => {
     const id = document.getElementById("manageSuggestionId")?.value;
     const status = document.getElementById("manageStatusSelect")?.value;
@@ -1460,14 +1515,14 @@ function renderAdminSuggestionCard(s) {
   const statusLabel = statusMap[s.status] || s.status;
 
   const authorName = s.is_anonymous
-    ? "Anónimo (autor no identificado)"
+    ? "Anónimo"
     : `${s.first_name || ""} ${s.last_name || ""} (${s.user_email || "Registrado"})`.trim();
 
   card.innerHTML = `
     <div class="admin-sugg-header">
       <div class="admin-sugg-user">
         <span class="admin-sugg-author">${communityIcon("user", 15)} ${escapeHtml(authorName)}</span>
-        ${s.wants_response ? `<span class="admin-sugg-response-pill">${communityIcon("mail", 13)} Solicita respuesta: ${escapeHtml(s.contact_email || "correo del perfil")}</span>` : ""}
+        ${s.wants_response ? `<span class="admin-sugg-response-pill">${communityIcon("mail", 13)} Solicita respuesta</span>` : ""}
       </div>
       <div class="admin-sugg-badges">
         <span class="admin-sugg-date">${dateFormatted}</span>
@@ -1496,7 +1551,7 @@ function renderAdminSuggestionCard(s) {
 
     ${s.admin_notes ? `
       <div class="admin-sugg-note-box">
-        <strong>Notas administrativas / Respuesta registrada:</strong>
+        <strong>Notas administrativas:</strong>
         <p>${escapeHtml(s.admin_notes)}</p>
       </div>
     ` : ""}
@@ -1562,6 +1617,8 @@ function openManageModal(s) {
   if (!modal) return;
 
   document.getElementById("manageSuggestionId").value = s.id;
+  document.getElementById("manageReplyGroup").hidden = !s.wants_response;
+  document.getElementById("manageReply").value = "";
   document.getElementById("manageStatusSelect").value = s.status || "received";
   document.getElementById("manageAdminNotes").value = s.admin_notes || "";
   document.getElementById("manageRejectionReason").value = s.rejection_reason || "";

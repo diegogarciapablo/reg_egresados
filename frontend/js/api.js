@@ -1,13 +1,8 @@
 // Modulo unico de comunicacion con el backend.
 // Ninguna otra pantalla debe usar fetch() directamente: todas pasan por aqui.
-// En el VPS (puerto 8084), apunta automaticamente al backend en el puerto 3004
-// de la misma IP publica (ej. http://187.41.117.126:3004/api).
+// Docker y Express exponen /api desde el mismo origen del portal.
 
-const API_ORIGIN =
-  window.API_ORIGIN ||
-  (window.location.port === "8084"
-    ? `${window.location.protocol}//${window.location.hostname}:3004`
-    : "");
+const API_ORIGIN = window.API_ORIGIN || "";
 
 const BASE_URL = `${API_ORIGIN}/api`;
 
@@ -136,7 +131,8 @@ const api = {
   },
   directory: {
     list: (params) => request("/graduates", { params }),
-    getByCode: (code) => request(`/graduates/${encodeURIComponent(code)}`),
+    getByCode: (code) => request(`/graduates/${encodeURIComponent(code)}`, { sameOrigin: true }),
+    getOwnerCv: (code) => request(`/graduates/${encodeURIComponent(code)}/cv`, { sameOrigin: true }),
     recommend: (id, payload) => request(`/graduates/${id}/recommendations`, { method: "POST", body: payload }),
   },
   catalogs: {
@@ -159,15 +155,6 @@ const api = {
     setCertificates: (certificates) => request("/me/profile/certificates", { method: "PUT", body: { certificates } }),
     requestPublish: () => request("/me/profile/request-publish", { method: "POST" }),
   },
-  coverLetters: {
-    list: () => request("/me/cover-letters"),
-    get: (id) => request(`/me/cover-letters/${id}`),
-    create: (payload) => request("/me/cover-letters", { method: "POST", body: payload }),
-    update: (id, payload) => request(`/me/cover-letters/${id}`, { method: "PATCH", body: payload }),
-    setTechnologies: (id, technologyIds) => request(`/me/cover-letters/${id}/technologies`, { method: "PUT", body: { technologyIds } }),
-    setSoftSkills: (id, softSkillIds) => request(`/me/cover-letters/${id}/soft-skills`, { method: "PUT", body: { softSkillIds } }),
-    setSelections: (id, technologyIds, softSkillIds) => request(`/me/cover-letters/${id}/selections`, { method: "PUT", body: { technologyIds, softSkillIds } }),
-  },
   admin: {
     entities: () => request("/admin/entities"),
     listEntity: (entity, q = "") => request(`/admin/entities/${encodeURIComponent(entity)}`, { params: { q } }),
@@ -175,6 +162,21 @@ const api = {
     updateEntity: (entity, id, changes) => request(`/admin/entities/${encodeURIComponent(entity)}/${encodeURIComponent(id)}`, { method: "PATCH", body: { changes } }),
     setEntityActive: (entity, id, isActive) => request(`/admin/entities/${encodeURIComponent(entity)}/${encodeURIComponent(id)}/active`, { method: "PATCH", body: { isActive } }),
     moderateGraduate: (id, payload) => request(`/admin/graduates/${id}/moderate`, { method: "POST", body: payload }),
+  },
+  messages: {
+    list: (params, signal) => request("/mensajes", { params, signal, sameOrigin: true }),
+    open: (graduateId, signal) => request("/mensajes/conversaciones", {
+      method: "POST", body: { graduateId }, signal, sameOrigin: true,
+    }),
+    history: (id, params, signal) => request(`/mensajes/conversaciones/${encodeURIComponent(id)}`, {
+      params, signal, sameOrigin: true,
+    }),
+    send: (id, body, signal) => request(`/mensajes/conversaciones/${encodeURIComponent(id)}`, {
+      method: "POST", body, signal, sameOrigin: true,
+    }),
+    markRead: (id, through, signal) => request(`/mensajes/conversaciones/${encodeURIComponent(id)}/leido`, {
+      method: "POST", body: { through }, signal, sameOrigin: true,
+    }),
   },
   postgraduate: {
     list: (params) => request("/posgrados", { params }),
@@ -188,6 +190,7 @@ const api = {
   voice: {
     submitSuggestion: (payload) => request("/voice/suggestions", { method: "POST", body: payload }),
     listSuggestions: (params) => request("/voice/suggestions", { params }),
+    replyToSuggestion: (id, message) => request(`/voice/suggestions/${encodeURIComponent(id)}/reply`, { method: "POST", body: { message } }),
     updateSuggestion: (id, payload) => request(`/voice/suggestions/${encodeURIComponent(id)}`, { method: "PATCH", body: payload }),
     getPulse: () => request("/voice/pulse"),
     listProposals: (params) => request("/voice/proposals", { params }),

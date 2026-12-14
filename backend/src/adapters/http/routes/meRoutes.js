@@ -4,7 +4,7 @@ import { AppError } from "../../../shared/errors/AppError.js";
 import { requireAuth } from "../middleware/auth.js";
 import {
   validateBody,
-  profileUpdateSchema,
+  fullProfileUpdateSchema,
   visibilitySchema,
   technologiesSelectionSchema,
   softSkillsSelectionSchema,
@@ -12,8 +12,6 @@ import {
   projectsSelectionSchema,
   experiencesSelectionSchema,
   certificatesSelectionSchema,
-  coverLetterSchema,
-  coverLetterSelectionsSchema,
 } from "../../../shared/validation/schemas.js";
 
 const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -66,13 +64,13 @@ function uploadCertificateFile(req, res, next) {
   });
 }
 
-export function meRoutes({ profileController, coverLetterController }) {
+export function meRoutes({ profileController }) {
   const router = Router();
 
   router.use(requireAuth);
 
   router.get("/profile", profileController.getMyProfile);
-  router.patch("/profile", validateBody(profileUpdateSchema), profileController.patchProfile);
+  router.patch("/profile", validateBody(fullProfileUpdateSchema), profileController.patchProfile);
   router.post("/profile/request-publish", profileController.requestPublish);
   router.get("/profile/photo/:graduateId", profileController.getPhoto);
   router.put("/profile/photo", uploadProfilePhoto, profileController.uploadPhoto);
@@ -85,15 +83,6 @@ export function meRoutes({ profileController, coverLetterController }) {
   router.post("/profile/certificates/file", uploadCertificateFile, profileController.uploadCertificateFile);
   router.put("/profile/certificates", validateBody(certificatesSelectionSchema), profileController.putCertificates);
   router.patch("/profile/visibility", validateBody(visibilitySchema), profileController.patchVisibility);
-
-  router.get("/cover-letters", coverLetterController.list);
-  router.post("/cover-letters", validateBody(coverLetterSchema), coverLetterController.create);
-  router.get("/cover-letters/:id", coverLetterController.getOne);
-  router.patch("/cover-letters/:id", validateBody(coverLetterSchema), coverLetterController.patch);
-  router.put("/cover-letters/:id/technologies", validateBody(technologiesSelectionSchema), coverLetterController.putTechnologies);
-  router.put("/cover-letters/:id/soft-skills", validateBody(softSkillsSelectionSchema), coverLetterController.putSoftSkills);
-  router.put("/cover-letters/:id/selections", validateBody(coverLetterSelectionsSchema), coverLetterController.putSelections);
-  router.post("/cover-letters/:id/print", coverLetterController.print);
 
   return router;
 }

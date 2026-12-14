@@ -43,7 +43,7 @@ const intents = ["saludo", "orientacion", "informativa", "navegacion", "tutorial
   "administrativa", "accion_no_autorizada", "aclarar", "fuera_alcance", "acceso_no_autorizado"];
 const split = value => value.split(",").map(item => item.trim()).filter(Boolean);
 
-export function draftForm({ kind, item, scope, catalog, save, validate, message, latest = 0 }) {
+export function draftForm({ kind, item, scope, catalog, save, validate, message, latest = 0, autoPublish = false }) {
   const form = element("form", "as-card as-form");
   const content = element("div", "as-field-grid");
   form.append(element("h3", "", item?.id ? "Nueva revisión de " + item.id : "Nuevo borrador"), content);
@@ -175,13 +175,13 @@ export function draftForm({ kind, item, scope, catalog, save, validate, message,
   actions.append(button("Validar campos", "btn btn-secondary", () => {
     if (form.reportValidity()) void validate(body()).then(() => message("Estructura compatible.")).catch(error => message(error.message, true));
   }));
-  const submit = element("button", "btn btn-primary", "Guardar borrador");
+  const submit = element("button", "btn btn-primary", autoPublish ? "Guardar y publicar" : "Guardar borrador");
   submit.type = "submit";
   actions.append(submit);
   form.append(actions, output);
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!confirm("¿Guardar esta revisión como borrador?")) return;
+    if (!autoPublish && !confirm("¿Guardar esta revisión como borrador?")) return;
     submit.disabled = true;
     try { await save(body()); } catch (error) { message(error.message, true); }
     finally { submit.disabled = false; }

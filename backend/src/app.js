@@ -13,7 +13,6 @@ import { pool, withTransaction } from "./config/database.js";
 import { PgUserRepository } from "./adapters/persistence/postgres/repositories/PgUserRepository.js";
 import { PgGraduateRepository } from "./adapters/persistence/postgres/repositories/PgGraduateRepository.js";
 import { PgRecommendationRepository } from "./adapters/persistence/postgres/repositories/PgRecommendationRepository.js";
-import { PgCoverLetterRepository } from "./adapters/persistence/postgres/repositories/PgCoverLetterRepository.js";
 import { PgAdminEntityRepository } from "./adapters/persistence/postgres/repositories/PgAdminEntityRepository.js";
 import { PgCatalogRepository } from "./adapters/persistence/postgres/repositories/PgCatalogRepository.js";
 import { PgNotificationRepository } from "./adapters/persistence/postgres/repositories/PgNotificationRepository.js";
@@ -37,7 +36,7 @@ import { makeRequestPasswordReset, makeResetPassword } from "./application/auth/
 import { emailService } from "./shared/email/emailService.js";
 import { makeListTechnologies, makeListSoftSkills, makeListLanguages } from "./application/catalog/getCatalogs.js";
 import { makeGetDirectory } from "./application/graduate/getDirectory.js";
-import { makeGetPublicProfile } from "./application/graduate/getPublicProfile.js";
+import { makeGetPublicProfile, makeGetOwnerCvProfile } from "./application/graduate/getPublicProfile.js";
 import {
   makeGetMyProfile,
   makeUpdateGraduateProfile,
@@ -64,13 +63,6 @@ import { makeNotificationService } from "./application/notification/notification
 import { makeNotificationController } from "./adapters/http/controllers/notificationController.js";
 import { notificationRoutes } from "./adapters/http/routes/notificationRoutes.js";
 import {
-  makeCreateCoverLetter,
-  makeListCoverLetters,
-  makeGetCoverLetter,
-  makeUpdateCoverLetter,
-  makeSetCoverLetterSelections,
-} from "./application/coverLetter/manageCoverLetters.js";
-import {
   makeListAllGraduates,
   makeUpdateGraduateStatus,
   makeListAdminEntityDefinitions,
@@ -85,7 +77,6 @@ import { makeAuthController } from "./adapters/http/controllers/authController.j
 import { makeDirectoryController } from "./adapters/http/controllers/directoryController.js";
 import { makeProfileController } from "./adapters/http/controllers/profileController.js";
 import { makeRecommendationController } from "./adapters/http/controllers/recommendationController.js";
-import { makeCoverLetterController } from "./adapters/http/controllers/coverLetterController.js";
 import { makeAdminController } from "./adapters/http/controllers/adminController.js";
 import { makePostgraduateController } from "./adapters/http/controllers/postgraduateController.js";
 import { makeCommunityVoiceController } from "./adapters/http/controllers/communityVoiceController.js";
@@ -94,12 +85,15 @@ import { makeCommunityHelpController } from "./adapters/http/controllers/communi
 import { authRoutes } from "./adapters/http/routes/authRoutes.js";
 import { publicRoutes } from "./adapters/http/routes/publicRoutes.js";
 import { meRoutes } from "./adapters/http/routes/meRoutes.js";
+import { privateMessageRoutes } from "./adapters/http/routes/privateMessageRoutes.js";
+import { PgPrivateMessageRepository } from "./adapters/persistence/postgres/repositories/PgPrivateMessageRepository.js";
 import { PgBannerRepository } from "./adapters/persistence/postgres/repositories/PgBannerRepository.js";
 import { bannerRoutes } from "./adapters/http/routes/bannerRoutes.js";
 import { adminRoutes } from "./adapters/http/routes/adminRoutes.js";
 import { voiceRoutes } from "./adapters/http/routes/voiceRoutes.js";
 import { communityHelpRoutes } from "./adapters/http/routes/communityHelpRoutes.js";
 import { assistantRoutes } from "./adapters/http/routes/assistantRoutes.js";
+import { createAssistantWeb } from "./adapters/http/routes/assistantWebContext.js";
 import { ActionEngine } from "./application/assistant/agents/ActionEngine.js";
 import { AgentOrchestrator } from "./application/assistant/agents/AgentOrchestrator.js";
 import { knownPublicProgram } from "./application/assistant/skills/institutional.js";
@@ -110,6 +104,7 @@ import { confirmedGraduateWriter } from "./application/assistant/agents/graduate
 import { confirmedCertificateWriter } from "./application/assistant/agents/certificateTools.js";
 import { institutionalWriter } from "./application/assistant/agents/institutionalTools.js";
 import { visualWriter } from "./application/assistant/agents/visualTools.js";
+import { createPortalSession, PORTAL_SESSION_MAX_AGE } from "./adapters/http/middleware/portalSession.js";
 import { makeLoadUser } from "./adapters/http/middleware/auth.js";
 import { errorHandler, notFoundHandler } from "./adapters/http/middleware/errorHandler.js";
 
@@ -125,7 +120,6 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   const userRepository = new PgUserRepository(pool);
   const graduateRepository = new PgGraduateRepository(pool);
   const recommendationRepository = new PgRecommendationRepository(pool);
-  const coverLetterRepository = new PgCoverLetterRepository(pool);
   const adminEntityRepository = new PgAdminEntityRepository(pool);
   const catalogRepository = new PgCatalogRepository(pool);
   const notificationRepository = new PgNotificationRepository(pool);
@@ -158,8 +152,9 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   const listLanguages = makeListLanguages({ catalogRepository });
   const getDirectory = makeGetDirectory({ graduateRepository });
   const getPublicProfile = makeGetPublicProfile({ graduateRepository, userRepository });
+  const getOwnerCvProfile = makeGetOwnerCvProfile({ graduateRepository });
   const getMyProfile = makeGetMyProfile({ graduateRepository });
-  const updateGraduateProfile = makeUpdateGraduateProfile({ graduateRepository, userRepository, auditLogRepository });
+  const updateGraduateProfile = makeUpdateGraduateProfile({ graduateRepository, userRepository, auditLogRepository, certificateFileStore });
   const updateVisibility = makeUpdateVisibility({ graduateRepository });
   const uploadProfilePhoto = makeUploadProfilePhoto({ graduateRepository, profilePhotoStore });
   const getProfilePhoto = makeGetProfilePhoto({ graduateRepository, profilePhotoStore });
@@ -169,16 +164,11 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   const updateGraduateLanguages = makeUpdateGraduateLanguages({ graduateRepository, userRepository, auditLogRepository });
   const updateGraduateProjects = makeUpdateGraduateProjects({ graduateRepository, userRepository, auditLogRepository });
   const updateGraduateExperiences = makeUpdateGraduateExperiences({ graduateRepository, userRepository, auditLogRepository });
-  const updateGraduateCertificates = makeUpdateGraduateCertificates({ graduateRepository, userRepository, auditLogRepository });
+  const updateGraduateCertificates = makeUpdateGraduateCertificates({ graduateRepository, userRepository, auditLogRepository, certificateFileStore });
   const uploadCertificateFile = makeUploadCertificateFile({ graduateRepository, certificateFileStore });
   const getCertificateFile = makeGetCertificateFile({ graduateRepository, certificateFileStore });
   const createRecommendation = makeCreateRecommendation({ recommendationRepository, graduateRepository });
   const moderateRecommendation = makeModerateRecommendation({ recommendationRepository });
-  const createCoverLetter = makeCreateCoverLetter({ coverLetterRepository, graduateRepository });
-  const listCoverLetters = makeListCoverLetters({ coverLetterRepository, graduateRepository });
-  const getCoverLetter = makeGetCoverLetter({ coverLetterRepository, graduateRepository });
-  const updateCoverLetter = makeUpdateCoverLetter({ coverLetterRepository, graduateRepository });
-  const setCoverLetterSelections = makeSetCoverLetterSelections({ coverLetterRepository, graduateRepository });
   const listAllGraduates = makeListAllGraduates({ graduateRepository });
   const updateGraduateStatus = makeUpdateGraduateStatus({ graduateRepository });
   const listAdminEntityDefinitions = makeListAdminEntityDefinitions();
@@ -188,9 +178,13 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   const setAdminEntityActive = makeSetAdminEntityActive({ adminEntityRepository });
 
   // --- Controladores ---
+  const portalSession = assistantWeb || createPortalSession(pool);
+  const assistantContext = assistantRuntime?.portal
+    ? createAssistantWeb({ portalPool: pool, key: assistantRuntime.key }) : assistantWeb;
   const authController = makeAuthController({
-    startSession: assistantWeb?.startSession,
-    endSession: assistantWeb?.endSession,
+    startSession: portalSession.startSession,
+    endSession: portalSession.endSession,
+    rotateAfterPasswordChange: !assistantWeb,
     registerUser,
     loginUser,
     getCurrentUser,
@@ -204,7 +198,15 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   const notificationController = makeNotificationController({ notificationService });
   const directoryController = makeDirectoryController({
     getDirectory,
+    checkReadiness: async () => {
+      const { rows } = await pool.query(`SELECT
+        to_regclass('public.portal_sessions') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM schema_migrations WHERE name = '022_certificate_batch_leases.sql')
+        AND to_regclass('public.private_messages') IS NOT NULL AS ready`);
+      return rows[0]?.ready;
+    },
     getPublicProfile,
+    getOwnerCvProfile,
     getProfilePhoto,
     getCertificateFile,
     listTechnologies,
@@ -228,13 +230,6 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
     moderationService,
   });
   const recommendationController = makeRecommendationController({ createRecommendation, moderateRecommendation });
-  const coverLetterController = makeCoverLetterController({
-    createCoverLetter,
-    listCoverLetters,
-    getCoverLetter,
-    updateCoverLetter,
-    setCoverLetterSelections,
-  });
   const adminController = makeAdminController({
     listAllGraduates,
     moderateRecommendation,
@@ -254,6 +249,7 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
     graduateRepository,
     userRepository,
     notificationRepository,
+    emailService,
   });
   const communityHelpController = makeCommunityHelpController({
     communityVoiceRepository,
@@ -262,7 +258,7 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   });
 
   // --- Middlewares globales ---
-  app.set("trust proxy", 1);
+  app.set("trust proxy", env.trustProxy ? 1 : false);
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: "cross-origin" },
@@ -286,7 +282,7 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
         const configuredOrigins = env.corsOrigin ? env.corsOrigin.split(",").map((o) => o.trim()) : [];
         // Permitir orígenes configurados o redes locales (localhost, 10.x.x.x, 192.168.x.x, 172.16-31.x.x)
         const isLocalNetwork = /^https?:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/.test(origin);
-        if (configuredOrigins.includes(origin) || isLocalNetwork) {
+        if (configuredOrigins.includes(origin) || (env.nodeEnv !== "production" && isLocalNetwork)) {
           return callback(null, true);
         }
         return callback(new Error(`CORS no permitido para el origen: ${origin}`));
@@ -298,6 +294,7 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   const bannerJson = express.json({ limit: "256kb" });
   app.use((req,res,next) => {
     if (req.path.startsWith("/api/certificate-studio/")) return next();
+    if (/^\/api\/mensajes(?:\/|$)/i.test(req.path)) return next();
     if (assistantRuntime && req.path.startsWith("/api/asistente/")) return next();
     if (!req.path.startsWith("/api/banner-studio/admin/")) return normalJson(req,res,next);
     return bannerJson(req,res,error => error ? res.status(error.status === 413 ? 413 : 400).json({error:"Solicitud de Banner Studio inválida o demasiado grande."}) : next());
@@ -309,10 +306,10 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
       httpOnly: true,
       sameSite: "lax",
       secure: env.cookieSecure,
-      maxAge: assistantWeb?.sessionMaxAge ?? 7 * 24 * 60 * 60 * 1000,
+      maxAge: assistantWeb?.sessionMaxAge ?? PORTAL_SESSION_MAX_AGE,
     })
   );
-  if (assistantWeb) app.use(assistantWeb.checkExpiry);
+  app.use(portalSession.checkExpiry);
   app.use(makeLoadUser(userRepository));
 
   const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
@@ -339,8 +336,9 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
 
   app.use("/api/auth", authRoutes(authController));
   const bannerRepo = new PgBannerRepository(pool, withTransaction, auditLogRepository);
-  if (assistantRuntime?.actionStore && assistantWeb && env.nodeEnv === "test"
-      && env.db.database === "red_alumni_ai_ui" && env.db.user === "assistant_lab_ui") {
+  const isolatedLab = assistantWeb && env.nodeEnv === "test"
+    && env.db.database === "red_alumni_ai_ui" && env.db.user === "assistant_lab_ui";
+  if (assistantRuntime?.actionStore && assistantContext && (isolatedLab || assistantRuntime.portal)) {
     const bannerConversation = assistantRuntime.service.skillTrialBuild ? new BannerConversation() : null;
     const tools = createToolCatalog({ runtime: assistantRuntime, bannerRepo,
       graduateRepo: graduateRepository, certificateRepo: certificateStudioRepo, listTechnologies, listLanguages,
@@ -386,11 +384,12 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
         knownPublicProgram(await postgraduateRepository.findBySlugOrId(slug, false), slug)))).filter(Boolean);
     }
   }
-  if (assistantRuntime) app.use("/api/asistente", assistantRoutes(assistantRuntime, assistantWeb, id => userRepository.findById(id)));
+  if (assistantRuntime) app.use("/api/asistente", assistantRoutes(assistantRuntime, assistantContext, id => userRepository.findById(id)));
   app.use("/api/banner-studio", bannerRoutes(bannerRepo));
   app.use("/api/certificate-studio", certificateStudioRoutes(certificateStudioRepo, { worker: certificateWorker }));
   app.use("/api", publicRoutes({ directoryController, recommendationController, postgraduateController }));
-  app.use("/api/me", meRoutes({ profileController, coverLetterController }));
+  app.use("/api/me", meRoutes({ profileController }));
+  app.use("/api/mensajes", privateMessageRoutes(new PgPrivateMessageRepository(pool, withTransaction)));
   app.use("/api/notifications", notificationRoutes(notificationController));
   app.use("/api/admin", adminRoutes(adminController, profileController, postgraduateController));
   app.use("/api/voice", voiceRoutes(communityVoiceController, { suggestionLimiter }));

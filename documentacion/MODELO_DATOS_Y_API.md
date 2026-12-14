@@ -266,6 +266,10 @@ erDiagram
 
 ---
 
+### 1.4. Certificados, sesiones y autoría de Comunidad (migraciones 016–022)
+
+Certificate Studio guarda plantillas, revisiones, recursos, lotes, filas de emisión y PDF. Las migraciones `018` y `019` instalan los diseños y recursos iniciales. `portal_sessions` conserva el hash del identificador y el vencimiento. Las consultas y respuestas de administradores pueden referenciar directamente a su usuario. Los trabajos de un lote registran una reserva con vencimiento para evitar que un proceso atrasado emita después de perderla.
+
 ## 2. Tipos Enumerados (`ENUM`) Principales
 1. **`user_role`**: `'graduate'`, `'admin'`.
 2. **`profile_visibility`**: `'public'`, `'link_only'`, `'private'`.
@@ -279,7 +283,14 @@ erDiagram
 
 ## 3. Referencia Completa de Endpoints de la API REST
 
-Todas las respuestas de error siguen el formato `{ "error": "Mensaje legible", "details": ... }`. Las sesiones autenticadas utilizan cookies HTTP-only firmadas.
+Farol se sirve desde `/api/asistente` en el mismo origen del portal. La base lógica dedicada contiene los esquemas de lectura del corpus por ámbito y los esquemas `assistant_studio`, `assistant_actions` y `assistant_events`. La autenticación permanece en `portal_sessions` y los ámbitos protegidos requieren el encabezado `X-Alumni-Context` emitido para la sesión por `GET /api/asistente/contexto`.
+
+- Consultas y recorridos desde `/api/asistente/publico`, `/graduado` y `/admin`, de acuerdo con la cuenta activa.
+- Assistant Studio desde `/api/asistente/studio`, con permisos editoriales separados para editar, revisar y publicar.
+- Herramientas MCP y confirmaciones desde `/api/asistente/acciones`. Una vista previa no escribe datos; la confirmación requiere la misma sesión, rol y recurso.
+
+
+Todas las respuestas de error siguen el formato `{ "error": "Mensaje legible", "details": ... }`. Las sesiones autenticadas del portal utilizan cookies HTTP-only firmadas y vencen tras 24 horas de inactividad. El portal valida el identificador en PostgreSQL.
 
 ### 3.1. Autenticación y Cuentas (`/api/auth`)
 * `POST /api/auth/register`: Registro de nuevo graduado (validación Zod + aceptación de términos).
@@ -291,9 +302,10 @@ Todas las respuestas de error siguen el formato `{ "error": "Mensaje legible", "
 * `POST /api/auth/forgot-password` / `POST /api/auth/reset-password`: Restablecimiento seguro de contraseña con token temporal.
 
 ### 3.2. Directorio Público y Posgrados (`/api`)
-* `GET /api/health`: Estado de salud de la API.
+* `GET /api/health`: Disponibilidad de API, PostgreSQL y esquema base. Devuelve `503` mientras el entorno no está listo.
 * `GET /api/graduates?q=&technology=&yearFrom=&yearTo=&page=1&limit=9`: Directorio paginado de graduados públicos (soporta búsqueda por nombre completo concatenado con `concat_ws`).
-* `GET /api/graduates/:registrationCodeOrSlug`: Ficha pública por `slug` o `registrationCode`.
+* `GET /api/graduates/:registrationCodeOrSlug`: Ficha por `slug` o código de registro. El contacto y las redes se incluyen solo cuando el solicitante es el titular.
+* `GET /api/graduates/:registrationCodeOrSlug/cv`: Datos de la exportación oficial del CV, previa comprobación del titular de la ficha.
 * `GET /api/graduates/photo/:graduateId` y `GET /api/graduates/certificates/:graduateId/:filename`: Descarga segura con cabeceras `nosniff` y CSP sandbox.
 * `GET /api/catalogs/technologies`, `/api/catalogs/soft-skills`, `/api/catalogs/languages`: Catálogos activos.
 * `POST /api/graduates/:id/recommendations`: Envío de recomendación (rate limit + moderación).
@@ -303,7 +315,7 @@ Todas las respuestas de error siguen el formato `{ "error": "Mensaje legible", "
 
 ### 3.3. Mi Ficha Profesional y Cartas (`/api/me`)
 * `GET /api/me/profile` / `PATCH /api/me/profile`: Consulta y actualización de información general (`graduationMonth`, redes dinámicas, contacto, etc.).
-* `PATCH /api/me/profile/visibility` y `POST /api/me/profile/request-publish`: Visibilidad y solicitud de revisión.
+* `PATCH /api/me/profile/visibility` y `POST /api/me/profile/request-publish`: Retiro voluntario del directorio (`private`) y solicitud de revisión. La autorización de publicación pertenece a administración.
 * `PUT /api/me/profile/photo` / `DELETE /api/me/profile/photo`: Carga encuadrada y eliminación de foto (máx. 5 MB).
 * `PUT /api/me/profile/technologies`, `soft-skills`, `languages`, `projects`, `experiences`, `certificates` y `POST /api/me/profile/certificates/file`.
 * `GET|POST /api/me/cover-letters`, `GET|PUT|DELETE /api/me/cover-letters/:id`, `PUT /api/me/cover-letters/:id/selections`.
@@ -316,13 +328,14 @@ Todas las respuestas de error siguen el formato `{ "error": "Mensaje legible", "
 * `GET /api/voice/radiography`: Radiografía laboral pasiva (cobertura, inserción en TI, motivos fuera de TI, tiempos hasta primer empleo, top roles y tecnologías; protegida por **k-anonimato ≥ 5 perfiles**).
 * `GET /api/voice/my-eligibility`: Verifica elegibilidad del usuario autenticado para participar.
 * **Solo Admin (`requireAuth, requireAdmin`):**
-  * `GET /api/voice/suggestions` y `PATCH /api/voice/suggestions/:id`: Bandeja de triaje, notas administrativas y cambio de estado.
+  * `GET /api/voice/suggestions` y `PATCH /api/voice/suggestions/:id`: Bandeja de triaje, notas administrativas y cambio de estado. Los datos de contacto de sugerencias anónimas quedan ocultos en estas respuestas.
+  * `POST /api/voice/suggestions/:id/reply` con `{ message }` responde de forma privada cuando el autor solicitó respuesta.
   * `POST /api/voice/proposals` y `PATCH /api/voice/proposals/:id`: Creación/escalado de sugerencias a propuestas votables, respuesta oficial y cambio de estado (al pasar a `implemented`, notifica a los participantes).
 
 ### 3.5. Foro de Ayuda Técnica Permanente (`/api/community-help`)
 * `GET /api/community-help/requests` y `GET /api/community-help/requests/:id`: Listado y detalle de consultas técnicas (sin fecha de caducidad, mostrando nombre del autor e insignias de verificado/docente).
 * `POST /api/community-help/requests`: Publicación de consulta técnica con etiquetas de tecnologías (requiere autenticación y elegibilidad).
-* `POST /api/community-help/requests/:id/answers`: Publicación de respuesta dentro de la plataforma.
+* `POST /api/community-help/requests/:id/answers`: Publicación de respuesta para cuentas elegibles. Las interacciones suspendidas por su ficha se reactivan al aprobarse el perfil.
 * `PATCH /api/community-help/requests/:id/answers/:answerId/accept`: Permite al autor de la consulta marcar la respuesta útil/solución aceptada.
 
 ### 3.6. Banner Studio (`/api/banner-studio`)
@@ -339,3 +352,10 @@ Todas las respuestas de error siguen el formato `{ "error": "Mensaje legible", "
 * `GET /api/admin/entities`, `GET|POST /api/admin/entities/:entity`, `PATCH /api/admin/entities/:entity/:id`, `PATCH /api/admin/entities/:entity/:id/active`.
 * `GET /api/admin/graduates`, `PATCH /api/admin/graduates/:id/status`, `POST /api/admin/graduates/:id/moderate`, `PATCH /api/admin/recommendations/:id`.
 * `POST /api/admin/posgrados`, `PUT /api/admin/posgrados/:id`, `POST /api/admin/posgrados/:id/images`, `DELETE /api/admin/posgrados/images/:imageId`, `POST /api/admin/posgrados/:id/notify`.
+
+### 3.8. Certificate Studio Pro (`/api/certificate-studio`)
+
+- `POST /api/certificate-studio/verify` verifica un token QR o código UAJ.
+- Bajo `/api/certificate-studio/admin`, las rutas `/templates`, `/assets`, `/imports` y `/batches` administran los diseños, participantes y emisiones.
+- `GET /api/certificate-studio/admin/batches/:id/progress` consulta avance. `POST .../batches/:id/cancel` cancela filas pendientes y `POST .../batches/:id/retry` reencola fallos.
+- `GET /api/certificate-studio/admin/certificates/:id/pdf` descarga el PDF. `POST /api/certificate-studio/admin/certificates/:id/revoke` registra una revocación.

@@ -13,11 +13,12 @@ const paths = {
   dislike: "M7 14V4H4v10h3Zm0-9h10a2 2 0 0 1 2 1.6l1.2 5a2 2 0 0 1-2 2.4H14v4a2 2 0 0 1-2 2l-5-6",
   mic: "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4 M9 22h6",
   arrow: "M4 12h15 m-6-6 6 6-6 6",
+  stop: "M6 6h12v12H6z",
 };
 
 export function environmentLabel(context) {
-  return context.entorno === "original-local" ? "Datos originales · asistente documental local"
-    : "Laboratorio de Alumni AI · perfiles y cuentas ficticios";
+  if (context.entorno === "integrado") return "Red Alumni";
+  return "Laboratorio de Alumni AI · perfiles y cuentas ficticios";
 }
 
 export function robotIcon() {
@@ -140,9 +141,6 @@ function skillDetails(card, skill, actions) {
 export function answerCard(answer, context, turn, actions) {
   const card = element("article", "ra-ai-answer");
   card.dataset.mode = modes[answer.modoRespuesta] ? answer.modoRespuesta : "documental";
-  if (context.entorno === "original-local" && answer.evaluacionLocal === true) {
-    card.append(element("span", "ra-ai-eval-pill", "En evaluación local"));
-  }
   card.append(element("p", "ra-ai-copy", answer.texto));
   if (answer.habilidad) skillDetails(card, answer.habilidad, actions);
   if (answer.aclaracion) card.append(element("p", "ra-ai-callout", answer.aclaracion));
@@ -186,7 +184,10 @@ export function answerCard(answer, context, turn, actions) {
   }
   const controls = element("div", "ra-ai-actions");
   controls.append(button("Copiar respuesta", "ra-ai-icon-button", () => actions.copy(answer, steps), "copy"));
-  if (context.lecturaLocal && answer.vozId) {
+  if (context.entorno === "integrado" && actions.hasLocalVoice() && answer.texto) {
+    controls.append(button("Escuchar respuesta", "ra-ai-icon-button", () => actions.speak(answer.texto), "listen"),
+      button("Detener lectura", "ra-ai-icon-button", actions.stopSpeech, "stop"));
+  } else if (context.lecturaLocal && answer.vozId) {
     controls.append(button("Escuchar respuesta", "ra-ai-icon-button", () => actions.listen(turn), "listen"));
   } else if (context.acciones && context.ambito === "publico" && sources.length && window.speechSynthesis) {
     controls.append(button("Leer con voz local", "ra-ai-icon-button", () => actions.speak(answer.texto), "listen"));

@@ -341,22 +341,23 @@ async function renderTopbar(activeUser) {
   nav.appendChild(el("a", { class: "topbar-nav-link", href: "/comunidad", text: "Comunidad" }));
 
   if (user) {
+    nav.appendChild(el("a", { class: "topbar-nav-link", href: "/mensajes", text: "Mensajes" }));
     nav.appendChild(el("a", { class: "topbar-nav-link", href: "/fichapersonal", text: "Mi ficha" }));
     nav.appendChild(el("a", { class: "topbar-nav-link", href: "/cartas.html", text: "Cartas de presentación" }));
     if (user.role === "admin") {
+      const studioLinks = [
+        ["banners", "Banner Studio (Portada)"],
+        ["certificate-studio", "Certificate Studio (Certificados)"],
+      ];
+      const studio = await api.assistant.context("admin:assistant-studio").catch(() => null);
+      if (studio?.studio) studioLinks.push(["assistant-studio", "Assistant Studio"]);
+
       const adminLinks = [
-        ["banners", "Portada (Banner Studio)"],
-        ["certificate-studio", "Certificados (Certificate Studio)"],
         ["users", "Usuarios y roles"],
         ["technologies", "Habilidades técnicas"],
         ["soft_skills", "Habilidades Personales"],
         ["graduates", "Perfiles"],
         ["posgrados", "Posgrados e Investigación"],
-        ["projects", "Proyectos"],
-        ["experiences", "Experiencias"],
-        ["certificates", "Certificados"],
-        ["recommendations", "Comentarios"],
-        ["cover_letters", "Cartas de presentación"],
         ["/comunidad?tab=gestion", "Buzón y Propuestas (Comunidad)"],
         ["notifications", "Notificaciones"],
         ["audit_logs", "Registro de Auditoría"],
@@ -372,15 +373,19 @@ async function renderTopbar(activeUser) {
         }
       });
 
-      const dropdownChildren = adminLinks.map(([entity, label]) =>
-        el("a", { href: entity.startsWith("/") ? entity : `/admin.html?entity=${entity}`, text: label })
-      );
-      if (location.hostname === "127.0.0.1" && ["8081", "8091", "8092", "8093"].includes(location.port)) {
-        const studio = await api.assistant.context("admin:assistant-studio").catch(() => null);
-        if (studio?.studio) dropdownChildren.push(el("a", { href: "/admin.html?entity=assistant-studio", text: "Assistant Studio" }));
-        else if (studio?.studioConsulta) dropdownChildren.push(el("a", { href: "/admin.html?entity=assistant-studio", text: "Assistant Studio (consulta)" }));
-      }
-      dropdownChildren.push(creditsBtn);
+      const dropdownChildren = [
+        ...studioLinks.map(([entity, label], idx) =>
+          el("a", {
+            href: `/admin.html?entity=${entity}`,
+            text: label,
+            style: idx === studioLinks.length - 1 ? "border-bottom: 1px solid var(--border); margin-bottom: 4px; padding-bottom: 8px; font-weight: 600;" : "font-weight: 600;",
+          })
+        ),
+        ...adminLinks.map(([entity, label]) =>
+          el("a", { href: entity.startsWith("/") ? entity : `/admin.html?entity=${entity}`, text: label })
+        ),
+        creditsBtn,
+      ];
 
       const menu = el("details", { class: "admin-nav-menu" }, [
         el("summary", { text: "Gestión" }),
@@ -394,6 +399,11 @@ async function renderTopbar(activeUser) {
 
     const logoutBtn = el("button", { class: "btn btn-logout-topbar", text: "Cerrar sesión" });
     logoutBtn.addEventListener("click", async () => {
+      try {
+        for (const key of Object.keys(sessionStorage)) {
+          if (key.startsWith("alumni_cover_letter_draft")) sessionStorage.removeItem(key);
+        }
+      } catch {}
       await api.auth.logout();
       window.location.href = "/";
     });
@@ -814,7 +824,7 @@ function initPasswordToggles(root = document) {
 
 document.addEventListener("DOMContentLoaded", () => {
   initPasswordToggles();
-  if (window === window.top && location.hostname === "127.0.0.1" && ["8081", "8091", "8092", "8093"].includes(location.port)) {
+  if (window === window.top) {
     import("/js/assistant.js").then(({ mountAssistant }) => mountAssistant(api.assistant)).catch(() => {});
   }
 });

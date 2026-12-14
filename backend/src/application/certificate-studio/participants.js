@@ -22,6 +22,7 @@ export const participantInput = revisionInput.extend({
   participants: z.array(record).min(1).max(MAX_PARTICIPANTS),
   eventName: z.string().trim().max(200).optional(),
   isDemo: z.boolean().optional(),
+  issuanceMode: z.enum(["test", "official"]).optional(),
   filenamePattern: z.string().trim().max(120).optional(),
   async: z.boolean().optional(),
 }).strict();

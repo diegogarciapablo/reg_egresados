@@ -11,7 +11,7 @@ const { chromium } = require(process.env.ASSISTANT_PLAYWRIGHT ??
 const lab = "http://127.0.0.1:8091";
 const doc = "http://127.0.0.1:8092";
 const original = "http://127.0.0.1:8080";
-const captures = path.resolve(root, process.env.ASSISTANT_BROWSER_CAPTURES ?? "documentacion/capturas/red-alumni-ai-fases-4-5");
+const captures = path.resolve(root, process.env.ASSISTANT_BROWSER_CAPTURES ?? ".assistant-lab/capturas/red-alumni-ai-fases-4-5");
 const secret = "Farol-Laboratorio-42";
 const chrome = [
   process.env.ASSISTANT_BROWSER_EXECUTABLE, chromium.executablePath(),

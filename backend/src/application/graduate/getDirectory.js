@@ -1,6 +1,8 @@
+import { publicGraduate } from "../../domain/graduate/publication.js";
+
 export function makeGetDirectory({ graduateRepository }) {
   return async function getDirectory({ q, technology, year, yearFrom, yearTo, page, limit }) {
-    return graduateRepository.searchDirectory({
+    const result = await graduateRepository.searchDirectory({
       q,
       technology,
       graduationYear: year,
@@ -10,5 +12,6 @@ export function makeGetDirectory({ graduateRepository }) {
       limit,
       visibility: "public",
     });
+    return { ...result, items: result.items.map(publicGraduate) };
   };
 }

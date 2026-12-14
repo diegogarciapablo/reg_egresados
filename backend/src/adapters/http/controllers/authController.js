@@ -12,6 +12,7 @@ export function makeAuthController({
   userRepository,
   startSession = (req, userId) => { req.session.userId = userId; },
   endSession = req => { req.session = null; },
+  rotateAfterPasswordChange = false,
 }) {
   return {
     async register(req, res, next) {
@@ -57,6 +58,7 @@ export function makeAuthController({
           currentPassword: req.validatedBody.currentPassword,
           newPassword: req.validatedBody.newPassword,
         });
+        if (rotateAfterPasswordChange) await startSession(req, req.session.userId);
         res.json(result);
       } catch (err) {
         next(err);

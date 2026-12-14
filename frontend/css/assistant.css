@@ -175,15 +175,6 @@
   margin: 0;
   padding: 0 2px 7px;
 }
-.ra-ai-eval-pill {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: #fff4dd;
-  border: 1px solid #e2be7b;
-  color: #6b4512;
-}
 .ra-ai-copy { margin: 0; white-space: pre-wrap; color: var(--ai-ink); }
 .ra-ai-callout { margin: 8px 0 0; padding: 6px 8px; color: #603c17; border-left: 2px solid #ac722b; background: #fff5e9; border-radius: 4px; }
 .ra-ai-steps { padding-left: 22px; margin: 8px 0; }

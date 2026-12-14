@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { requireAuth } from "../middleware/auth.js";
+import { privatePortalRequest } from "../middleware/privatePortalRequest.js";
 import {
   validateBody,
   validateQuery,
@@ -14,7 +16,10 @@ export function publicRoutes({ directoryController, recommendationController, po
   router.get("/graduates", validateQuery(directoryQuerySchema), directoryController.list);
   router.get("/graduates/photo/:graduateId", directoryController.getPhoto);
   router.get("/graduates/certificates/:graduateId/:filename", directoryController.getCertificateFile);
-  router.get("/graduates/:registrationCode", directoryController.getByCode);
+  router.get("/graduates/:registrationCode/cv", privatePortalRequest, requireAuth, directoryController.getCvProfile);
+  router.get("/graduates/:registrationCode", (req, res, next) => {
+    return req.user ? privatePortalRequest(req, res, next) : next();
+  }, directoryController.getByCode);
   router.get("/catalogs/technologies", directoryController.listTechnologies);
   router.get("/catalogs/soft-skills", directoryController.listSoftSkills);
   router.get("/catalogs/languages", directoryController.listLanguages);

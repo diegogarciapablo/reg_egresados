@@ -2,9 +2,12 @@ import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { pool } from "./config/database.js";
 import { assistantLabEnabled, openConfiguredAssistant } from "./application/assistant/runtime.js";
+import { openPortalAssistant } from "./application/assistant/openPortalAssistant.js";
 
 let assistantRuntime = null;
-if (assistantLabEnabled(process.env)) {
+if (process.env.FAROL_ENABLED === "true") {
+  assistantRuntime = await openPortalAssistant(process.env, event => console.info(JSON.stringify(event)));
+} else if (assistantLabEnabled(process.env)) {
   try {
     assistantRuntime = await openConfiguredAssistant(process.env);
   } catch {
@@ -13,7 +16,7 @@ if (assistantLabEnabled(process.env)) {
 }
 
 const app = createApp({ assistantRuntime });
-const listenOptions = assistantRuntime ? { port: env.port, host: "127.0.0.1" } : { port: env.port };
+const listenOptions = assistantRuntime && !assistantRuntime.portal ? { port: env.port, host: "127.0.0.1" } : { port: env.port };
 const server = app.listen(listenOptions, () => {
   console.log(`Servidor escuchando en http://localhost:${env.port}`);
   app.locals.certificateWorker?.start();
@@ -24,7 +27,7 @@ let assistantReload = null;
 if (assistantRuntime) {
   process.on("SIGHUP", () => {
     if (shuttingDown || assistantReload) return;
-    assistantReload = assistantRuntime.catalogs.reload()
+    assistantReload = (assistantRuntime.portal ? assistantRuntime.studio.sync() : assistantRuntime.catalogs.reload())
       .catch(() => console.error("Se rechazó la recarga del catálogo. Sigue vigente la última revisión válida."))
       .finally(() => { assistantReload = null; });
   });

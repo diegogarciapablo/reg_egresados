@@ -142,12 +142,9 @@ export function createToolCatalog({ runtime, bannerRepo, graduateRepo, certifica
       const copy = { ...await resolveDraft(input.copyId, context), id: context.resource };
       return input.copyPrevious ? validateBanner(copy).config : applyBannerStyle(copy, input.style);
     }
-    const [templates, assets] = await Promise.all([
-      context.invoke("banner.list_authorized_templates", {}), context.invoke("banner.list_authorized_assets", {}),
-    ]);
-    const template = requireResource(templates.find(item => item.id === input.style));
+    const template = requireResource(bannerTemplates.find(item => item.id === input.style));
     const assetId = input.variant ? "builtin-4" : input.placeholders ? "builtin-2" : "builtin-6";
-    const asset = requireResource(assets.find(item => item.id === assetId));
+    const asset = requireResource(builtInAssets().find(item => item.id === assetId));
     const base = composition(context.resource, input, template, asset);
     if (input.variant) scaleBannerTitle(base);
     const config = input.placeholders || input.variant ? applyBannerStyle(base, input.style) : base;

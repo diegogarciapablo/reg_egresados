@@ -46,6 +46,7 @@ function toGraduate(row) {
     moderationStatus: row.moderation_status,
     moderationObservations: row.moderation_observations,
     moderationUpdatedAt: row.moderation_updated_at,
+    revision: row.revision ?? null,
     technologies: Array.isArray(parsedTechs) ? parsedTechs : [],
     softSkills: Array.isArray(parsedSoft) ? parsedSoft : [],
   });
@@ -95,9 +96,30 @@ export class PgGraduateRepository extends GraduateRepository {
     }
   }
 
+  async editProfile(userId, edit) {
+    return this._withTransaction(async (client) => {
+      const { rows } = await client.query(
+        "SELECT id FROM graduates WHERE user_id = $1 AND is_active FOR UPDATE", [userId],
+      );
+      if (!rows.length) return null;
+      const repository = new PgGraduateRepository(this.pool, { transactionClient: client });
+      return edit(repository, rows[0].id);
+    });
+  }
+
+  async getProfileSnapshot(code) {
+    return this._withTransaction(async client => {
+      await client.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      const repository = new PgGraduateRepository(this.pool, { transactionClient: client });
+      const graduate = await repository.findByRegistrationCode(code);
+      if (!graduate) return null;
+      return { graduate, details: await repository.getFullProfile(graduate.id) };
+    });
+  }
+
   async findById(id) {
     const { rows } = await this.pool.query(
-      `SELECT g.*, u.email_verified,
+      `SELECT g.*, g.updated_at::text AS revision, u.email_verified,
         COALESCE(
           (SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'slug', t.slug, 'specialty', t.specialty) ORDER BY gt.display_order)
            FROM graduate_technologies gt
@@ -121,7 +143,7 @@ export class PgGraduateRepository extends GraduateRepository {
 
   async findByUserId(userId) {
     const { rows } = await this.pool.query(
-      `SELECT g.*, u.email_verified,
+      `SELECT g.*, g.updated_at::text AS revision, u.email_verified,
         COALESCE(
           (SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'slug', t.slug, 'specialty', t.specialty) ORDER BY gt.display_order)
            FROM graduate_technologies gt
@@ -145,7 +167,7 @@ export class PgGraduateRepository extends GraduateRepository {
 
   async findByRegistrationCode(code) {
     const { rows } = await this.pool.query(
-      `SELECT g.*, u.email_verified,
+      `SELECT g.*, g.updated_at::text AS revision, u.email_verified,
         COALESCE(
           (SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'slug', t.slug, 'specialty', t.specialty) ORDER BY gt.display_order)
            FROM graduate_technologies gt
@@ -197,7 +219,7 @@ export class PgGraduateRepository extends GraduateRepository {
 
     for (const [key, value] of Object.entries(changes)) {
       const column = UPDATABLE_FIELDS[key];
-      if (!column) continue;
+      if (!column || (isUserEdit && column === "visibility")) continue;
       setClauses.push(`"${column}" = $${index}`);
       if (column === "professional_links") {
         values.push(JSON.stringify(value || []));
@@ -207,7 +229,7 @@ export class PgGraduateRepository extends GraduateRepository {
       index += 1;
     }
 
-    if (setClauses.length === 0) {
+    if (setClauses.length === 0 && !isUserEdit) {
       return this.findById(id);
     }
 
@@ -255,6 +277,7 @@ export class PgGraduateRepository extends GraduateRepository {
 
     if (visibility) {
       conditions.push(`g.visibility = $${index}`);
+      if (visibility === "public") conditions.push("g.moderation_status = 'approved'");
       values.push(visibility);
       index += 1;
     }
@@ -336,7 +359,7 @@ export class PgGraduateRepository extends GraduateRepository {
     const dataValues = [...values, limit, offset];
 
     const { rows } = await this.pool.query(
-      `SELECT g.*, u.email_verified,
+      `SELECT g.*, g.updated_at::text AS revision, u.email_verified,
         COALESCE(
           (SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'slug', t.slug, 'specialty', t.specialty) ORDER BY gt.display_order)
            FROM graduate_technologies gt
@@ -611,16 +634,18 @@ export class PgGraduateRepository extends GraduateRepository {
     const { rows } = await this.pool.query(
       `UPDATE graduates
        SET moderation_status = 'pending_review',
+           visibility = 'private',
            moderation_updated_at = NOW(),
            updated_at = NOW()
-       WHERE id = $1
-       RETURNING *`,
+       WHERE id = $1 AND moderation_status IN ('draft', 'observed', 'approved')
+         AND (moderation_status <> 'approved' OR visibility <> 'public')
+       RETURNING *, updated_at::text AS revision`,
       [id]
     );
     return toGraduate(rows[0]);
   }
 
-  async setModeration(id, { status, observations = null, visibility = null }) {
+  async setModeration(id, { status, observations = null, visibility = null, expectedStatus, expectedRevision }) {
     const setClauses = [
       `moderation_status = $2`,
       `moderation_observations = $3`,
@@ -636,8 +661,13 @@ export class PgGraduateRepository extends GraduateRepository {
       nextIdx += 1;
     }
 
+    const conditions = ["id = $1"];
+    if (expectedStatus) {
+      values.push(expectedStatus, expectedRevision);
+      conditions.push(`moderation_status = $${nextIdx} AND updated_at::text IS NOT DISTINCT FROM $${nextIdx + 1}`);
+    }
     const { rows } = await this.pool.query(
-      `UPDATE graduates SET ${setClauses.join(", ")} WHERE id = $1 RETURNING *`,
+      `UPDATE graduates SET ${setClauses.join(", ")} WHERE ${conditions.join(" AND ")} RETURNING *, updated_at::text AS revision`,
       values
     );
     return toGraduate(rows[0]);

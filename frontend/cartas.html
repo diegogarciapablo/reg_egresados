@@ -16,7 +16,7 @@
     <div class="page-header flex-between">
       <div>
         <h1>Cartas de presentación</h1>
-        <p class="muted">Crea y edita tus cartas para postular a distintas empresas.</p>
+        <p class="muted">Redacta tu carta de presentación y descárgala en PDF. El borrador solo se mantiene mientras tu sesión esté activa.</p>
       </div>
       <button id="newLetterBtn" class="btn btn-primary">Nueva carta</button>
     </div>
@@ -151,13 +151,13 @@
                 </div>
               </section>
 
-              <!-- Etapa 4: Competencias y guardado -->
+              <!-- Etapa 4: Competencias y vista previa -->
               <section class="card wizard-step-panel" id="letterStep4" data-wizard-step="3" hidden>
                 <div class="flex-between wizard-step-header">
-                  <h2>Habilidades destacadas y guardado <span id="letterSkillsCounter" class="counter">0 / 5</span></h2>
+                  <h2>Habilidades destacadas <span id="letterSkillsCounter" class="counter">0 / 5</span></h2>
                   <span class="wizard-step-badge" id="letterStepBadge3"></span>
                 </div>
-                <p class="hint">Selecciona hasta 5 competencias en total para destacar en tu carta y guarda los cambios.</p>
+                <p class="hint">Selecciona hasta 5 competencias en total para destacar en tu carta. El borrador se conserva solo durante tu sesión activa; usa Imprimir / Guardar PDF para conservarlo.</p>
 
                 <p class="hint" style="margin-top:12px; font-weight: 600;">Habilidades técnicas</p>
                 <div id="letterTechChips" class="chip-group"></div>
@@ -167,14 +167,14 @@
 
                 <div id="letterReviewSummary" class="letter-review-summary"></div>
 
-                <button id="saveLetterBtn" type="submit" class="btn btn-primary" style="width: 100%; margin-top: 14px;">Guardar carta</button>
+                <button id="printStepBtn" type="button" class="btn btn-primary" style="width: 100%; margin-top: 14px;">Imprimir / Guardar PDF</button>
               </section>
 
               <div class="wizard-nav-footer wizard-nav-footer--compact" id="letterWizardFooter">
                 <button id="letterPrevBtn" class="btn btn-secondary" type="button">← Anterior</button>
                 <span id="letterFooterHint" class="wizard-footer-hint"></span>
                 <div class="wizard-footer-right">
-                  <button id="letterSkipToSaveBtn" class="btn btn-secondary" type="button">Ir a guardar</button>
+                  <button id="letterSkipToSaveBtn" class="btn btn-secondary" type="button">Ir a competencias</button>
                   <button id="letterNextBtn" class="btn btn-primary" type="button">Continuar →</button>
                 </div>
               </div>
@@ -186,14 +186,12 @@
           <h2 style="margin-top: 0;">Vista previa</h2>
           <div id="letterPreview" class="letter-preview"></div>
           <div class="preview-actions">
-            <button id="printBtn" class="btn btn-primary">Imprimir / Guardar PDF</button>
+            <button id="copyLetterBtn" type="button" class="btn btn-secondary">Copiar texto</button>
+            <button id="printBtn" type="button" class="btn btn-primary">Imprimir / Guardar PDF</button>
           </div>
         </div>
       </div>
     </div>
-
-    <h2 class="saved-letters-title">Mis cartas guardadas</h2>
-    <div id="lettersList" class="card-grid"></div>
   </main>
 
   <div id="printModal" class="modal-overlay hidden">
@@ -210,6 +208,6 @@
   <script src="/js/api.js?v=20261117c"></script>
   <script src="/js/ui.js?v=20261203_cv_nav"></script>
   <script src="/js/wizard-stepper.js?v=20261201_fase2"></script>
-  <script src="/js/cartas.js?v=20261201_fase2"></script>
+  <script src="/js/cartas.js?v=20261214_session"></script>
 </body>
 </html>

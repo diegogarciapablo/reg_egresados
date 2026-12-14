@@ -1,13 +1,11 @@
-let currentLetterId = null;
 let letterTechSelected = new Set();
 let letterSkillSelected = new Set();
 let catalogTechnologies = [];
 let catalogSoftSkills = [];
 let profileDefaults = {};
 let letterWizard = null;
-let letterSavedSnapshot = "";
+let draftStorageKey = "alumni_cover_letter_draft";
 
-const MAX_POR_CATEGORIA = 2;
 const MAX_TOTAL = 5;
 
 function unirLista(lista) {
@@ -29,6 +27,57 @@ function formatearFecha(value) {
     "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
   ];
   return `${day} de ${meses[month - 1]} de ${year}`;
+}
+
+function readDraftData() {
+  return {
+    fullName: document.getElementById("fullName")?.value || "",
+    cityCountry: document.getElementById("cityCountry")?.value || "",
+    sendingCity: document.getElementById("sendingCity")?.value || "",
+    sendingDate: document.getElementById("sendingDate")?.value || "",
+    phone: document.getElementById("phone")?.value || "",
+    email: document.getElementById("letterEmail")?.value || "",
+    companyName: document.getElementById("companyName")?.value || "",
+    targetPosition: document.getElementById("targetPosition")?.value || "",
+    recruiterName: document.getElementById("recruiterName")?.value || "",
+    recruiterRole: document.getElementById("recruiterRole")?.value || "",
+    jobSource: document.getElementById("jobSource")?.value || "",
+    career: document.getElementById("career")?.value || "",
+    university: document.getElementById("university")?.value || "",
+    specialty: document.getElementById("specialty")?.value || "",
+    relevantExperience: document.getElementById("relevantExperience")?.value || "",
+    motivation: document.getElementById("motivation")?.value || "",
+    valueProposition: document.getElementById("valueProposition")?.value || "",
+    technologyIds: [...letterTechSelected],
+    softSkillIds: [...letterSkillSelected],
+  };
+}
+
+function persistSessionDraft() {
+  try {
+    sessionStorage.setItem(draftStorageKey, JSON.stringify(readDraftData()));
+  } catch {
+    // Ignorar si sessionStorage no está disponible
+  }
+}
+
+function loadSessionDraft() {
+  try {
+    const raw = sessionStorage.getItem(draftStorageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearSessionDraft() {
+  try {
+    sessionStorage.removeItem(draftStorageKey);
+  } catch {
+    // Ignorar si sessionStorage no está disponible
+  }
 }
 
 function generarCarta() {
@@ -124,6 +173,7 @@ function renderLetterChips() {
         renderLetterChips();
         actualizarVistaPrevia();
         refreshLetterWizardState();
+        persistSessionDraft();
       });
 
       container.appendChild(chip);
@@ -132,46 +182,6 @@ function renderLetterChips() {
 
   renderGroup(techContainer, catalogTechnologies, letterTechSelected, letterSkillSelected);
   renderGroup(skillContainer, catalogSoftSkills, letterSkillSelected, letterTechSelected);
-}
-
-function letterCard(letter) {
-  const card = el("div", { class: "graduate-card" });
-  card.appendChild(el("h3", { text: `${letter.companyName} - ${letter.targetPosition}` }));
-  card.appendChild(el("div", { class: "muted", text: letter.fullName }));
-  const editBtn = el("button", { class: "btn btn-secondary", text: "Editar" });
-  editBtn.addEventListener("click", async () => {
-    editBtn.disabled = true;
-    try {
-      openEditor(await api.coverLetters.get(letter.id));
-    } catch (err) {
-      showAlert(document.getElementById("alertBox"), err.message || "No se pudo abrir la carta.");
-    } finally {
-      editBtn.disabled = false;
-    }
-  });
-  card.appendChild(editBtn);
-  return card;
-}
-
-async function loadLetters() {
-  const list = document.getElementById("lettersList");
-  list.innerHTML = '<p class="muted">Cargando...</p>';
-  try {
-    const letters = await api.coverLetters.list();
-    list.innerHTML = "";
-    if (letters.length === 0) {
-      list.appendChild(el("div", { class: "empty-state" }, [el("p", { text: "Aun no tienes cartas creadas." })]));
-      return letters;
-    }
-    for (const letter of letters) {
-      list.appendChild(letterCard(letter));
-    }
-    return letters;
-  } catch (err) {
-    list.innerHTML = "";
-    showAlert(document.getElementById("alertBox"), err.message || "No se pudieron cargar tus cartas.");
-    return [];
-  }
 }
 
 function fillLetterForm(letter) {
@@ -192,30 +202,6 @@ function fillLetterForm(letter) {
   document.getElementById("university").value = letter?.university || "";
   document.getElementById("specialty").value = letter?.specialty || "";
   document.getElementById("jobSource").value = letter?.jobSource || "";
-}
-
-function getLetterSnapshot() {
-  return JSON.stringify({
-    fullName: document.getElementById("fullName")?.value.trim() || "",
-    cityCountry: document.getElementById("cityCountry")?.value.trim() || "",
-    sendingCity: document.getElementById("sendingCity")?.value.trim() || "",
-    sendingDate: document.getElementById("sendingDate")?.value || "",
-    phone: document.getElementById("phone")?.value.trim() || "",
-    email: document.getElementById("letterEmail")?.value.trim() || "",
-    companyName: document.getElementById("companyName")?.value.trim() || "",
-    targetPosition: document.getElementById("targetPosition")?.value.trim() || "",
-    recruiterName: document.getElementById("recruiterName")?.value.trim() || "",
-    recruiterRole: document.getElementById("recruiterRole")?.value.trim() || "",
-    jobSource: document.getElementById("jobSource")?.value.trim() || "",
-    career: document.getElementById("career")?.value.trim() || "",
-    university: document.getElementById("university")?.value.trim() || "",
-    specialty: document.getElementById("specialty")?.value.trim() || "",
-    relevantExperience: document.getElementById("relevantExperience")?.value.trim() || "",
-    motivation: document.getElementById("motivation")?.value.trim() || "",
-    valueProposition: document.getElementById("valueProposition")?.value.trim() || "",
-    tech: [...letterTechSelected].sort(),
-    skills: [...letterSkillSelected].sort(),
-  });
 }
 
 function refreshLetterWizardState() {
@@ -239,7 +225,6 @@ function refreshLetterWizardState() {
     document.getElementById("valueProposition")?.value.trim()
   );
   const step3Filled = totalSelected > 0;
-  const dirty = letterSavedSnapshot !== "" && getLetterSnapshot() !== letterSavedSnapshot;
 
   const reviewEl = document.getElementById("letterReviewSummary");
   if (reviewEl) {
@@ -249,8 +234,7 @@ function refreshLetterWizardState() {
       `${fullName || "Sin nombre"} → ${targetPosition || "Puesto pendiente"} en ${companyName || "Empresa pendiente"}`,
     ]));
     reviewEl.appendChild(el("div", { class: "muted" }, [
-      `${letterTechSelected.size} técnica(s) y ${letterSkillSelected.size} personal(es) seleccionadas · `,
-      dirty ? "Cambios pendientes de guardar" : (currentLetterId ? "Guardada en servidor" : "Nueva carta"),
+      `${letterTechSelected.size} técnica(s) y ${letterSkillSelected.size} personal(es) seleccionadas · Borrador temporal de sesión`,
     ]));
   }
 
@@ -259,17 +243,14 @@ function refreshLetterWizardState() {
     { completed: step0Ok, invalid: !step0Ok, statusText: step0Ok ? "Listo" : "Falta nombre" },
     { completed: step1Ok, invalid: !step1Ok, statusText: step1Ok ? "Listo" : "Obligatorio" },
     { completed: step2Filled, invalid: false, statusText: step2Filled ? "Con datos" : "Opcional" },
-    { completed: step3Filled, dirty, invalid: false, statusText: dirty ? "Sin guardar" : (step3Filled ? `${totalSelected}/5` : "Opcional") },
+    { completed: step3Filled, invalid: false, statusText: step3Filled ? `${totalSelected}/5` : "Opcional" },
   ];
 
   states.forEach((st, idx) => {
     letterWizard.setStepState(idx, st);
     const badge = document.getElementById(`letterStepBadge${idx}`);
     if (badge) {
-      if (idx === 3 && dirty) {
-        badge.className = "wizard-step-badge is-dirty";
-        badge.textContent = "Cambios sin guardar";
-      } else if (st.invalid) {
+      if (st.invalid) {
         badge.className = "wizard-step-badge is-invalid";
         badge.textContent = "Faltan obligatorios";
       } else if (st.completed) {
@@ -287,37 +268,70 @@ function refreshLetterWizardState() {
     completedCount,
     totalDataSteps: 4,
     completionText: `${completedCount} de 4 etapas completas`,
-    statusText: dirty ? "Cambios sin guardar" : (currentLetterId ? "Carta guardada" : "Borrador nuevo"),
-    statusClass: dirty ? "is-dirty" : "is-saved",
+    statusText: "Borrador activo en sesión",
+    statusClass: "is-saved",
   });
 
   const hintEl = document.getElementById("letterFooterHint");
   if (hintEl) {
     const idx = letterWizard.getCurrentIndex();
     if (idx === 2) hintEl.textContent = "Etapa opcional: puedes continuar sin completar todos los campos.";
-    else if (idx === 3) hintEl.textContent = "Revisa la vista previa y pulsa Guardar carta para confirmar.";
-    else hintEl.textContent = "Los campos con * son obligatorios antes de guardar.";
+    else if (idx === 3) hintEl.textContent = "Revisa la vista previa e imprime o guarda en PDF.";
+    else hintEl.textContent = "Los campos con * ayudan a completar la carta.";
   }
 }
 
 function openEditor(letter) {
-  currentLetterId = letter?.id || null;
   fillLetterForm(letter || profileDefaults);
-  letterTechSelected = new Set(letter?.technologyIds || []);
-  letterSkillSelected = new Set(letter?.softSkillIds || []);
+  const validTechIds = new Set(catalogTechnologies.map((t) => t.id));
+  const validSkillIds = new Set(catalogSoftSkills.map((s) => s.id));
+  letterTechSelected = new Set((letter?.technologyIds || []).filter((id) => validTechIds.has(id)));
+  letterSkillSelected = new Set((letter?.softSkillIds || []).filter((id) => validSkillIds.has(id)));
   renderLetterChips();
-  document.getElementById("saveLetterBtn").textContent = currentLetterId ? "Guardar cambios" : "Guardar carta";
   document.getElementById("editorSection").style.display = "block";
-  letterSavedSnapshot = getLetterSnapshot();
   letterWizard?.goTo(0, { scroll: false });
   refreshLetterWizardState();
-  document.getElementById("editorSection").scrollIntoView({ behavior: "smooth", block: "start" });
   actualizarVistaPrevia();
+}
+
+function openPrintDialog() {
+  const alertBox = document.getElementById("alertBox");
+  const fullNameEl = document.getElementById("fullName");
+  const companyNameEl = document.getElementById("companyName");
+  const targetPositionEl = document.getElementById("targetPosition");
+
+  clearAlert(alertBox);
+  if (!fullNameEl.value.trim()) {
+    letterWizard?.goTo(0);
+    fullNameEl.focus();
+    const msg = "Completa tu nombre completo antes de imprimir la carta.";
+    showAlert(alertBox, msg);
+    if (typeof showToast === "function") showToast(msg, "error");
+    return;
+  }
+  if (!companyNameEl.value.trim()) {
+    letterWizard?.goTo(1);
+    companyNameEl.focus();
+    const msg = "Indica la empresa destino antes de imprimir la carta.";
+    showAlert(alertBox, msg);
+    if (typeof showToast === "function") showToast(msg, "error");
+    return;
+  }
+  if (!targetPositionEl.value.trim()) {
+    letterWizard?.goTo(1);
+    targetPositionEl.focus();
+    const msg = "Indica el puesto al que aplicas antes de imprimir la carta.";
+    showAlert(alertBox, msg);
+    if (typeof showToast === "function") showToast(msg, "error");
+    return;
+  }
+  document.getElementById("printModal").classList.remove("hidden");
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
   const user = await requireSession();
   if (!user) return;
+  draftStorageKey = `alumni_cover_letter_draft_${user.id}`;
   await renderTopbar(user);
 
   const alertBox = document.getElementById("alertBox");
@@ -337,13 +351,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     const graduate = await api.profile.get();
     profileDefaults = {
       fullName: [graduate.firstName, graduate.lastName].filter(Boolean).join(" "),
-      email: user.email || "",
+      phone: graduate.phone || "",
+      email: graduate.personalEmail || graduate.institutionalEmail || user.email || "",
       career: "Ingeniería Informática",
       university: "Universidad Autónoma Juan Misael Saracho",
     };
   } catch {
     profileDefaults = {
       fullName: "",
+      phone: "",
       email: user.email || "",
       career: "Ingeniería Informática",
       university: "Universidad Autónoma Juan Misael Saracho",
@@ -359,7 +375,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         { id: "sender", shortLabel: "Remitente", label: "Datos del remitente y envío", optional: false },
         { id: "target", shortLabel: "Empresa", label: "Empresa destino y vacante", optional: false },
         { id: "narrative", shortLabel: "Motivación", label: "Formación y motivación", optional: true },
-        { id: "skills", shortLabel: "Guardar", label: "Competencias y guardado", optional: true },
+        { id: "skills", shortLabel: "Competencias", label: "Competencias y vista previa", optional: true },
       ],
       prevBtn: document.getElementById("letterPrevBtn"),
       nextBtn: document.getElementById("letterNextBtn"),
@@ -372,117 +388,41 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  const letters = await loadLetters();
-  if (letters.length) {
-    try {
-      openEditor(await api.coverLetters.get(letters[0].id));
-    } catch (err) {
-      showAlert(alertBox, err.message || "No se pudo abrir tu carta mas reciente.");
-      openEditor(null);
-    }
-  } else {
-    openEditor(null);
-  }
+  const savedDraft = loadSessionDraft();
+  openEditor(savedDraft || null);
 
   document.getElementById("newLetterBtn").addEventListener("click", () => {
     clearAlert(alertBox);
+    clearSessionDraft();
     openEditor(null);
+    if (typeof showToast === "function") showToast("Borrador reiniciado.", "info");
   });
 
   letterForm.addEventListener("input", () => {
     actualizarVistaPrevia();
     refreshLetterWizardState();
+    persistSessionDraft();
   });
   letterForm.addEventListener("change", () => {
     actualizarVistaPrevia();
     refreshLetterWizardState();
+    persistSessionDraft();
   });
-
-  let isSavingLetter = false;
-  letterForm.addEventListener("submit", async (e) => {
+  letterForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (isSavingLetter) return;
-    clearAlert(alertBox);
-
-    const fullNameEl = document.getElementById("fullName");
-    const companyNameEl = document.getElementById("companyName");
-    const targetPositionEl = document.getElementById("targetPosition");
-
-    if (!fullNameEl.value.trim()) {
-      letterWizard?.goTo(0);
-      fullNameEl.focus();
-      const msg = "El nombre completo es obligatorio para guardar la carta.";
-      showAlert(alertBox, msg);
-      if (typeof showToast === "function") showToast(msg, "error");
-      return;
-    }
-    if (!companyNameEl.value.trim()) {
-      letterWizard?.goTo(1);
-      companyNameEl.focus();
-      const msg = "La empresa destino es obligatoria para guardar la carta.";
-      showAlert(alertBox, msg);
-      if (typeof showToast === "function") showToast(msg, "error");
-      return;
-    }
-    if (!targetPositionEl.value.trim()) {
-      letterWizard?.goTo(1);
-      targetPositionEl.focus();
-      const msg = "El puesto al que aplicas es obligatorio para guardar la carta.";
-      showAlert(alertBox, msg);
-      if (typeof showToast === "function") showToast(msg, "error");
-      return;
-    }
-
-    const saveBtn = document.getElementById("saveLetterBtn");
-    isSavingLetter = true;
-    if (saveBtn) saveBtn.disabled = true;
-
-    const payload = {
-      fullName: fullNameEl.value.trim(),
-      cityCountry: document.getElementById("cityCountry").value || null,
-      sendingCity: document.getElementById("sendingCity").value || null,
-      sendingDate: document.getElementById("sendingDate").value || null,
-      phone: document.getElementById("phone").value || null,
-      email: document.getElementById("letterEmail").value || null,
-      companyName: companyNameEl.value.trim(),
-      targetPosition: targetPositionEl.value.trim(),
-      recruiterName: document.getElementById("recruiterName").value || null,
-      recruiterRole: document.getElementById("recruiterRole").value || null,
-      jobSource: document.getElementById("jobSource").value || null,
-      career: document.getElementById("career").value || null,
-      university: document.getElementById("university").value || null,
-      specialty: document.getElementById("specialty").value || null,
-      relevantExperience: document.getElementById("relevantExperience").value || null,
-      motivation: document.getElementById("motivation").value || null,
-      valueProposition: document.getElementById("valueProposition").value || null,
-    };
-
-    try {
-      if (currentLetterId) {
-        await api.coverLetters.update(currentLetterId, payload);
-      } else {
-        const created = await api.coverLetters.create(payload);
-        currentLetterId = created.id;
-      }
-      await api.coverLetters.setSelections(currentLetterId, [...letterTechSelected], [...letterSkillSelected]);
-      if (saveBtn) saveBtn.textContent = "Guardar cambios";
-      letterSavedSnapshot = getLetterSnapshot();
-      refreshLetterWizardState();
-      showAlert(alertBox, "Carta guardada correctamente.", "success");
-      if (typeof showToast === "function") showToast("Carta guardada correctamente.", "success");
-      await loadLetters();
-    } catch (err) {
-      const errMsg = err.message || "No se pudo guardar la carta.";
-      showAlert(alertBox, errMsg);
-      if (typeof showToast === "function") showToast(errMsg, "error");
-    } finally {
-      isSavingLetter = false;
-      if (saveBtn) saveBtn.disabled = false;
-    }
+    openPrintDialog();
   });
 
-  document.getElementById("printBtn").addEventListener("click", () => {
-    document.getElementById("printModal").classList.remove("hidden");
+  document.getElementById("printStepBtn")?.addEventListener("click", openPrintDialog);
+  document.getElementById("printBtn")?.addEventListener("click", openPrintDialog);
+
+  document.getElementById("copyLetterBtn")?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(generarCarta());
+      if (typeof showToast === "function") showToast("Carta copiada al portapapeles.", "success");
+    } catch {
+      showAlert(alertBox, "No se pudo copiar automáticamente; selecciona el texto de la vista previa.");
+    }
   });
 
   document.getElementById("cancelPrintBtn").addEventListener("click", () => {

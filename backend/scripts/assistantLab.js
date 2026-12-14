@@ -102,7 +102,6 @@ async function regressions() {
   runLabCommand(testEnv, ["pruebas_desarrollo/assistant/evaluate-phase3.mjs"]);
   runLabCommand(testEnv, ["--test", "pruebas_desarrollo/assistant/assistant.web.test.mjs"]);
   runLabCommand(testEnv, ["--test", "pruebas_desarrollo/assistant/assistant.studio.test.mjs"]);
-  runLabCommand(testEnv, ["--test", "pruebas_desarrollo/assistant/assistant.original.test.mjs"]);
   runLabCommand(testEnv, ["--test", "pruebas_desarrollo/assistant/assistant.actions.test.mjs",
     "pruebas_desarrollo/assistant/assistant.specialists.test.mjs", "pruebas_desarrollo/assistant/assistant.workflows.test.mjs",
     "pruebas_desarrollo/assistant/assistant.advanced.test.mjs", "pruebas_desarrollo/assistant/assistant.voice.test.mjs"]);

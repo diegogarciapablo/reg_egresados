@@ -12,15 +12,6 @@ const ADMIN_WIZARD_GROUPS = {
     { id: "profile", shortLabel: "Contacto", label: "Perfil profesional y contacto", optional: true, keys: ["current_role", "personal_email", "institutional_email", "phone", "professional_summary"] },
     { id: "links", shortLabel: "Enlaces", label: "Redes y portafolio", optional: true, keys: ["linkedin_url", "github_url", "portfolio_url"] },
   ],
-  experiences: [
-    { id: "role", shortLabel: "Puesto", label: "Categoría, puesto y organización", optional: false, keys: ["category", "position", "organization", "display_order"] },
-    { id: "dates", shortLabel: "Fechas", label: "Periodo y descripción", optional: true, keys: ["date_format", "start_date", "end_date", "is_current", "description"] },
-  ],
-  cover_letters: [
-    { id: "sender", shortLabel: "Postulante", label: "Datos del postulante y envío", optional: false, keys: ["full_name", "email", "phone", "city_country", "sending_city", "sending_date"] },
-    { id: "target", shortLabel: "Empresa", label: "Empresa, vacante y estado", optional: false, keys: ["company_name", "target_position", "recruiter_name", "recruiter_role", "job_source", "status"] },
-    { id: "narrative", shortLabel: "Contenido", label: "Formación y narrativa", optional: true, keys: ["career", "university", "specialty", "relevant_experience", "motivation", "value_proposition"] },
-  ],
 };
 
 function slugifyClient(text) {
@@ -156,7 +147,7 @@ function renderCellContent(row, column) {
       switchBtn.addEventListener("click", async () => {
         switchBtn.disabled = true;
         try {
-          await api.admin.updateEntity("graduates", row.id, { isFaculty: !isFaculty });
+          await api.admin.updateEntity("graduates", row.id, { is_faculty: !isFaculty });
           showAlert(document.getElementById("adminAlert"), "Distintivo docente actualizado correctamente.", "success");
           if (typeof showToast === "function") showToast("Estado docente actualizado.", "success");
           await loadEntityRows();
@@ -318,13 +309,8 @@ function selectEntity(entity) {
     clearTimeout(searchTimer);
     requestVersion += 1;
     renderEntityTabs();
-    if (activeDefinition.readOnly) {
-      import("/js/assistant-studio-readonly.js").then(({ mountAssistantStudioReadOnly }) => mountAssistantStudioReadOnly(assistantStudio, api.assistant))
-        .catch(() => { assistantStudio.textContent = "No se pudo abrir la vista de consulta de Assistant Studio."; });
-    } else {
-      import("/js/assistant-studio.js").then(({ mountAssistantStudio }) => mountAssistantStudio(assistantStudio, api.assistant))
-        .catch(() => { assistantStudio.textContent = "No se pudo abrir Assistant Studio."; });
-    }
+    import("/js/assistant-studio.js").then(({ mountAssistantStudio }) => mountAssistantStudio(assistantStudio, api.assistant))
+      .catch(() => { assistantStudio.textContent = "No se pudo abrir Assistant Studio."; });
     return;
   }
   if (isCertificateStudio) {
@@ -969,8 +955,11 @@ async function loadPosgradosAdminRows(search = "") {
           if (!confirm(`¿Deseas enviar una notificación interna y por correo a todos los graduados sobre el programa "${prog.title}"?`)) return;
           notifyBtn.disabled = true;
           try {
-            const result = await api.postgraduate.notify(prog.id);
-            const msg = `Se notificó exitosamente a ${result.notifiedCount} egresados registrados.`;
+            const { result } = await api.postgraduate.notify(prog.id);
+            const emailStatus = result.emailEnabled
+              ? `Correos enviados: ${result.emailsSent}. Fallidos: ${result.emailsFailed}.`
+              : "El correo SMTP está deshabilitado.";
+            const msg = `Avisos internos: ${result.totalNotified}. ${emailStatus}`;
             showAlert(document.getElementById("adminAlert"), msg, "success");
             if (typeof showToast === "function") showToast(msg, "success");
             await loadEntityRows();
@@ -2032,11 +2021,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   entityDefinitions.push({key: "banners", label: "Banner Studio", columns: [], fields: [], creatable: false});
   entityDefinitions.push({key: "certificate-studio", label: "Certificate Studio", columns: [], fields: [], creatable: false});
-  if (location.hostname === "127.0.0.1" && ["8081", "8091", "8092", "8093"].includes(location.port)) {
-    const access = await api.assistant.context("admin:assistant-studio").catch(() => null);
-    if (access?.studio) entityDefinitions.push({ key: "assistant-studio", label: "Assistant Studio", columns: [], fields: [], creatable: false });
-    else if (access?.studioConsulta) entityDefinitions.push({ key: "assistant-studio", label: "Assistant Studio (consulta)", columns: [], fields: [], creatable: false, readOnly: true });
-  }
+  const studioAccess = await api.assistant.context("admin:assistant-studio").catch(() => null);
+  if (studioAccess?.studio) entityDefinitions.push({ key: "assistant-studio", label: "Assistant Studio", columns: [], fields: [], creatable: false });
 
   const gradDef = entityDefinitions.find((def) => def.key === "graduates");
   if (gradDef && !gradDef.columns.some((c) => c.key === "visibility")) {

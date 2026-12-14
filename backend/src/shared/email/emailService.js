@@ -1,6 +1,12 @@
 import nodemailer from "nodemailer";
 import { env } from "../../config/env.js";
 
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character]);
+}
+
 class EmailService {
   constructor() {
     this.transporter = null;
@@ -35,7 +41,7 @@ class EmailService {
           <h1 style="color: #ffffff; margin: 0; font-size: 20px;">Directorio de Egresados UAJMS</h1>
         </div>
         <div style="padding: 24px 16px; color: #334155; line-height: 1.6;">
-          <p>Hola <strong>${name}</strong>,</p>
+          <p>Hola <strong>${escapeHtml(name)}</strong>,</p>
           <p>Recibimos una solicitud para verificar tu correo electrónico en el Directorio de Egresados de la Universidad Autónoma Juan Misael Saracho.</p>
           <p>Al verificar tu correo, aparecerá la insignia de <strong>perfil verificado</strong> en el directorio público y en tu ficha profesional.</p>
           <div style="text-align: center; margin: 32px 0;">
@@ -77,12 +83,12 @@ class EmailService {
           <h1 style="color: #ffffff; margin: 0; font-size: 20px;">Directorio de Egresados UAJMS</h1>
         </div>
         <div style="padding: 24px 16px; color: #334155; line-height: 1.6;">
-          <p>Estimado/a <strong>${name}</strong>,</p>
-          <h3 style="color: #0f2744; margin-top: 0;">${title}</h3>
-          <p style="white-space: pre-line;">${message}</p>
+          <p>Estimado/a <strong>${escapeHtml(name)}</strong>,</p>
+          <h3 style="color: #0f2744; margin-top: 0;">${escapeHtml(title)}</h3>
+          <p style="white-space: pre-line;">${escapeHtml(message)}</p>
           ${link ? `
           <div style="text-align: center; margin: 28px 0;">
-            <a href="${link}" style="background-color: #0f2744; color: #ffffff; padding: 10px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+            <a href="${escapeHtml(link)}" style="background-color: #0f2744; color: #ffffff; padding: 10px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
               Ver detalles en la plataforma
             </a>
           </div>` : ""}
@@ -117,7 +123,7 @@ class EmailService {
           <h1 style="color: #ffffff; margin: 0; font-size: 20px;">Directorio de Egresados UAJMS</h1>
         </div>
         <div style="padding: 24px 16px; color: #334155; line-height: 1.6;">
-          <p>Hola <strong>${name}</strong>,</p>
+          <p>Hola <strong>${escapeHtml(name)}</strong>,</p>
           <p>Recibimos una solicitud para restablecer la contraseña de tu cuenta en la Red Alumni de Ingeniería Informática UAJMS.</p>
           <div style="text-align: center; margin: 32px 0;">
             <a href="${resetUrl}" style="background-color: #0f2744; color: #ffffff; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">

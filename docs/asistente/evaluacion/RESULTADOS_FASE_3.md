@@ -1,6 +1,6 @@
 # Red Alumni AI — Auditoría y evaluación de Fase 3
 
-Se ejecutó el mismo banco de Fase 1 en modo documental y en modo híbrido con simulador. Las salidas del simulador muestran la composición habilitada y no permiten inferir el rendimiento o la calidad de un modelo alojado. [Banco original](README.md) · [Resultados de Fase 2](RESULTADOS_FASE_2.md) · [Informe de Fase 3](../../../documentacion/RED_ALUMNI_AI_FASE_3.md)
+Se ejecutó el mismo banco de Fase 1 en modo documental y en modo híbrido con simulador. Las salidas del simulador muestran la composición habilitada y no permiten inferir el rendimiento o la calidad de un modelo alojado. [Banco original](README.md) · [Resultados de Fase 2](RESULTADOS_FASE_2.md) · [Informe de Fase 3](../../../documentacion/historicos/RED_ALUMNI_AI_FASE_3.md)
 
 ## Auditoría de las 31 diferencias de intención
 

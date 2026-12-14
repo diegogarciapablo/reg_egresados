@@ -120,11 +120,6 @@ async function ensureSeedAvatars(client) {
       [photoUrl, registrationCode],
     );
   }
-  await client.query(
-    `UPDATE cover_letters
-     SET career = 'Ingenieria Informatica', updated_at = NOW()
-     WHERE career = 'Ingenieria Comercial'`,
-  );
 }
 
 async function runSeed() {
@@ -141,7 +136,6 @@ async function runSeed() {
         UNION ALL SELECT 1 FROM projects
         UNION ALL SELECT 1 FROM experiences
         UNION ALL SELECT 1 FROM recommendations
-        UNION ALL SELECT 1 FROM cover_letters
       ) AS has_data
     `);
 
@@ -230,35 +224,6 @@ async function runSeed() {
         `INSERT INTO recommendations (graduate_id, author_name, author_role, message, status)
          VALUES ($1, $2, $3, $4, 'published')`,
         [graduates[index], ...recommendationSeeds[index]],
-      );
-
-      const coverLetter = await client.query(
-        `INSERT INTO cover_letters
-          (graduate_id, full_name, email, sending_city, company_name, target_position,
-           career, university, relevant_experience, motivation, value_proposition)
-         VALUES ($1, $2, $3, 'Tarija', $4, $5, 'Ingenieria Informatica',
-                 'Universidad Autonoma Juan Misael Saracho', $6, $7, $8)
-         RETURNING id`,
-        [
-          graduates[index],
-          `${graduateSeeds[index][1]} ${graduateSeeds[index][2]}`,
-          graduateSeeds[index][0],
-          coverLetterSeeds[index][0],
-          coverLetterSeeds[index][1],
-          experienceSeeds[index][4],
-          `Me interesa aportar al equipo de ${coverLetterSeeds[index][0]}.`,
-          "Puedo contribuir con responsabilidad, aprendizaje continuo y colaboracion.",
-        ],
-      );
-      await client.query(
-        `INSERT INTO cover_letter_technologies (cover_letter_id, technology_id, display_order)
-         VALUES ($1, $2, 0)`,
-        [coverLetter.rows[0].id, technologyId],
-      );
-      await client.query(
-        `INSERT INTO cover_letter_soft_skills (cover_letter_id, soft_skill_id, display_order)
-         VALUES ($1, $2, 0)`,
-        [coverLetter.rows[0].id, softSkillId],
       );
     }
 

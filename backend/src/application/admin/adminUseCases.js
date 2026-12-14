@@ -13,7 +13,10 @@ export function makeListAllGraduates({ graduateRepository }) {
 
 export function makeUpdateGraduateStatus({ graduateRepository }) {
   return async function updateGraduateStatus({ graduateId, visibility }) {
-    return graduateRepository.update(graduateId, { visibility });
+    if (visibility !== "private") {
+      throw new AppError("Utiliza la acción de autorización para publicar una ficha.", 403);
+    }
+    return graduateRepository.update(graduateId, { visibility: "private" }, true);
   };
 }
 

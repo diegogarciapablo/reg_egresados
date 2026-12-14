@@ -2,6 +2,8 @@ import { studioRequest } from "./api.js";
 import { icon } from "./icons.js";
 import { CATEGORY_LABELS } from "./templates-demo.js";
 import { renderDocumentThumbnail } from "./thumbnail.js";
+import { issueDesign } from "./issue-design.js";
+import { showStudioDialog } from "./studio-dialog.js";
 import { systemField, VERIFICATION_CODE_FIELD } from "./system-fields.js";
 
 const admin = "/api/certificate-studio/admin";
@@ -135,7 +137,7 @@ export async function mountGenerate(panel, state, announce, openHistory, onSelec
           <span class="cs-badge cs-badge--cat">${escapeHtml(CATEGORY_LABELS[template.category] || "General")}</span>
           <span class="cs-inline-pill">${escapeHtml(pageInfo)} · rev. ${template.revision}</span>
           <span class="cs-inline-pill">${fieldCount} campo${fieldCount === 1 ? "" : "s"} dinámico${fieldCount === 1 ? "" : "s"}</span>
-          ${template.isDemo ? '<span class="cs-badge cs-badge--demo">Demostración · sin validez oficial</span>' : ""}
+          ${template.isDemo ? '<span class="cs-badge cs-badge--demo">Diseño de demostración</span>' : ""}
         </div>
       </div>
     </div>
@@ -148,8 +150,16 @@ export async function mountGenerate(panel, state, announce, openHistory, onSelec
               <h3>Datos de la emisión</h3>
             </div>
           </div>
+          <div class="cs-issue-choice">
+            <label class="cs-issue-switch">
+              <input type="checkbox" role="switch" data-official-switch aria-describedby="cs-issue-mode-hint">
+              <span>Emisión oficial</span>
+            </label>
+            <span data-issue-mode class="cs-issue-mode-badge">Prueba</span>
+            <p id="cs-issue-mode-hint">La prueba agrega una marca de agua y no genera folios oficiales.</p>
+          </div>
           <div class="cs-prop-grid cs-prop-grid--2 cs-issue-settings">
-            <label class="cs-prop-field"><span>Modalidad de emisión</span>
+            <label class="cs-prop-field"><span>Participantes</span>
               <select data-mode>
                 <option value="single">Individual (1 certificado)</option>
                 ${state.participants.length ? `<option value="batch" selected>Lote importado (${state.participants.length})</option>` : ""}
@@ -211,8 +221,8 @@ export async function mountGenerate(panel, state, announce, openHistory, onSelec
             </div>
 
             <div class="cs-official-commit">
-              <h3>${template.isDemo ? "Registro de demostración" : "Emisión registrada"}</h3>
-              <p class="cs-official-summary" data-summary></p>
+              <h3 data-commit-title>Registro de prueba</h3>
+              <p class="cs-official-summary" data-summary aria-live="polite"></p>
               <p class="cs-issue-event-summary" data-issue-event-summary hidden></p>
               <div class="cs-issue-submit-row">
                 <button class="btn btn-primary cs-btn-issue" type="submit" ${!canIssue ? "disabled" : ""}>Emitir certificado</button>
@@ -248,6 +258,9 @@ export async function mountGenerate(panel, state, announce, openHistory, onSelec
   const batchNav = $("[data-batch-nav]");
   const summary = $("[data-summary]");
   const eventInput = $("[data-event-name]");
+  const officialSwitch = $("[data-official-switch]");
+  const issueMode = $("[data-issue-mode]");
+  const issueModeHint = $("#cs-issue-mode-hint");
   const eventSummary = $("[data-issue-event-summary]");
   eventInput.oninput = () => {
     const event = eventInput.value.trim();
@@ -297,7 +310,7 @@ export async function mountGenerate(panel, state, announce, openHistory, onSelec
 
   function updatePreview() {
     const p = currentParticipant();
-    previewStage.replaceChildren(renderCustomPreview(template.document, p));
+    previewStage.replaceChildren(renderCustomPreview(issueDesign(template, { official: officialSwitch.checked }), p));
     if (modeSel.value === "batch") {
       $("[data-part-counter]").textContent = `Participante ${batchPreviewIndex + 1} de ${state.participants.length}: ${p.nombre || ""}`;
       $("[data-part-prev]").disabled = batchPreviewIndex <= 0;
@@ -322,17 +335,25 @@ export async function mountGenerate(panel, state, announce, openHistory, onSelec
     batchNav.hidden = !isBatch;
     for (const input of fieldsBox.querySelectorAll("input")) input.disabled = isBatch;
     const count = isBatch ? state.participants.length : 1;
-    summary.textContent = template.isDemo
+    const official = officialSwitch.checked;
+    $("[data-commit-title]").textContent = official ? "Emisión oficial" : "Registro de prueba";
+    issueMode.textContent = official ? "Oficial" : "Prueba";
+    issueMode.classList.toggle("is-official", official);
+    issueModeHint.textContent = official
+      ? "Los certificados tendrán folios institucionales y podrán verificarse públicamente."
+      : "La prueba agrega una marca de agua y no genera folios oficiales.";
+    summary.textContent = !official
       ? `${count === 1 ? "1 demostración" : `${count} demostraciones`} en el historial, con referencias de prueba y sin validez oficial.`
       : isBatch
       ? `Lote de ${count} certificados oficiales con folios y QR verificables.${count > 25 ? " El lote se procesará en segundo plano." : ""}`
       : "1 certificado oficial con folio y QR verificable. Quedará registrado en el historial.";
-    submit.textContent = template.isDemo
-      ? (count > 1 ? `Registrar ${count} demostraciones` : "Registrar demostración")
+    submit.textContent = !official
+      ? (count > 1 ? `Registrar ${count} pruebas` : "Registrar prueba")
       : (count > 1 ? `Emitir ${count} certificados` : "Emitir certificado");
     updatePreview();
   }
   modeSel.onchange = setMode;
+  officialSwitch.onchange = setMode;
   setMode();
 
   async function downloadTest(fmt) {
@@ -421,21 +442,31 @@ export async function mountGenerate(panel, state, announce, openHistory, onSelec
     if (submit.disabled) return;
     if (state.template !== template) return announce("La revisión cambió. Vuelve a seleccionar la plantilla.", true);
     const participants = modeSel.value === "batch" ? state.participants : [Object.fromEntries(new FormData(form))];
-    if (participants.length > 1) {
-      const type = template.isDemo ? "demostraciones sin validez oficial" : "certificados oficiales";
-      const ok = window.confirm(`¿Confirmas el registro de ${participants.length} ${type} con la plantilla «${template.name}» (rev. ${template.revision})?`);
-      if (!ok) return;
-    }
+    const official = officialSwitch.checked;
+    const count = participants.length;
+    const eventName = eventInput.value.trim();
+    const filenamePattern = $("[data-filename-pattern]").value;
+    const quantity = count === 1 ? "1 certificado" : `${count} certificados`;
+    const details = official
+      ? "Se registrarán con valor oficial, folio institucional y QR verificable. Confirma que los datos son definitivos."
+      : "Llevarán una marca de agua de prueba y quedarán registrados sin validez oficial.";
     submit.disabled = true;
     try {
+      const confirmed = await showStudioDialog(panel, {
+        title: official ? "Confirmar emisión oficial" : "Confirmar emisión de prueba",
+        content: `${quantity} con la plantilla «${template.name}» (revisión ${template.revision}). ${details}`,
+        acceptLabel: official ? "Confirmar emisión oficial" : "Generar prueba",
+        cancelLabel: "Cancelar",
+      });
+      if (!confirmed || !panel.isConnected || panel.hidden || state.template !== template) return;
       const batch = await studioRequest("/batches", {
         method: "POST",
         body: {
           templateId: template.id,
           revision: template.revision,
-          eventName: eventInput.value.trim(),
-          filenamePattern: $("[data-filename-pattern]").value,
-          isDemo: Boolean(template.isDemo),
+          eventName,
+          filenamePattern,
+          issuanceMode: official ? "official" : "test",
           participants,
         },
       });
@@ -451,6 +482,7 @@ export async function mountGenerate(panel, state, announce, openHistory, onSelec
       announce(error.message, true);
     } finally {
       submit.disabled = false;
+      if (submit.isConnected && !panel.hidden) submit.focus({ preventScroll: true });
     }
   };
 }

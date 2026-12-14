@@ -1,6 +1,67 @@
+import { AppError, ForbiddenError, NotFoundError } from "../../../../shared/errors/AppError.js";
+
+const inactiveAuthor = "Este comentario fue desactivado hasta que se regularice su perfil.";
+const eligibleAuthor = `(u.is_active AND (u.role = 'admin'
+  OR (u.email_verified AND g.is_active AND g.moderation_status = 'approved')))`;
+const activeVotes = `(SELECT count(*)::int FROM proposal_votes v
+  JOIN users u ON u.id = v.user_id
+  LEFT JOIN graduates g ON g.user_id = v.user_id
+  WHERE v.proposal_id = p.id AND ${eligibleAuthor})`;
+const activeAnswers = `(SELECT count(*)::int FROM community_help_answers a
+  LEFT JOIN graduates g ON g.id = a.graduate_id
+  JOIN users u ON u.id = COALESCE(a.admin_user_id, g.user_id)
+  WHERE a.request_id = r.id AND ${eligibleAuthor})`;
+const activeSolution = `EXISTS (SELECT 1 FROM community_help_answers a
+  LEFT JOIN graduates g ON g.id = a.graduate_id
+  JOIN users u ON u.id = COALESCE(a.admin_user_id, g.user_id)
+  WHERE a.id = r.accepted_answer_id AND ${eligibleAuthor})`;
+
+function suggestionView(suggestion) {
+  if (!suggestion) return null;
+  if (!suggestion.is_anonymous) return suggestion;
+  return { ...suggestion, user_id: null, contact_email: null };
+}
+
+function forumView(post, isAnswer = false) {
+  if (post.author_eligible) return post;
+  const { id, request_id, created_at, updated_at } = post;
+  const fields = { id, request_id, created_at, updated_at, disabled: true };
+  return isAnswer
+    ? { ...fields, is_accepted: false, content: inactiveAuthor }
+    : { ...fields, title: "Consulta desactivada", description: inactiveAuthor, technologies: [] };
+}
+
 export class PgCommunityVoiceRepository {
   constructor(pool) {
     this.pool = pool;
+  }
+
+  async _withTransaction(action) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await action(client);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async _lockParticipant(client, userId) {
+    const { rows: [user] } = await client.query(
+      "SELECT id, role, email_verified FROM users WHERE id = $1 AND is_active FOR SHARE", [userId],
+    );
+    if (user?.role === "admin") return { graduateId: null, adminUserId: userId };
+    if (user?.email_verified) {
+      const { rows: [graduate] } = await client.query(`SELECT id FROM graduates
+        WHERE user_id = $1 AND is_active AND moderation_status = 'approved' FOR SHARE`, [userId]);
+      if (graduate) return { graduateId: graduate.id, adminUserId: null };
+    }
+    throw new ForbiddenError("Tu ficha debe estar aprobada para participar en la comunidad.");
   }
 
   // ==========================================
@@ -30,7 +91,7 @@ export class PgCommunityVoiceRepository {
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
       RETURNING *`,
       [
-        isAnonymous ? null : userId,
+        isAnonymous && !wantsResponse ? null : userId,
         Boolean(isAnonymous),
         category,
         aspectCurriculum,
@@ -75,7 +136,7 @@ export class PgCommunityVoiceRepository {
       params
     );
 
-    return { total, suggestions: rows };
+    return { total, suggestions: rows.map(suggestionView) };
   }
 
   async getSuggestionById(id) {
@@ -108,7 +169,7 @@ export class PgCommunityVoiceRepository {
       values.push(rejectionReason);
     }
 
-    if (fields.length === 0) return this.getSuggestionById(id);
+    if (fields.length === 0) return suggestionView(await this.getSuggestionById(id));
 
     values.push(id);
     const { rows } = await this.pool.query(
@@ -118,7 +179,7 @@ export class PgCommunityVoiceRepository {
        RETURNING *`,
       values
     );
-    return rows[0] || null;
+    return suggestionView(rows[0]);
   }
 
   async getCareerPulseStats() {
@@ -166,13 +227,13 @@ export class PgCommunityVoiceRepository {
       ) AS has_voted_this_week`;
     }
 
-    let orderBy = "p.votes_count DESC, p.created_at DESC";
+    let orderBy = `${activeVotes} DESC, p.created_at DESC`;
     if (sort === "recent") {
       orderBy = "p.created_at DESC";
     }
 
     const { rows } = await this.pool.query(
-      `SELECT p.*,
+      `SELECT p.*, ${activeVotes} AS votes_count,
               ${userVoteSelect}
        FROM community_proposals p
        ${whereClause}
@@ -196,7 +257,7 @@ export class PgCommunityVoiceRepository {
     }
 
     const { rows } = await this.pool.query(
-      `SELECT p.*, ${userVoteSelect}
+      `SELECT p.*, ${activeVotes} AS votes_count, ${userVoteSelect}
        FROM community_proposals p
        WHERE p.id = $1`,
       params
@@ -284,39 +345,37 @@ export class PgCommunityVoiceRepository {
     );
 
     return {
-      updatedProposal: rows[0],
+      updatedProposal: await this.getProposalById(id),
       wasJustImplemented: status === "implemented" && current.status !== "implemented",
     };
   }
 
-  async hasUserVotedThisWeek(proposalId, userId) {
-    const { rows } = await this.pool.query(
-      `SELECT created_at 
-       FROM proposal_votes 
-       WHERE proposal_id = $1 AND user_id = $2 AND created_at > NOW() - INTERVAL '7 days'
-       ORDER BY created_at DESC
-       LIMIT 1`,
-      [proposalId, userId]
-    );
-    if (rows.length > 0) {
-      return { hasVoted: true, lastVoteAt: rows[0].created_at };
-    }
-    return { hasVoted: false, lastVoteAt: null };
-  }
-
   async voteProposal(proposalId, userId) {
-    await this.pool.query(
-      `INSERT INTO proposal_votes (proposal_id, user_id) VALUES ($1, $2)`,
-      [proposalId, userId]
-    );
-    const { rows } = await this.pool.query(
-      `UPDATE community_proposals
-       SET votes_count = votes_count + 1, updated_at = NOW()
-       WHERE id = $1
-       RETURNING votes_count`,
-      [proposalId]
-    );
-    return rows[0]?.votes_count || 0;
+    return this._withTransaction(async client => {
+      await this._lockParticipant(client, userId);
+      const { rows: [proposal] } = await client.query(
+        "SELECT status FROM community_proposals WHERE id = $1 FOR UPDATE", [proposalId],
+      );
+      if (!proposal) throw new NotFoundError("Propuesta no encontrada");
+      if (proposal.status !== "open") throw new AppError("Solo se pueden apoyar propuestas abiertas.");
+      const { rows: [previous] } = await client.query(
+        `SELECT created_at FROM proposal_votes
+         WHERE proposal_id = $1 AND user_id = $2 AND created_at > clock_timestamp() - interval '7 days'
+         ORDER BY created_at DESC LIMIT 1`, [proposalId, userId],
+      );
+      if (previous) return { lastVoteAt: previous.created_at };
+      await client.query(
+        "INSERT INTO proposal_votes (proposal_id, user_id) VALUES ($1, $2)", [proposalId, userId],
+      );
+      await client.query(
+        "UPDATE community_proposals SET votes_count = votes_count + 1, updated_at = NOW() WHERE id = $1",
+        [proposalId],
+      );
+      const { rows: [result] } = await client.query(
+        `SELECT ${activeVotes} AS votes_count FROM community_proposals p WHERE p.id = $1`, [proposalId],
+      );
+      return { votesCount: result.votes_count };
+    });
   }
 
   async getProposalVoterUserIds(proposalId) {
@@ -354,19 +413,22 @@ export class PgCommunityVoiceRepository {
     }
     if (typeof isResolved === "boolean") {
       params.push(isResolved);
-      whereConditions.push(`r.is_resolved = $${params.length}`);
+      whereConditions.push(`${activeSolution} = $${params.length}`);
     }
     if (search && search.trim()) {
       params.push(`%${search.trim().toLowerCase()}%`);
       whereConditions.push(
-        `(LOWER(r.title) LIKE $${params.length} OR LOWER(r.description) LIKE $${params.length})`
+        `(${eligibleAuthor} AND (LOWER(r.title) LIKE $${params.length} OR LOWER(r.description) LIKE $${params.length}))`
       );
     }
 
     const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(" AND ")}` : "";
 
     const countQuery = await this.pool.query(
-      `SELECT COUNT(*)::int AS total FROM community_help_requests r ${whereClause}`,
+      `SELECT COUNT(*)::int AS total FROM community_help_requests r
+       LEFT JOIN graduates g ON g.id = r.graduate_id
+       JOIN users u ON u.id = COALESCE(r.admin_user_id, g.user_id)
+       ${whereClause}`,
       params
     );
     const total = countQuery.rows[0]?.total || 0;
@@ -374,18 +436,20 @@ export class PgCommunityVoiceRepository {
     params.push(limit, offset);
     const { rows } = await this.pool.query(
       `SELECT r.id, r.graduate_id, r.title, r.description, r.category,
-              r.is_resolved, r.accepted_answer_id, r.answers_count, r.views_count,
+              ${activeSolution} AS is_resolved,
+              CASE WHEN ${activeSolution} THEN r.accepted_answer_id END AS accepted_answer_id,
+              ${activeAnswers} AS answers_count, r.views_count,
               r.created_at, r.updated_at,
-              g.first_name, g.last_name, g.slug, g.photo_url, g.is_faculty,
-              u.email_verified,
+              COALESCE(g.first_name, 'Administración') AS first_name, g.last_name, g.slug, g.photo_url, g.is_faculty,
+              u.email_verified, COALESCE(${eligibleAuthor}, FALSE) AS author_eligible,
               COALESCE(
                 json_agg(
                   json_build_object('id', t.id, 'name', t.name, 'specialty', t.specialty)
                 ) FILTER (WHERE t.id IS NOT NULL), '[]'
               ) AS technologies
        FROM community_help_requests r
-       JOIN graduates g ON g.id = r.graduate_id
-       JOIN users u ON u.id = g.user_id
+       LEFT JOIN graduates g ON g.id = r.graduate_id
+       JOIN users u ON u.id = COALESCE(r.admin_user_id, g.user_id)
        LEFT JOIN community_help_technologies cht ON cht.request_id = r.id
        LEFT JOIN technologies t ON t.id = cht.technology_id
        ${whereClause}
@@ -395,7 +459,7 @@ export class PgCommunityVoiceRepository {
       params
     );
 
-    return { total, requests: rows };
+    return { total, requests: rows.map(post => forumView(post)) };
   }
 
   async getHelpRequestById(id, incrementViews = false) {
@@ -408,18 +472,20 @@ export class PgCommunityVoiceRepository {
 
     const { rows } = await this.pool.query(
       `SELECT r.id, r.graduate_id, r.title, r.description, r.category,
-              r.is_resolved, r.accepted_answer_id, r.answers_count, r.views_count,
+              ${activeSolution} AS is_resolved,
+              CASE WHEN ${activeSolution} THEN r.accepted_answer_id END AS accepted_answer_id,
+              ${activeAnswers} AS answers_count, r.views_count,
               r.created_at, r.updated_at,
-              g.user_id, g.first_name, g.last_name, g.slug, g.photo_url, g.is_faculty,
-              u.email_verified,
+              u.id AS author_user_id, COALESCE(g.first_name, 'Administración') AS first_name, g.last_name, g.slug, g.photo_url, g.is_faculty,
+              u.email_verified, COALESCE(${eligibleAuthor}, FALSE) AS author_eligible,
               COALESCE(
                 json_agg(
                   json_build_object('id', t.id, 'name', t.name, 'specialty', t.specialty)
                 ) FILTER (WHERE t.id IS NOT NULL), '[]'
               ) AS technologies
        FROM community_help_requests r
-       JOIN graduates g ON g.id = r.graduate_id
-       JOIN users u ON u.id = g.user_id
+       LEFT JOIN graduates g ON g.id = r.graduate_id
+       JOIN users u ON u.id = COALESCE(r.admin_user_id, g.user_id)
        LEFT JOIN community_help_technologies cht ON cht.request_id = r.id
        LEFT JOIN technologies t ON t.id = cht.technology_id
        WHERE r.id = $1
@@ -427,133 +493,98 @@ export class PgCommunityVoiceRepository {
       [id]
     );
 
-    return rows[0] || null;
+    return rows.length ? forumView(rows[0]) : null;
   }
 
   async getHelpRequestAnswers(requestId) {
     const { rows } = await this.pool.query(
       `SELECT a.id, a.request_id, a.graduate_id, a.content, a.is_accepted,
               a.created_at, a.updated_at,
-              g.user_id, g.first_name, g.last_name, g.slug, g.photo_url, g.is_faculty,
-              u.email_verified
+              u.id AS author_user_id, COALESCE(g.first_name, 'Administración') AS first_name, g.last_name, g.slug, g.photo_url, g.is_faculty,
+              u.email_verified, COALESCE(${eligibleAuthor}, FALSE) AS author_eligible
        FROM community_help_answers a
-       JOIN graduates g ON g.id = a.graduate_id
-       JOIN users u ON u.id = g.user_id
+       LEFT JOIN graduates g ON g.id = a.graduate_id
+       JOIN users u ON u.id = COALESCE(a.admin_user_id, g.user_id)
        WHERE a.request_id = $1
        ORDER BY a.is_accepted DESC, a.created_at ASC`,
       [requestId]
     );
-    return rows;
+    return rows.map(post => forumView(post, true));
   }
 
-  async createHelpRequest({ graduateId, title, description, category = "tecnico", technologyIds = [] }) {
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
-      const { rows } = await client.query(
-        `INSERT INTO community_help_requests (graduate_id, title, description, category)
-         VALUES ($1, $2, $3, $4)
-         RETURNING *`,
-        [graduateId, title, description, category]
+  async createHelpRequest({ userId, title, description, category = "tecnico", technologyIds = [] }) {
+    return this._withTransaction(async client => {
+      const { graduateId, adminUserId } = await this._lockParticipant(client, userId);
+      const { rows: [request] } = await client.query(
+        `INSERT INTO community_help_requests (graduate_id, admin_user_id, title, description, category)
+         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+        [graduateId, adminUserId, title, description, category],
       );
-      const request = rows[0];
-
-      if (technologyIds && technologyIds.length > 0) {
-        for (const techId of technologyIds) {
-          await client.query(
-            `INSERT INTO community_help_technologies (request_id, technology_id)
-             VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-            [request.id, techId]
-          );
-        }
+      for (const techId of technologyIds) {
+        await client.query(
+          `INSERT INTO community_help_technologies (request_id, technology_id)
+           VALUES ($1, $2) ON CONFLICT DO NOTHING`, [request.id, techId],
+        );
       }
-
-      await client.query("COMMIT");
       return request;
-    } catch (err) {
-      await client.query("ROLLBACK");
-      throw err;
-    } finally {
-      client.release();
-    }
+    });
   }
 
-  async createHelpAnswer({ requestId, graduateId, content }) {
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
-      const { rows } = await client.query(
-        `INSERT INTO community_help_answers (request_id, graduate_id, content)
-         VALUES ($1, $2, $3)
-         RETURNING *`,
-        [requestId, graduateId, content]
-      );
-      const answer = rows[0];
+  async _lockHelpRequest(client, requestId) {
+    const { rows: [request] } = await client.query(
+      `SELECT u.id AS author_user_id, ${eligibleAuthor} AS author_eligible
+       FROM community_help_requests r
+       LEFT JOIN graduates g ON g.id = r.graduate_id
+       JOIN users u ON u.id = COALESCE(r.admin_user_id, g.user_id)
+       WHERE r.id = $1 FOR UPDATE OF r`, [requestId],
+    );
+    if (!request) throw new NotFoundError("Consulta no encontrada");
+    if (!request.author_eligible) throw new ForbiddenError(inactiveAuthor);
+    return request;
+  }
 
+  async createHelpAnswer({ requestId, userId, content }) {
+    return this._withTransaction(async client => {
+      const { graduateId, adminUserId } = await this._lockParticipant(client, userId);
+      await this._lockHelpRequest(client, requestId);
+      const { rows: [answer] } = await client.query(
+        `INSERT INTO community_help_answers (request_id, graduate_id, admin_user_id, content)
+         VALUES ($1, $2, $3, $4) RETURNING *`, [requestId, graduateId, adminUserId, content],
+      );
       await client.query(
-        `UPDATE community_help_requests 
-         SET answers_count = answers_count + 1, updated_at = NOW()
-         WHERE id = $1`,
-        [requestId]
+        `UPDATE community_help_requests SET answers_count = answers_count + 1, updated_at = NOW() WHERE id = $1`,
+        [requestId],
       );
-
-      await client.query("COMMIT");
       return answer;
-    } catch (err) {
-      await client.query("ROLLBACK");
-      throw err;
-    } finally {
-      client.release();
-    }
+    });
   }
 
-  async acceptHelpAnswer({ requestId, answerId, authorGraduateId }) {
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
-
-      // Verificar que el request le pertenezca a authorGraduateId
-      const reqRes = await client.query(
-        `SELECT id, graduate_id FROM community_help_requests WHERE id = $1 FOR UPDATE`,
-        [requestId]
+  async acceptHelpAnswer({ requestId, answerId, userId }) {
+    return this._withTransaction(async client => {
+      await this._lockParticipant(client, userId);
+      const request = await this._lockHelpRequest(client, requestId);
+      if (request.author_user_id !== userId) {
+        throw new ForbiddenError("Solo el autor de la consulta puede marcar la solución aceptada.");
+      }
+      const { rows: [answer] } = await client.query(
+        `SELECT u.id AS author_user_id, ${eligibleAuthor} AS author_eligible
+         FROM community_help_answers a
+         LEFT JOIN graduates g ON g.id = a.graduate_id
+         JOIN users u ON u.id = COALESCE(a.admin_user_id, g.user_id)
+         WHERE a.id = $1 AND a.request_id = $2 FOR UPDATE OF a`, [answerId, requestId],
       );
-      if (reqRes.rows.length === 0) {
-        throw new Error("Consulta no encontrada");
-      }
-      if (reqRes.rows[0].graduate_id !== authorGraduateId) {
-        throw new Error("Solo el autor de la consulta puede marcar la solución aceptada");
-      }
-
-      // Marcar todas las demás respuestas como NO aceptadas y la elegida como aceptada
+      if (!answer) throw new NotFoundError("Respuesta no encontrada para esta consulta");
+      if (!answer.author_eligible) throw new ForbiddenError(inactiveAuthor);
       await client.query(
-        `UPDATE community_help_answers SET is_accepted = FALSE WHERE request_id = $1`,
-        [requestId]
+        "UPDATE community_help_answers SET is_accepted = (id = $2) WHERE request_id = $1",
+        [requestId, answerId],
       );
-      const answerRes = await client.query(
-        `UPDATE community_help_answers SET is_accepted = TRUE WHERE id = $1 AND request_id = $2 RETURNING graduate_id`,
-        [answerId, requestId]
-      );
-      if (answerRes.rows.length === 0) {
-        throw new Error("Respuesta no encontrada para esta consulta");
-      }
-      const answerAuthorGraduateId = answerRes.rows[0].graduate_id;
-
-      // Actualizar request con accepted_answer_id y is_resolved = true
       await client.query(
-        `UPDATE community_help_requests 
-         SET accepted_answer_id = $1, is_resolved = TRUE, updated_at = NOW()
-         WHERE id = $2`,
-        [answerId, requestId]
+        `UPDATE community_help_requests SET accepted_answer_id = $1, is_resolved = TRUE, updated_at = NOW()
+         WHERE id = $2`, [answerId, requestId],
       );
-
-      await client.query("COMMIT");
-      return { success: true, answerAuthorGraduateId };
-    } catch (err) {
-      await client.query("ROLLBACK");
-      throw err;
-    } finally {
-      client.release();
-    }
+      return { success: true, answerAuthorUserId: answer.author_user_id };
+    });
   }
 
   // ==========================================
@@ -592,12 +623,12 @@ export class PgCommunityVoiceRepository {
 
     // 2. Distribución en el área de TI sobre todas las experiencias laborales activas (software_it, related, other)
     const itRelationRes = await this.pool.query(
-      `SELECT e.it_relation, COUNT(*)::int AS count
+      `SELECT e.it_relation, COUNT(DISTINCT e.graduate_id)::int AS count
        FROM experiences e
        JOIN graduates g ON g.id = e.graduate_id
        JOIN users u ON u.id = g.user_id
        WHERE e.is_active = TRUE AND g.is_active = TRUE AND u.is_active = TRUE
-       GROUP BY e.it_relation`
+       GROUP BY e.it_relation HAVING COUNT(DISTINCT e.graduate_id) >= 5`
     );
     const itRelation = {
       software_it: 0,
@@ -612,13 +643,13 @@ export class PgCommunityVoiceRepository {
 
     // 3. Motivos para estar fuera del área
     const nonItReasonsRes = await this.pool.query(
-      `SELECT e.non_it_reason, COUNT(*)::int AS count
+      `SELECT e.non_it_reason, COUNT(DISTINCT e.graduate_id)::int AS count
        FROM experiences e
        JOIN graduates g ON g.id = e.graduate_id
        JOIN users u ON u.id = g.user_id
        WHERE e.is_active = TRUE AND g.is_active = TRUE AND u.is_active = TRUE
          AND e.it_relation = 'other' AND e.non_it_reason IS NOT NULL
-       GROUP BY e.non_it_reason
+       GROUP BY e.non_it_reason HAVING COUNT(DISTINCT e.graduate_id) >= 5
        ORDER BY count DESC`
     );
     const nonItReasons = nonItReasonsRes.rows;
@@ -658,7 +689,7 @@ export class PgCommunityVoiceRepository {
       "6_to_12_months": 0,
       over_12_months: 0,
     };
-    for (const row of firstJobTimesRes.rows) {
+    for (const row of firstJobTimesRes.rows.filter(bucket => bucket.count >= 5)) {
       if (timeToFirstJob[row.time_bucket] !== undefined) {
         timeToFirstJob[row.time_bucket] = row.count;
       }
@@ -666,20 +697,20 @@ export class PgCommunityVoiceRepository {
 
     // 5. Top 5 roles más frecuentes (campo position en la base de datos)
     const topRolesRes = await this.pool.query(
-      `SELECT e.position AS role, COUNT(*)::int AS count
+      `SELECT trim(e.position) AS role, COUNT(DISTINCT e.graduate_id)::int AS count
        FROM experiences e
        JOIN graduates g ON g.id = e.graduate_id
        JOIN users u ON u.id = g.user_id
        WHERE e.is_active = TRUE AND g.is_active = TRUE AND u.is_active = TRUE
          AND e.position IS NOT NULL AND TRIM(e.position) != ''
-       GROUP BY e.position
+       GROUP BY trim(e.position) HAVING COUNT(DISTINCT e.graduate_id) >= 5
        ORDER BY count DESC
        LIMIT 5`
     );
 
     // 6. Top 5 tecnologías vinculadas a egresados con experiencia
     const topTechRes = await this.pool.query(
-      `SELECT t.name, COUNT(*)::int AS count
+      `SELECT t.name, COUNT(DISTINCT gt.graduate_id)::int AS count
        FROM graduate_technologies gt
        JOIN technologies t ON t.id = gt.technology_id
        WHERE t.is_active = TRUE
@@ -690,7 +721,7 @@ export class PgCommunityVoiceRepository {
            JOIN users u ON u.id = g.user_id
            WHERE e.is_active = TRUE AND g.is_active = TRUE AND u.is_active = TRUE
          )
-       GROUP BY t.name
+       GROUP BY t.name HAVING COUNT(DISTINCT gt.graduate_id) >= 5
        ORDER BY count DESC
        LIMIT 5`
     );

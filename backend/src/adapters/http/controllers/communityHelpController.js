@@ -43,8 +43,10 @@ export function makeCommunityHelpController({
         const request = await communityVoiceRepository.getHelpRequestById(id, true);
         if (!request) throw new NotFoundError("Consulta no encontrada");
 
-        const answers = await communityVoiceRepository.getHelpRequestAnswers(id);
-        res.json({ request, answers });
+        const answers = request.disabled ? [] : await communityVoiceRepository.getHelpRequestAnswers(id);
+        const { author_user_id, ...publicRequest } = request;
+        publicRequest.is_own = Boolean(req.user && author_user_id === req.user.id);
+        res.json({ request: publicRequest, answers });
       } catch (err) {
         next(err);
       }
@@ -64,7 +66,7 @@ export function makeCommunityHelpController({
         if (!description || !description.trim()) throw new AppError("La descripción es obligatoria.");
 
         const newRequest = await communityVoiceRepository.createHelpRequest({
-          graduateId: graduate.id,
+          userId: req.user.id,
           title: title.trim(),
           description: description.trim(),
           category,
@@ -88,9 +90,7 @@ export function makeCommunityHelpController({
         }
 
         const graduate = await graduateRepository.findByUserId(req.user.id);
-        if (!graduate) {
-          throw new ForbiddenError("Solo los egresados pueden publicar respuestas.");
-        }
+        assertProfileEligibility(graduate, req.user);
 
         const { id: requestId } = req.params;
         const { content } = req.body;
@@ -103,17 +103,17 @@ export function makeCommunityHelpController({
 
         const answer = await communityVoiceRepository.createHelpAnswer({
           requestId,
-          graduateId: graduate.id,
+          userId: req.user.id,
           content: content.trim(),
         });
 
         // Notificar al autor de la consulta si es un usuario distinto
-        if (request.user_id && request.user_id !== req.user.id && notificationRepository) {
+        if (request.author_user_id && request.author_user_id !== req.user.id && notificationRepository) {
           try {
             await notificationRepository.create({
-              userId: request.user_id,
+              userId: request.author_user_id,
               title: "Nueva respuesta en tu consulta",
-              message: `${graduate.firstName} ${graduate.lastName} ha respondido a tu consulta "${request.title}".`,
+              message: `${graduate ? `${graduate.firstName} ${graduate.lastName}` : 'Administración'} ha respondido a tu consulta "${request.title}".`,
               link: `/comunidad?tab=ayuda&id=${request.id}`,
               type: "info",
             });
@@ -139,31 +139,26 @@ export function makeCommunityHelpController({
         }
 
         const graduate = await graduateRepository.findByUserId(req.user.id);
-        if (!graduate) {
-          throw new ForbiddenError("No se encontró tu perfil de egresado.");
-        }
+        assertProfileEligibility(graduate, req.user);
 
         const { id: requestId, answerId } = req.params;
 
         const result = await communityVoiceRepository.acceptHelpAnswer({
           requestId,
           answerId,
-          authorGraduateId: graduate.id,
+          userId: req.user.id,
         });
 
         // Notificar al autor de la respuesta seleccionada
-        if (result.answerAuthorGraduateId && notificationRepository) {
+        if (result.answerAuthorUserId && result.answerAuthorUserId !== req.user.id && notificationRepository) {
           try {
-            const authorGrad = await graduateRepository.findById(result.answerAuthorGraduateId);
-            if (authorGrad && authorGrad.userId && authorGrad.userId !== req.user.id) {
-              await notificationRepository.create({
-                userId: authorGrad.userId,
-                title: "¡Respuesta seleccionada como solución!",
-                message: `Tu respuesta en el foro de ayuda fue marcada como la solución útil. ¡Gracias por ayudar a la comunidad!`,
-                link: `/comunidad?tab=ayuda&id=${requestId}`,
-                type: "success",
-              });
-            }
+            await notificationRepository.create({
+              userId: result.answerAuthorUserId,
+              title: "¡Respuesta seleccionada como solución!",
+              message: "Tu respuesta en el foro de ayuda fue marcada como la solución útil.",
+              link: `/comunidad?tab=ayuda&id=${requestId}`,
+              type: "success",
+            });
           } catch (notifyErr) {
             console.error("Error al notificar al autor de la respuesta:", notifyErr);
           }

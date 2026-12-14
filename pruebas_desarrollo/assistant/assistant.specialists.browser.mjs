@@ -13,7 +13,7 @@ assert(binary, "Instala Chromium o configura ASSISTANT_BROWSER_EXECUTABLE.");
 const browser = await chromium.launch({ executablePath: binary });
 const origin = "http://127.0.0.1:8091";
 const assistant = origin + "/api/asistente";
-const folder = path.resolve(root, process.env.ASSISTANT_BROWSER_CAPTURES ?? "documentacion/capturas/red-alumni-ai-fases-14-15");
+const folder = path.resolve(root, process.env.ASSISTANT_BROWSER_CAPTURES ?? ".assistant-lab/capturas/red-alumni-ai-fases-14-15");
 mkdirSync(folder, { recursive: true });
 const profilePrompt = "Soy ingeniera informática, trabajé dos años como desarrolladora web en Laboratorio Horizonte desde 2022-02 hasta 2024-02 utilizando JavaScript, PostgreSQL y Docker. Ayúdame a completar mi ficha.";
 const designPrompt = "Créame un banner cinematográfico para un taller de redes y ciberseguridad, utiliza los colores institucionales y deja espacio para la fecha y el enlace de inscripción.";

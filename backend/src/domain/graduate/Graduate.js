@@ -36,6 +36,7 @@ export class Graduate {
     moderationStatus = "draft",
     moderationObservations = null,
     moderationUpdatedAt = null,
+    revision = null,
     technologies = [],
     softSkills = [],
   }) {
@@ -70,12 +71,13 @@ export class Graduate {
     this.moderationStatus = moderationStatus;
     this.moderationObservations = moderationObservations;
     this.moderationUpdatedAt = moderationUpdatedAt;
+    this.revision = revision;
     this.technologies = Array.isArray(technologies) ? technologies : [];
     this.softSkills = Array.isArray(softSkills) ? softSkills : [];
   }
 
   isPublic() {
-    return this.visibility === VISIBILITY.PUBLIC;
+    return this.visibility === VISIBILITY.PUBLIC && this.moderationStatus === "approved";
   }
 
   fullName() {

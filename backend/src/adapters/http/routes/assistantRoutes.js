@@ -11,6 +11,7 @@ import { turnProgressStore } from "../../../application/assistant/progressEvents
 import { bannerTurnInput } from "../../../application/assistant/agents/BannerConversation.js";
 import { certificateCsvLimit, certificateTurnInput } from "../../../application/assistant/agents/CertificateConversation.js";
 import { profileSectionGuides } from "../../../application/assistant/intentRouter.js";
+import { pagePattern, portalScreen } from "../../../application/assistant/portalScreens.js";
 import { normalize } from "../../../application/assistant/text.js";
 import { maxRasterBytes } from "../../../application/banner/rasterValidation.js";
 
@@ -19,6 +20,7 @@ const input = z.strictObject({
   seguimiento: z.uuid().optional(),
   recurso: z.string().regex(/^farol-ai-[a-f0-9-]{36}$/).optional(),
   tarea: z.strictObject({ id: z.guid(), revision: z.number().int().positive() }).optional(),
+  pantalla: z.string().regex(pagePattern).optional(),
   modulo: z.string().regex(/^[a-z0-9][a-z0-9-]{0,60}$/).optional(),
   seccionFicha: z.enum(Object.keys(profileSectionGuides)).optional(),
   historial: z.array(z.string().trim().min(1).max(450)).max(3).optional(),
@@ -56,6 +58,16 @@ function localRequest(req, res, next) {
   next();
 }
 
+function sameOriginRequest(req, res, next) {
+  const origin = req.get("origin");
+  const fetchSite = req.get("sec-fetch-site");
+  if ((fetchSite && !["same-origin", "none"].includes(fetchSite)) ||
+      (origin && origin !== req.protocol + "://" + req.get("host"))) {
+    return res.status(403).json({ error: "El asistente requiere el mismo origen del portal." });
+  }
+  return next();
+}
+
 export function assistantRoutes(runtime, web = null, findUser) {
   const router = Router();
   const guard = new PermissionGuard();
@@ -64,7 +76,8 @@ export function assistantRoutes(runtime, web = null, findUser) {
   const progress = turnProgressStore();
 
   const sessionStillAuthorized = async (owner, req) => {
-    if (!findUser || !owner.isCurrent?.() || !owner.principal) return false;
+    if (!findUser || !owner.isCurrent?.() || !owner.principal ||
+        (owner.isAuthorized && !await owner.isAuthorized())) return false;
     const user = await findUser(owner.principal.id, req);
     return Boolean(user?.isActive && user.role === owner.principal.role && owner.isCurrent());
   };
@@ -89,7 +102,7 @@ export function assistantRoutes(runtime, web = null, findUser) {
     res.set("Cache-Control", "no-store");
     next();
   });
-  router.use(localRequest);
+  router.use(runtime.portal ? sameOriginRequest : localRequest);
   if (web && runtime.synthesis) for (const [segment, scope] of [["admin", "admin"], ["graduado", "graduados"]]) {
     router.post("/" + segment + "/escuchar/:id", requireScope(scope), limiter(10), async (req, res) => {
       if (!z.uuid().safeParse(req.params.id).success) return res.sendStatus(404);
@@ -117,7 +130,7 @@ export function assistantRoutes(runtime, web = null, findUser) {
       }
     });
   }
-  if (web && runtime.transcription) for (const [segment, scope] of [["admin", "admin"], ["graduado", "graduados"]]) {
+  if (web && !runtime.portal && runtime.transcription) for (const [segment, scope] of [["admin", "admin"], ["graduado", "graduados"]]) {
     router.post("/" + segment + "/transcribir", requireScope(scope), limiter(6), (req, res, next) => {
       if (!req.is("audio/wav") || ![undefined, "identity"].includes(req.get("content-encoding"))) {
         return res.status(415).json({ error: "Envía audio WAV PCM de 16 bits." });
@@ -150,7 +163,7 @@ export function assistantRoutes(runtime, web = null, findUser) {
       }
     });
   }
-  if (web && runtime.studio) router.use("/studio", limiter(100), assistantStudioRoutes(runtime.studio, web));
+  if (web && runtime.studio) router.use("/studio", limiter(100), assistantStudioRoutes(runtime.studio, web, sessionStillAuthorized));
   if (web && runtime.actions) router.use("/acciones", limiter(40), assistantActionRoutes(runtime, web, sessionStillAuthorized));
   const banners = web && runtime.actions?.bannerConversation;
   const certificates = web && runtime.actions?.certificateConversation;
@@ -237,7 +250,7 @@ export function assistantRoutes(runtime, web = null, findUser) {
 
   if (web) router.get("/contexto", limiter(80), async (req, res) => {
     const page = req.query.pantalla;
-    if (typeof page !== "string" || !/^[a-z0-9:_-]{3,60}$/.test(page)) {
+    if (typeof page !== "string" || !pagePattern.test(page)) {
       return res.status(400).json({ error: "Pantalla inválida." });
     }
     try {
@@ -318,10 +331,10 @@ export function assistantRoutes(runtime, web = null, findUser) {
       async (req, res) => {
         const parsed = z.strictObject({ category: z.enum(["recorrido_incompleto", "ancla_faltante"]) }).safeParse(req.body);
         const base = runtime.catalogs.forScope(scope);
-        const tour = base.tutorials.get(req.params.id, runtime.evaluation);
-        if (!parsed.success || !tour || !getWebTour(base, scope, req.params.id, runtime.evaluation)) return res.sendStatus(400);
+        const tour = getWebTour(base, scope, req.params.id, runtime.evaluation);
+        if (!parsed.success || !tour) return res.sendStatus(400);
         try {
-          await runtime.studio.signal(scope, tour.modulo, parsed.data.category);
+          await runtime.studio.signal(scope, tour.module, parsed.data.category);
           return res.sendStatus(204);
         } catch { return res.sendStatus(503); }
       });
@@ -354,7 +367,14 @@ export function assistantRoutes(runtime, web = null, findUser) {
           const skill = parsed.data.habilidad;
           if (skill && (!conversationEnabled || scope === "publico")) return res.status(403).json({ error: "La ejecución no está disponible en este ámbito." });
           if (parsed.data.certificados && (!certificates || scope !== "admin")) throw new ForbiddenError("El lote requiere una sesión administrativa de Farol.");
-          const { banner, certificados, consulta } = parsed.data;
+          const { banner, certificados, consulta, pantalla } = parsed.data;
+          const page = runtime.portal && pantalla
+            ? portalScreen(pantalla, actionContext?.principal?.role) : null;
+          if (runtime.portal && pantalla && (!page || page.scope !== scope
+              || (pantalla === "admin:assistant-studio" && !runtime.studio?.capabilities.get(actionContext?.principal?.id)?.has("consultar")))) {
+            throw new ForbiddenError("La pantalla no está disponible para esta sesión.");
+          }
+          const module = page?.module ?? parsed.data.modulo;
           if (scope === "admin" && banner?.id && certificados?.id && !banner.cancel && !certificados.cancel
               && /^(?:mejor )?(?:cancela(?:r)?|descarta(?:r)?)(?: eso)?$/.test(normalize(consulta))) {
             await requireActor();
@@ -380,13 +400,13 @@ export function assistantRoutes(runtime, web = null, findUser) {
           }
           const actionTurn = web && runtime.actions && !skill?.continuacion ? decisionBudget =>
             runtime.actions.orchestrator.plan(parsed.data.consulta, { ...actionContext,
-              scope, resourceHint: parsed.data.recurso, module: parsed.data.modulo, decisionBudget, requestSignal: disconnect?.signal,
+              scope, resourceHint: parsed.data.recurso, module, decisionBudget, requestSignal: disconnect?.signal,
               onProgress: trace?.add, authorizeActor,
               taskId: parsed.data.tarea?.id, taskRevision: parsed.data.tarea?.revision }) : undefined;
           const { response } = await runtime.service.ask({
             scope, principal: sessionPrincipal(req), query: parsed.data.consulta,
-            screen: parsed.data.modulo, history: parsed.data.historial,
-            screenSection: scope === "graduados" && parsed.data.modulo === "ficha" ? parsed.data.seccionFicha : undefined,
+            screen: module, page, history: parsed.data.historial,
+            screenSection: scope === "graduados" && module === "ficha" ? parsed.data.seccionFicha : undefined,
             preferences: parsed.data.preferencias, clientIp: req.socket.remoteAddress,
             actionTurn, voice: Boolean(web && runtime.transcription), sessionBinding: actionContext?.binding,
             features: { banner: Boolean(scope === "admin" && banners && actionContext?.binding),

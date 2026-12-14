@@ -1,3 +1,4 @@
+import { env } from "../../../../config/env.js";
 import { PostgraduateProgram } from "../../../../domain/postgraduate/PostgraduateProgram.js";
 
 const PROGRAM_TYPES = [
@@ -384,13 +385,11 @@ export class PgPostgraduateRepository {
     try {
       await client.query("BEGIN");
 
-      for (const grad of graduates) {
-        await client.query(
-          `INSERT INTO notifications (user_id, title, message, type, link_url)
-           VALUES ($1, $2, $3, 'info', $4)`,
-          [grad.user_id, title, message, linkUrl]
-        );
-      }
+      await client.query(
+        `INSERT INTO notifications (user_id, title, message, type, link)
+         SELECT user_id, $2, $3, 'info', $4 FROM unnest($1::uuid[]) AS recipients(user_id)`,
+        [graduates.map(graduate => graduate.user_id), title, message, linkUrl],
+      );
 
       await client.query(
         `UPDATE postgraduate_programs SET notification_sent_at = NOW() WHERE id = $1`,
@@ -399,30 +398,37 @@ export class PgPostgraduateRepository {
 
       await client.query("COMMIT");
 
-      // Notificación opcional por correo asíncrono
-      if (this.emailService && typeof this.emailService.sendNotification === "function") {
-        for (const grad of graduates) {
-          try {
-            await this.emailService.sendNotification({
-              to: grad.email,
-              subject: `UAJMS: ${title}`,
-              text: `${message}\n\nMás información en: ${linkUrl}`,
-            });
-          } catch {
-            // Ignorar errores individuales de SMTP para no bloquear
-          }
-        }
-      }
-
-      return {
-        totalNotified: graduates.length,
-        notificationSentAt: new Date(),
-      };
     } catch (err) {
       await client.query("ROLLBACK");
       throw err;
     } finally {
       client.release();
     }
+
+    let emailsSent = 0;
+    let emailsFailed = 0;
+    if (this.emailService?.hasSmtp) {
+      for (const graduate of graduates) {
+        try {
+          await this.emailService.sendNotificationEmail({
+            to: graduate.email,
+            name: `${graduate.first_name} ${graduate.last_name}`,
+            title,
+            message,
+            link: new URL(linkUrl, env.frontendUrl).href,
+          });
+          emailsSent += 1;
+        } catch {
+          emailsFailed += 1;
+        }
+      }
+    }
+    return {
+      totalNotified: graduates.length,
+      notificationSentAt: new Date(),
+      emailsSent,
+      emailsFailed,
+      emailEnabled: Boolean(this.emailService?.hasSmtp),
+    };
   }
 }

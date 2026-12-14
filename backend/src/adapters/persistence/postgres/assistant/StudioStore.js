@@ -84,20 +84,29 @@ export class StudioStore {
     return this.get(row, db);
   }
 
-  async createVersion(input, base, actor, db, validate, action) {
+  async createVersion(input, base, actor, db, validate, action, publish = false) {
     const [last] = await rows(db, "SELECT coalesce(max(revision),0) AS revision FROM assistant_studio.versions WHERE " + where,
       ref(input).slice(0, 3));
     if (base !== null && last.revision !== base) throw studioError(409, "Hay otra revisión. Actualiza antes de guardar.");
     const payload = await validate(input, db, action);
     const row = { ...input, revision: last.revision + 1 };
-    await db.query("INSERT INTO assistant_studio.versions(scope,kind,object_id,revision,payload,author) VALUES($1,$2,$3,$4,$5,$6)",
-      [...ref(row), payload, actor]);
+    if (publish) {
+      await db.query("UPDATE assistant_studio.versions SET active=false,changed_at=now() WHERE " + where + " AND active",
+        ref(row).slice(0, 3));
+    }
+    await db.query(`INSERT INTO assistant_studio.versions(scope,kind,object_id,revision,payload,author,state,active)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [...ref(row), payload, actor, publish ? "aprobado_local" : "borrador", publish]);
     await this.audit(db, actor, action, row);
     return this.get(row, db);
   }
 
   draft(input, actor, validate) {
     return this.transaction(db => this.createVersion(input, input.base, actor, db, validate, "guardar_borrador"));
+  }
+
+  publish(input, actor, validate) {
+    return this.transaction(db => this.createVersion(input, input.base, actor, db, validate, "guardar_y_publicar", true));
   }
 
   transition(input, action, actor, validate) {

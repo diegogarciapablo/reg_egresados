@@ -8,6 +8,8 @@
     "dev": "node --watch backend/src/server.js",
     "start": "node backend/src/server.js",
     "migrate": "node backend/scripts/migrate.js",
+    "farol:setup": "node backend/scripts/setup_portal_farol.js",
+    "farol:import": "node backend/scripts/import_farol_library.js",
     "seed": "node backend/scripts/seed.js",
     "seed:admin": "node backend/scripts/seed_admin.js",
     "seed:more": "node backend/scripts/seed_more_profiles.js",
