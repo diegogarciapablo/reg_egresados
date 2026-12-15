@@ -154,14 +154,15 @@ function buildView() {
   cancel.hidden = true;
   form.append(input, send, cancel);
   const notes = element("div", "ra-ai-notes");
-  const clear = button("Limpiar conversación", "ra-ai-quiet");
+  const clear = button("Limpiar conversación", "ra-ai-quiet ra-ai-clear-btn");
   const tasks = button("Tareas", "ra-ai-quiet");
   tasks.hidden = true;
   const taskList = element("div", "ra-ai-task-list");
   taskList.hidden = true;
   const note = element("span", "", "Usa guías del laboratorio. Evita incluir datos personales.");
-  options.append(clear);
-  notes.append(note, tasks);
+  const footerActions = element("div", "ra-ai-notes-actions");
+  footerActions.append(tasks, clear);
+  notes.append(note, footerActions);
   footer.append(state, form, notes, taskList);
   panel.append(header, environment, transcript, footer);
   root.append(panel, launcher);
