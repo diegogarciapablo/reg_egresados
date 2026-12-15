@@ -417,11 +417,17 @@ async function loadDirectory(page = 1) {
     const countBadge = document.getElementById("resultsCountBadge");
 
     if (result.items.length === 0) {
+      const directoryEmpty = result.total === 0 && !params.q && !params.technology && !yearFrom && !yearTo;
       const searchSvg = typeof getSvgIcon === "function" ? getSvgIcon("search") : "🔍";
       const emptyBox = el("div", { class: "card empty-state-box", style: "grid-column: 1 / -1; text-align: center; padding: 48px 20px;" }, [
         el("div", { class: "empty-state-icon-wrap", html: searchSvg, style: "font-size: 2.2rem; color: var(--muted); margin-bottom: 12px;" }),
-        el("h3", { style: "color: var(--primary); margin-bottom: 8px; font-size: 1.15rem;", text: "No se encontraron profesionales graduados" }),
-        el("p", { class: "muted", style: "max-width: 460px; margin: 0 auto 18px;", text: "No hay registros que coincidan exactamente con los criterios de búsqueda o habilidades seleccionadas. Intenta ajustar el texto o restablecer los filtros." }),
+        el("h3", { style: "color: var(--primary); margin-bottom: 8px; font-size: 1.15rem;", text: directoryEmpty ? "Todavía no hay perfiles publicados" : "No se encontraron profesionales graduados" }),
+        el("p", { class: "muted", style: "max-width: 460px; margin: 0 auto 18px;", text: directoryEmpty
+          ? "El directorio muestra las fichas aprobadas con visibilidad pública."
+          : "Intenta ajustar el texto de búsqueda o restablecer los filtros." }),
+      ]);
+      if (!directoryEmpty) {
+        emptyBox.appendChild(
         el("button", {
           type: "button",
           class: "btn btn-secondary",
@@ -432,8 +438,8 @@ async function loadDirectory(page = 1) {
             renderTechnologyFilterState();
             loadDirectory(1);
           }
-        })
-      ]);
+        }));
+      }
       grid.appendChild(emptyBox);
       info.textContent = "";
       if (countBadge) countBadge.textContent = "0 profesionales";

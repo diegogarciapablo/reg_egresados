@@ -232,47 +232,6 @@ function entityFromUrl() {
   return new URLSearchParams(window.location.search).get("entity");
 }
 
-function renderEntityTabs() {
-  const tabsContainer = document.getElementById("entityTabs");
-  const selectMobile = document.getElementById("entitySelectMobile");
-  if (tabsContainer) tabsContainer.replaceChildren();
-  if (selectMobile) selectMobile.replaceChildren();
-
-  for (const def of entityDefinitions) {
-    const isSelected = activeDefinition && activeDefinition.key === def.key;
-    const labelText = fixLabel(def.label);
-    if (tabsContainer) {
-      const chip = el("button", {
-        type: "button",
-        class: `chip ${isSelected ? "selected" : ""}`,
-        text: labelText,
-      });
-      chip.addEventListener("click", () => {
-        clearAlert(document.getElementById("adminAlert"));
-        selectEntity(def.key);
-      });
-      tabsContainer.appendChild(chip);
-    }
-
-    if (selectMobile) {
-      const opt = el("option", {
-        value: def.key,
-        text: labelText,
-        selected: isSelected,
-      });
-      selectMobile.appendChild(opt);
-    }
-  }
-
-  if (selectMobile && !selectMobile._hasListener) {
-    selectMobile._hasListener = true;
-    selectMobile.addEventListener("change", (e) => {
-      clearAlert(document.getElementById("adminAlert"));
-      selectEntity(e.target.value);
-    });
-  }
-}
-
 function selectEntity(entity) {
   const studio = document.getElementById("bannerStudioSection");
   const certificateStudio = document.getElementById("certificateStudioSection");
@@ -280,7 +239,6 @@ function selectEntity(entity) {
   const frame = studio?.querySelector("iframe");
   if (activeDefinition?.key === "banners" && entity !== "banners" && frame) {
     if (frame.contentWindow?.studioCanLeave && !frame.contentWindow.studioCanLeave()) {
-      renderEntityTabs();
       return;
     }
     studio.replaceChildren();
@@ -308,7 +266,6 @@ function selectEntity(entity) {
   if (isAssistantStudio) {
     clearTimeout(searchTimer);
     requestVersion += 1;
-    renderEntityTabs();
     import("/js/assistant-studio.js").then(({ mountAssistantStudio }) => mountAssistantStudio(assistantStudio, api.assistant))
       .catch(() => { assistantStudio.textContent = "No se pudo abrir Assistant Studio."; });
     return;
@@ -316,7 +273,6 @@ function selectEntity(entity) {
   if (isCertificateStudio) {
     clearTimeout(searchTimer);
     requestVersion += 1;
-    renderEntityTabs();
     import("/certificate-studio/studio.js")
       .then(({ mountStudio }) => mountStudio(certificateStudio))
       .catch(() => {
@@ -379,7 +335,6 @@ function selectEntity(entity) {
       window.addEventListener("resize", syncFrameHeight);
       studio.append(iframe);
     }
-    renderEntityTabs();
     return;
   }
   const createBtn = document.getElementById("createEntityBtn");
@@ -392,7 +347,6 @@ function selectEntity(entity) {
     createBtn.style.display = "none";
   }
 
-  renderEntityTabs();
   const scrollContainer = document.querySelector(".admin-table-scroll");
   if (scrollContainer) scrollContainer.scrollLeft = 0;
   loadEntityRows();
@@ -2046,6 +2000,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   selectEntity(entityFromUrl());
+
+  // Use the existing in-page guard when leaving Banner Studio for another admin section.
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest(".admin-navigation a[data-admin-destination]");
+    if (!link || event.defaultPrevented || activeDefinition?.key !== "banners" ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const entity = link.dataset.adminDestination;
+    if (!entityDefinitions.some(definition => definition.key === entity)) return;
+    event.preventDefault();
+    selectEntity(entity);
+  });
 
   const editId = new URLSearchParams(window.location.search).get("editId");
   if (activeDefinition && activeDefinition.key === "posgrados" && editId) {

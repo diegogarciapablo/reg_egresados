@@ -210,6 +210,124 @@ function createFacultyBadge(title = "Este perfil pertenece a un docente") {
   return span;
 }
 
+function createAdminNavigation(bar, canUseAssistantStudio) {
+  const groups = [
+    ["Herramientas del sistema", [
+      ["banners", "Banner Studio", "edit"],
+      ["certificate-studio", "Certificate Studio", "award"],
+      ...(canUseAssistantStudio ? [["assistant-studio", "Assistant Studio", "rocket"]] : []),
+    ]],
+    ["Administración académica", [
+      ["graduates", "Perfiles", "user"],
+      ["technologies", "Habilidades técnicas", "briefcase"],
+      ["soft_skills", "Habilidades personales", "check"],
+      ["posgrados", "Posgrados e Investigación", "academic"],
+    ]],
+    ["Comunicación", [
+      ["/comunidad?tab=gestion", "Buzón y Propuestas (Comunidad)", "message"],
+      ["notifications", "Notificaciones", "bell"],
+    ]],
+    ["Administración y control", [
+      ["users", "Usuarios y roles", "lock"],
+      ["audit_logs", "Registro de Auditoría", "document"],
+    ]],
+  ];
+  const links = [];
+  const inAdmin = Boolean(document.querySelector(".admin-page"));
+  const handleIcon = el("span", { class: "admin-navigation-chevron", "aria-hidden": "true" });
+  const openHelp = "Abrir menú de gestión";
+  const closeHelp = "Ocultar menú de gestión";
+  const close = el("button", {
+    type: "button", class: inAdmin ? "admin-navigation-handle admin-navigation-handle-open" : "admin-navigation-close",
+    "aria-label": inAdmin ? closeHelp : "Cerrar Gestión", title: inAdmin ? closeHelp : null,
+    popovertarget: "adminNavigation",
+    popovertargetaction: "hide", autofocus: true,
+  }, inAdmin ? [handleIcon.cloneNode(), el("span", { text: "Ocultar" })] : el("span", { html: getSvgIcon("close") }));
+  const credits = el("button", {
+    type: "button", class: "admin-navigation-credits",
+  }, [el("span", { html: getSvgIcon("info") }), "Créditos del proyecto"]);
+  const heading = el("h2", { id: "adminNavigationTitle", text: "Gestión" });
+  const menu = el("div", { class: "admin-navigation-menu", role: "navigation", "aria-labelledby": "adminNavigationTitle" }, [
+    el("header", { class: "admin-navigation-heading" }, [heading, inAdmin ? null : close]),
+    groups.map(([title, items]) => el("section", { class: "admin-navigation-group" }, [
+      el("h3", { text: title }),
+      items.map(([key, label, icon]) => {
+        const href = key.startsWith("/") ? key : `/admin.html?entity=${key}`;
+        const link = el("a", { href, "data-admin-destination": key }, [
+          el("span", { html: getSvgIcon(icon) }), label,
+        ]);
+        links.push(link);
+        return link;
+      }),
+    ])),
+    credits,
+  ]);
+  const panel = el("div", {
+    id: "adminNavigation", class: inAdmin ? "admin-navigation admin-navigation-with-handle" : "admin-navigation", popover: "auto",
+  }, [inAdmin ? close : null, menu]);
+  const trigger = (className) => el("button", {
+    type: "button", class: `admin-navigation-trigger ${className}`,
+    "aria-controls": panel.id, popovertarget: panel.id, text: "Gestión",
+  });
+  if (inAdmin) {
+    bar.appendChild(el("button", {
+      type: "button", class: "admin-navigation-handle admin-navigation-handle-closed",
+      "aria-label": openHelp, title: openHelp, "aria-controls": panel.id, popovertarget: panel.id,
+    }, [handleIcon, el("span", { text: "Menú" })]));
+  }
+
+  const placePanel = () => {
+    panel.style.setProperty("--admin-navigation-top", `${Math.max(0, bar.getBoundingClientRect().bottom)}px`);
+  };
+  let positionListeners;
+  panel.addEventListener("beforetoggle", (event) => {
+    if (event.newState === "closed") {
+      positionListeners?.abort();
+      return;
+    }
+    const current = new URL(location.href);
+    const isAdmin = /^\/admin(?:\.html)?\/?$/.test(current.pathname);
+    const isCommunity = /^\/comunidad(?:\.html)?(?:\/|$)/.test(current.pathname);
+    for (const link of links) {
+      const key = link.dataset.adminDestination;
+      if ((isAdmin && current.searchParams.get("entity") === key) ||
+          (isCommunity && current.searchParams.get("tab") === "gestion" && key === "/comunidad?tab=gestion")) {
+        link.setAttribute("aria-current", "page");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    }
+    placePanel();
+    positionListeners = new AbortController();
+    const options = { signal: positionListeners.signal, passive: true };
+    window.addEventListener("resize", placePanel, options);
+    window.addEventListener("scroll", placePanel, options);
+  });
+  panel.addEventListener("toggle", () => {
+    // Farol observes class changes to suspend its launcher while navigation is open.
+    panel.classList.toggle("is-open", panel.matches(":popover-open"));
+  });
+  panel.addEventListener("click", (event) => {
+    const link = event.target.closest("a");
+    if (link?.hasAttribute("aria-current") && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+    }
+    if (event.target === panel || link) panel.hidePopover();
+  });
+  panel.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    if (event.shiftKey ? event.target !== close : event.target !== credits) return;
+    event.preventDefault();
+    (event.shiftKey ? credits : close).focus();
+  });
+  credits.addEventListener("click", () => {
+    panel.hidePopover();
+    showCreditsModal(document.activeElement);
+  });
+
+  return { panel, trigger };
+}
+
 /**
  * Construye la barra de navegacion superior y actualiza sus enlaces
  * segun si hay una sesion activa (llama a /api/auth/me).
@@ -345,53 +463,11 @@ async function renderTopbar(activeUser) {
     nav.appendChild(el("a", { class: "topbar-nav-link", href: "/fichapersonal", text: "Mi ficha" }));
     nav.appendChild(el("a", { class: "topbar-nav-link", href: "/cartas.html", text: "Cartas de presentación" }));
     if (user.role === "admin") {
-      const studioLinks = [
-        ["banners", "Banner Studio (Portada)"],
-        ["certificate-studio", "Certificate Studio (Certificados)"],
-      ];
       const studio = await api.assistant.context("admin:assistant-studio").catch(() => null);
-      if (studio?.studio) studioLinks.push(["assistant-studio", "Assistant Studio"]);
-
-      const adminLinks = [
-        ["users", "Usuarios y roles"],
-        ["technologies", "Habilidades técnicas"],
-        ["soft_skills", "Habilidades Personales"],
-        ["graduates", "Perfiles"],
-        ["posgrados", "Posgrados e Investigación"],
-        ["/comunidad?tab=gestion", "Buzón y Propuestas (Comunidad)"],
-        ["notifications", "Notificaciones"],
-        ["audit_logs", "Registro de Auditoría"],
-      ];
-      const creditsBtn = el("a", {
-        href: "#",
-        class: "admin-credits-link",
-        html: `${getSvgIcon("info")} Créditos del proyecto`,
-        style: "border-top: 1px solid var(--border); font-weight: 600; color: var(--secondary);",
-        onclick: (e) => {
-          e.preventDefault();
-          showCreditsModal();
-        }
-      });
-
-      const dropdownChildren = [
-        ...studioLinks.map(([entity, label], idx) =>
-          el("a", {
-            href: `/admin.html?entity=${entity}`,
-            text: label,
-            style: idx === studioLinks.length - 1 ? "border-bottom: 1px solid var(--border); margin-bottom: 4px; padding-bottom: 8px; font-weight: 600;" : "font-weight: 600;",
-          })
-        ),
-        ...adminLinks.map(([entity, label]) =>
-          el("a", { href: entity.startsWith("/") ? entity : `/admin.html?entity=${entity}`, text: label })
-        ),
-        creditsBtn,
-      ];
-
-      const menu = el("details", { class: "admin-nav-menu" }, [
-        el("summary", { text: "Gestión" }),
-        el("div", { class: "admin-nav-dropdown" }, dropdownChildren),
-      ]);
-      nav.appendChild(menu);
+      const { panel, trigger } = createAdminNavigation(bar, Boolean(studio?.studio));
+      nav.appendChild(trigger("admin-navigation-desktop"));
+      topbarActions.insertBefore(trigger("admin-navigation-mobile"), hamburgerBtn);
+      bar.appendChild(panel);
     }
 
     // En escritorio: campana junto a las opciones de navegación, antes de Cerrar sesión
@@ -562,12 +638,16 @@ async function loadNotificationsDropdown(container) {
 /**
  * Modal formal de créditos del equipo de desarrollo.
  */
-function showCreditsModal() {
+function showCreditsModal(returnFocus) {
   const existing = document.getElementById("creditsModal");
   if (existing) {
     existing.remove();
   }
 
+  const closeModal = () => {
+    modal.remove();
+    returnFocus?.focus({ preventScroll: true });
+  };
   const modal = el("div", { id: "creditsModal", class: "cv-dialog" }, [
     el("div", { class: "cv-preview-panel", style: "max-width: 520px; width: 100%; text-align: center; padding: 28px 24px;", role: "dialog", "aria-modal": "true" }, [
       el("div", { class: "cv-preview-header", style: "justify-content: center; position: relative; padding: 0 0 16px 0; border-bottom: 2px solid var(--primary);" }, [
@@ -577,7 +657,8 @@ function showCreditsModal() {
           class: "admin-icon-button",
           style: "position: absolute; right: 0; top: -6px;",
           text: "✕",
-          onclick: () => modal.remove()
+          "aria-label": "Cerrar créditos",
+          onclick: closeModal
         })
       ]),
       el("div", { style: "padding: 24px 12px 16px 12px; line-height: 1.8; color: var(--text); font-size: 1rem;" }, [
@@ -603,17 +684,21 @@ function showCreditsModal() {
           type: "button",
           style: "min-width: 120px;",
           text: "Cerrar",
-          onclick: () => modal.remove()
+          onclick: closeModal
         })
       ])
     ])
   ]);
 
   modal.addEventListener("click", (e) => {
-    if (e.target === modal) modal.remove();
+    if (e.target === modal) closeModal();
+  });
+  modal.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeModal();
   });
 
   document.body.appendChild(modal);
+  modal.querySelector("button").focus({ preventScroll: true });
 }
 
 /**

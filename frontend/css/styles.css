@@ -389,57 +389,229 @@ p {
   color: #ff9999 !important;
 }
 
-.admin-nav-menu {
-  position: relative;
-  color: white;
-  font-size: 0.95rem;
-}
-
-.admin-nav-menu summary {
+.topbar .admin-navigation-trigger {
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-on-navy);
   cursor: pointer;
-  list-style: none;
+  font-weight: 600;
 }
 
-.admin-nav-menu summary::-webkit-details-marker {
+.topbar .admin-navigation-trigger:hover,
+.topbar:has(.admin-navigation:popover-open) .admin-navigation-trigger {
+  border-color: rgb(255 255 255 / 24%);
+  background: rgb(255 255 255 / 10%);
+  color: var(--text-on-navy);
+}
+
+.topbar .admin-navigation-trigger:focus-visible {
+  outline: 2px solid var(--text-on-navy);
+  outline-offset: 2px;
+}
+
+.admin-navigation-trigger.admin-navigation-mobile {
   display: none;
 }
 
-.admin-nav-menu summary::after {
-  content: " ▾";
-  font-size: 0.75rem;
-  opacity: 0.8;
+.admin-navigation {
+  --admin-navigation-width: min(15rem, 91vw);
+  position: fixed;
+  inset: var(--admin-navigation-top, 0px) 0 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overscroll-behavior: contain;
 }
 
-.admin-nav-dropdown {
-  position: absolute;
-  z-index: 200;
-  top: calc(100% + 10px);
-  right: 0;
-  min-width: 240px;
-  max-height: calc(100vh - 84px);
+@media (max-width: 720px) {
+  .admin-navigation {
+    background: rgb(20 33 61 / 18%);
+  }
+}
+
+.admin-navigation-menu {
+  display: flex;
+  flex-direction: column;
+  width: var(--admin-navigation-width);
+  height: 100%;
+  padding: 0.5rem;
   overflow-y: auto;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  overscroll-behavior: contain;
   background: var(--panel);
-  box-shadow: var(--shadow-lg);
+  color: var(--primary);
+  box-shadow: 3px 0 12px rgb(20 33 61 / 14%);
 }
 
-.admin-nav-dropdown a {
+@media (prefers-reduced-motion: no-preference) {
+  .admin-navigation:popover-open .admin-navigation-menu {
+    animation: admin-navigation-enter 140ms ease-out;
+  }
+}
+
+@keyframes admin-navigation-enter {
+  from { transform: translateX(-12px); opacity: 0.6; }
+}
+
+.admin-navigation-heading {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: var(--radius-xs);
-  color: var(--text) !important;
-  font-size: 0.86rem;
-  white-space: nowrap;
+  justify-content: space-between;
+  padding: 0 0.375rem;
 }
 
-.admin-nav-dropdown a:hover {
+.admin-navigation-heading h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.admin-navigation-menu button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.admin-navigation-close {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-xs);
+}
+
+.admin-navigation-with-handle .admin-navigation-heading {
+  min-height: 2.125rem;
+}
+
+.admin-navigation-handle {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--secondary);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.admin-navigation-handle-closed {
+  inset-block-start: calc(100% + 10px);
+  inset-inline-start: 8px;
+}
+
+.admin-navigation-handle-open {
+  z-index: 1;
+  inset-block-start: 8px;
+  inset-inline-end: calc(100% - var(--admin-navigation-width) - 0.5rem);
+}
+
+.admin-navigation-handle:hover {
+  background: color-mix(in srgb, var(--secondary) 9%, var(--panel));
+  border-color: var(--secondary);
+}
+
+.admin-navigation-handle:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: -3px;
+}
+
+.admin-navigation-chevron {
+  width: 0.46rem;
+  height: 0.46rem;
+  border-block-start: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  transform: translateX(-1px) rotate(45deg);
+}
+
+.admin-navigation-handle-open .admin-navigation-chevron {
+  transform: translateX(1px) rotate(225deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-navigation-handle {
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .admin-navigation-with-handle:popover-open :is(.admin-navigation-menu, .admin-navigation-handle-open) {
+    animation: admin-navigation-tab-enter 160ms ease-out;
+  }
+}
+
+@keyframes admin-navigation-tab-enter {
+  from { transform: translateX(calc(-1 * var(--admin-navigation-width))); }
+}
+
+.topbar:has(.admin-navigation-handle-closed) + .admin-page > .page-header {
+  padding-inline-start: 4.5rem;
+}
+
+.admin-navigation-group {
+  padding: 0.2rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.admin-navigation-group h3 {
+  margin: 0;
+  padding: 0.125rem 0.5rem;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.admin-navigation-menu :is(a, .admin-navigation-credits) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-xs);
+  color: var(--primary);
+  font-size: 0.875rem;
+  line-height: 1.25;
+  text-align: start;
+}
+
+.admin-navigation-menu :is(a, button):hover {
   background: var(--panel-soft);
-  color: var(--primary) !important;
   text-decoration: none;
+}
+
+.admin-navigation-menu a[aria-current="page"] {
+  background: color-mix(in srgb, var(--secondary) 10%, var(--panel));
+  color: var(--secondary);
+  font-weight: 700;
+  box-shadow: inset 2px 0 var(--secondary);
+}
+
+.admin-navigation-menu :focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: -2px;
+}
+
+.admin-navigation-menu :is(a, .admin-navigation-credits) > span {
+  display: flex;
+  flex: none;
+}
+
+.admin-navigation-menu .admin-navigation-credits {
+  flex-shrink: 0;
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
 }
 
 /* Modos de visualización de Topbar: Desktop vs Mobile */
@@ -457,8 +629,7 @@ p {
   }
 
   .topbar-nav a,
-  .topbar-nav button,
-  .admin-nav-menu summary {
+  .topbar-nav button {
     white-space: nowrap;
   }
 
@@ -467,7 +638,7 @@ p {
   }
 }
 
-@media (min-width: 1081px) and (max-width: 1260px) {
+@media (min-width: 1081px) and (max-width: 1350px) {
   .topbar {
     padding: 8px 16px;
   }
@@ -548,27 +719,18 @@ p {
     justify-content: center;
   }
 
-  .admin-nav-menu {
-    width: 100%;
+  .admin-navigation-trigger.admin-navigation-desktop {
+    display: none;
   }
 
-  .admin-nav-menu summary {
-    display: flex;
+  .admin-navigation-trigger.admin-navigation-mobile {
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 11px 16px;
-    font-size: 0.98rem;
-    min-height: 44px;
-    background: rgba(255, 255, 255, 0.05);
-    border-radius: var(--radius-sm);
+    min-height: 2.75rem;
+    padding: 0 0.4rem;
+    font-size: 0.8125rem;
   }
 
-  .admin-nav-dropdown {
-    position: static;
-    box-shadow: none;
-    background: rgba(255, 255, 255, 0.98);
-    margin-top: 6px;
-  }
 }
 
 @keyframes navSlideDown {
@@ -2924,8 +3086,7 @@ select#technology option.tech-option-selected {
    Responsividad Móvil Integral (Celulares y Tablets)
    ========================================================================== */
 .brand-title-compact,
-.filters-title-compact,
-.admin-entity-select-mobile {
+.filters-title-compact {
   display: none;
 }
 
@@ -2971,13 +3132,6 @@ select#technology option.tech-option-selected {
     margin: 0 auto;
   }
 
-  .admin-nav-dropdown {
-    left: auto;
-    right: auto;
-    transform: none;
-    width: 100%;
-    min-width: 0;
-  }
 
   .container {
     padding: 16px 12px 36px;
@@ -3997,8 +4151,7 @@ select#technology option.tech-option-selected {
 
 /* 12. Adaptaciones Responsive Móvil y Tablet */
 .brand-title-compact,
-.filters-title-compact,
-.admin-entity-select-mobile {
+.filters-title-compact {
   display: none;
 }
 
@@ -4616,8 +4769,7 @@ select#technology option.tech-option-selected {
 }
 
 .brand-title-compact,
-.filters-title-compact,
-.admin-entity-select-mobile {
+.filters-title-compact {
   display: none;
 }
 
@@ -4849,23 +5001,7 @@ select#technology option.tech-option-selected {
   }
 
   /* Admin móvil optimizado */
-  .chip-group#entityTabs {
-    display: none;
-  }
 
-  .admin-entity-select-mobile {
-    display: block;
-    width: 100%;
-    padding: 10px 14px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--panel);
-    color: var(--text);
-    font-size: 0.95rem;
-    font-weight: 600;
-    margin-top: 6px;
-    cursor: pointer;
-  }
 
   .admin-table-scroll {
     overflow-x: auto;

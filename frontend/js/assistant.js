@@ -203,7 +203,7 @@ function observeImmersion(root, onChange) {
     root.classList.toggle("ra-ai-editor", editor);
     const suspended = Boolean(document.fullscreenElement || bannerExpanded || document.querySelector(
       "#certificateStudioSection.cs-studio-expanded, #editDialog:not([hidden]), #printModal:not(.hidden), #cvPreviewModal:not([hidden]), " +
-      "#topbarNav.is-open, .admin-nav-menu[open], .notif-dropdown:not([hidden]), dialog[open], .modal-overlay.active, " +
+      "#topbarNav.is-open, .admin-navigation.is-open, .notif-dropdown:not([hidden]), dialog[open], .modal-overlay.active, " +
       "#creditsModal, #termsModal"
     ));
     root.classList.toggle("ra-ai-suspended", suspended);

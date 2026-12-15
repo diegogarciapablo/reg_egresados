@@ -6,7 +6,7 @@
     inboxScroll: byId("inboxScroll"), search: byId("inboxSearch"), scope: byId("inboxScope"),
     all: byId("inboxAll"), unread: byId("inboxUnread"),
     inboxOlder: byId("inboxOlder"), inboxStatus: byId("inboxStatus"), inboxRetry: byId("inboxRetry"),
-    title: byId("threadTitle"), avatar: byId("threadAvatar"), subtitle: byId("threadSubtitle"),
+    title: byId("threadTitle"), avatar: byId("threadAvatar"),
     hint: byId("threadHint"),
     threadState: byId("threadState"), threadRetry: byId("threadRetry"),
     thread: byId("threadContent"), older: byId("threadOlder"), historyTools: byId("historyTools"),
@@ -70,7 +70,6 @@
       ui.avatar.dataset.contact = id;
     }
     ui.avatar.hidden = !name;
-    ui.subtitle.hidden = !id;
   }
 
   function setFeedback(target, message = "", error = false) {
@@ -473,6 +472,27 @@
     updateComposer();
   });
   if (!autoSize) window.addEventListener("resize", resizeComposer);
+
+  // Some mobile browsers resize only the visual viewport when the keyboard opens.
+  const viewport = window.visualViewport;
+  if (viewport) {
+    const compactViewport = window.matchMedia("(max-width: 720px), (pointer: coarse)");
+    const syncViewport = () => {
+      const active = document.activeElement;
+      if (compactViewport.matches && viewport.scale === 1 && (active === ui.text || active === ui.search)) {
+        document.body.style.setProperty("--messages-viewport-height", `${Math.floor(viewport.height)}px`);
+      } else {
+        document.body.style.removeProperty("--messages-viewport-height");
+      }
+    };
+    viewport.addEventListener("resize", syncViewport);
+    compactViewport.addEventListener("change", syncViewport);
+    for (const field of [ui.text, ui.search]) {
+      field.addEventListener("focus", syncViewport);
+      field.addEventListener("blur", () => requestAnimationFrame(syncViewport));
+    }
+  }
+
   let logHeight = 0;
   new ResizeObserver(() => {
     const height = ui.log.clientHeight;
