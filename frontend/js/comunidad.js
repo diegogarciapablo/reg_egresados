@@ -783,6 +783,12 @@ async function loadRadiography() {
 
     const calcTimePct = (val) => (totalJobTimes > 0 ? Math.round((val / totalJobTimes) * 100) : 0);
 
+    const noPublishedFigure = "Sin cifra publicable";
+    const areaLabel = (count, percent) => count > 0 ? percent + "%" : noPublishedFigure;
+    const timeLabel = (count) => count > 0 ? calcTimePct(count) + "% (" + count + ")" : noPublishedFigure;
+    const earlyJobs = (jobTimes.before_graduation || 0) + (jobTimes.under_3_months || 0);
+    const lateJobs = (jobTimes['6_to_12_months'] || 0) + (jobTimes.over_12_months || 0);
+
     // Listado de top roles y tecnologías
     const rolesList = (data.topRoles || [])
       .map((r) => `<li class="radiography-rank-item"><span>${escapeHtml(r.role)}</span><strong class="radiography-rank-count">${r.count}</strong></li>`)
@@ -795,9 +801,10 @@ async function loadRadiography() {
     const pctBefore = calcTimePct(jobTimes.before_graduation || 0);
     const pctUnder3 = calcTimePct(jobTimes.under_3_months || 0);
     const pct3to6 = calcTimePct(jobTimes['3_to_6_months'] || 0);
-    const pctOver6 = calcTimePct((jobTimes['6_to_12_months'] || 0) + (jobTimes.over_12_months || 0));
+    const pctOver6 = calcTimePct(lateJobs);
 
     container.innerHTML = `
+      <p class="muted">Las cifras por categoría requieren al menos cinco personas. Los porcentajes se calculan sobre las categorías publicadas.</p>
       <div class="radiography-overview-grid">
         <div class="kpi-card">
           <div class="kpi-card-title">Cobertura de la Muestra</div>
@@ -807,24 +814,24 @@ async function loadRadiography() {
 
         <div class="kpi-card">
           <div class="kpi-card-title">Inserción en Informática / TI</div>
-          <div class="kpi-card-number is-emerald">${itPercent}%</div>
-          <div class="kpi-card-sub">${data.itRelation.software_it} de las ${itTotal} registros por área publicados corresponden a desarrollo de software o TI pura</div>
+          <div class="kpi-card-number is-emerald">${areaLabel(data.itRelation.software_it, itPercent)}</div>
+          <div class="kpi-card-sub">Participación de informática y TI en los conteos publicados por área</div>
           <div class="metrics-progress-bar">
-            <div class="metrics-progress-fill-it" style="width: ${itPercent}%;" title="Software / TI: ${itPercent}%"></div>
-            <div class="metrics-progress-fill-rel" style="width: ${relPercent}%;" title="Rol Relacionado: ${relPercent}%"></div>
-            <div class="metrics-progress-fill-oth" style="width: ${othPercent}%;" title="Otro rubro: ${othPercent}%"></div>
+            <div class="metrics-progress-fill-it" style="width: ${itPercent}%;"></div>
+            <div class="metrics-progress-fill-rel" style="width: ${relPercent}%;"></div>
+            <div class="metrics-progress-fill-oth" style="width: ${othPercent}%;"></div>
           </div>
           <div class="radiography-legend">
-            <span class="legend-swatch"><i class="legend-dot is-it"></i> TI (${itPercent}%)</span>
-            <span class="legend-swatch"><i class="legend-dot is-rel"></i> Relacionado (${relPercent}%)</span>
-            <span class="legend-swatch"><i class="legend-dot is-oth"></i> Otro (${othPercent}%)</span>
+            <span class="legend-swatch"><i class="legend-dot is-it"></i> TI (${areaLabel(data.itRelation.software_it, itPercent)})</span>
+            <span class="legend-swatch"><i class="legend-dot is-rel"></i> Relacionado (${areaLabel(data.itRelation.related, relPercent)})</span>
+            <span class="legend-swatch"><i class="legend-dot is-oth"></i> Otro (${areaLabel(data.itRelation.other, othPercent)})</span>
           </div>
         </div>
 
         <div class="kpi-card">
           <div class="kpi-card-title">Inserción Temprana</div>
           <div class="kpi-card-number is-burgundy">
-            ${calcTimePct((jobTimes.before_graduation || 0) + (jobTimes.under_3_months || 0))}%
+            ${areaLabel(earlyJobs, calcTimePct(earlyJobs))}
           </div>
           <div class="kpi-card-sub">Primer empleo antes o dentro de los 3 meses de graduación</div>
         </div>
@@ -840,7 +847,7 @@ async function loadRadiography() {
           <div>
             <div class="radiography-bar-head">
               <span>Antes de graduarse (experiencia previa)</span>
-              <strong>${pctBefore}% (${jobTimes.before_graduation || 0})</strong>
+              <strong>${timeLabel(jobTimes.before_graduation)}</strong>
             </div>
             <div class="radiography-bar-track">
               <div class="radiography-bar-fill is-before" style="width:${pctBefore}%;"></div>
@@ -849,7 +856,7 @@ async function loadRadiography() {
           <div>
             <div class="radiography-bar-head">
               <span>Menos de 3 meses tras graduarse</span>
-              <strong>${pctUnder3}% (${jobTimes.under_3_months || 0})</strong>
+              <strong>${timeLabel(jobTimes.under_3_months)}</strong>
             </div>
             <div class="radiography-bar-track">
               <div class="radiography-bar-fill is-fast" style="width:${pctUnder3}%;"></div>
@@ -858,7 +865,7 @@ async function loadRadiography() {
           <div>
             <div class="radiography-bar-head">
               <span>De 3 a 6 meses</span>
-              <strong>${pct3to6}% (${jobTimes['3_to_6_months'] || 0})</strong>
+              <strong>${timeLabel(jobTimes['3_to_6_months'])}</strong>
             </div>
             <div class="radiography-bar-track">
               <div class="radiography-bar-fill is-mid" style="width:${pct3to6}%;"></div>
@@ -867,7 +874,7 @@ async function loadRadiography() {
           <div>
             <div class="radiography-bar-head">
               <span>Más de 6 meses</span>
-              <strong>${pctOver6}% (${(jobTimes['6_to_12_months'] || 0) + (jobTimes.over_12_months || 0)})</strong>
+              <strong>${timeLabel(lateJobs)}</strong>
             </div>
             <div class="radiography-bar-track">
               <div class="radiography-bar-fill is-long" style="width:${pctOver6}%;"></div>
