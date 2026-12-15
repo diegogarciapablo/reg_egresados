@@ -2,55 +2,95 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+  <meta name="description" content="Consulta y envía mensajes privados en la Red de Graduados de Ingeniería Informática de la UAJMS." />
   <title>Mensajes privados · Registro de Graduados</title>
   <link rel="icon" type="image/png" href="/assets/logo-informatica.png" />
   <link rel="stylesheet" href="/css/styles.css" />
-  <link rel="stylesheet" href="/css/mensajes.css?v=20261214_bubbles" />
+  <link rel="stylesheet" href="/css/mensajes.css?v=20261214_marco" />
 </head>
-<body>
+<body class="messages-shell">
   <header class="topbar" id="topbar"></header>
   <main class="container messages-page">
     <header class="messages-heading">
       <h1>Mensajes</h1>
-      <p class="muted">Conversaciones privadas entre dos personas del portal.</p>
     </header>
-    <div class="card" id="messagesLogin" hidden>
+    <div class="messages-login" id="messagesLogin" hidden>
       <p>Inicia sesión para abrir tu bandeja y enviar mensajes desde el Directorio.</p>
       <a class="btn btn-primary" href="/login">Iniciar sesión</a>
     </div>
-    <p id="messagesStatus" class="muted" role="status">Cargando bandeja…</p>
+    <p id="messagesStatus" class="messages-feedback" role="status">Cargando bandeja…</p>
     <div class="messages-layout" id="messagesLayout" hidden>
       <aside class="messages-sidebar" aria-labelledby="inboxTitle">
-        <header>
+        <header class="messages-panel-header">
           <h2 id="inboxTitle" tabindex="-1">Conversaciones</h2>
-          <a href="/directorio">Ir al Directorio</a>
+          <a class="messages-new" href="/directorio" aria-describedby="messagesDirectoryHint">
+            <svg class="messages-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            Nuevo mensaje
+          </a>
+          <span class="messages-visually-hidden" id="messagesDirectoryHint">Elige un contacto en el Directorio.</span>
         </header>
-        <p class="muted" id="inboxEmpty" hidden>Inicia una conversación desde una ficha del Directorio.</p>
-        <ul class="messages-list" id="messagesInbox"></ul>
-        <button class="btn btn-secondary" id="inboxOlder" type="button" hidden>Más conversaciones</button>
+        <div class="messages-inbox-controls">
+          <label class="messages-visually-hidden" for="inboxSearch">Buscar conversaciones por nombre</label>
+          <div class="messages-search">
+            <svg class="messages-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5" /><path d="m15 15 4 4" /></svg>
+            <input id="inboxSearch" type="search" placeholder="Buscar por nombre" autocomplete="off" />
+          </div>
+          <p id="inboxScope" hidden>La búsqueda cubre las conversaciones cargadas.</p>
+          <div class="messages-filters" role="group" aria-label="Filtrar conversaciones">
+            <button type="button" id="inboxAll" aria-pressed="true">Todas</button>
+            <button type="button" id="inboxUnread" aria-pressed="false">Sin leer</button>
+          </div>
+        </div>
+        <div class="messages-inbox-scroll" id="inboxScroll">
+          <p class="messages-feedback" id="inboxStatus" role="status"></p>
+          <button class="btn btn-secondary messages-list-action" id="inboxRetry" type="button" hidden>Reintentar</button>
+          <p class="messages-placeholder" id="inboxEmpty" role="status"></p>
+          <ul class="messages-list" id="messagesInbox"></ul>
+          <button class="btn btn-secondary messages-list-action" id="inboxOlder" type="button" hidden>Más conversaciones</button>
+        </div>
       </aside>
       <section class="messages-thread" aria-labelledby="threadTitle">
-        <header>
-          <h2 id="threadTitle" tabindex="-1">Conversación</h2>
+        <header class="messages-panel-header messages-contact">
+          <button class="messages-back" id="messagesBack" type="button" aria-label="Volver a conversaciones" hidden>
+            <svg class="messages-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 6-6 6 6 6M6 12h13" /></svg>
+          </button>
+          <span class="messages-avatar" id="threadAvatar" aria-hidden="true" hidden></span>
+          <div class="messages-contact-name">
+            <h2 id="threadTitle" tabindex="-1">Conversación</h2>
+            <p id="threadSubtitle" hidden>Conversación privada</p>
+          </div>
         </header>
-        <p class="messages-placeholder muted" id="threadHint">Elige una conversación para ver el historial.</p>
+        <div class="messages-thread-state" id="threadState">
+          <p class="messages-placeholder" id="threadHint" role="status">Elige una conversación para ver el historial.</p>
+          <button class="btn btn-secondary" id="threadRetry" type="button" hidden>Reintentar</button>
+        </div>
         <div class="messages-content" id="threadContent" hidden>
-          <button class="btn btn-secondary" id="threadOlder" type="button" hidden>Ver mensajes anteriores</button>
+          <div class="messages-history-tools" id="historyTools" hidden>
+            <button id="threadOlder" type="button">
+              <svg class="messages-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
+              <span id="historyAction">Ver mensajes anteriores</span>
+            </button>
+          </div>
           <ol id="messagesLog" class="messages-log" tabindex="0" aria-label="Historial de mensajes"></ol>
+          <p class="messages-feedback messages-history-status" id="historyStatus" role="status"></p>
           <form id="messageForm" class="messages-form">
-            <label for="messageText">Mensaje</label>
-            <textarea id="messageText" maxlength="2000" rows="2" required></textarea>
-            <button class="btn btn-primary" id="sendMessage" type="submit">Enviar</button>
-            <p class="muted" id="messageStatus" role="status"></p>
+            <label class="messages-visually-hidden" for="messageText">Mensaje</label>
+            <textarea id="messageText" maxlength="2000" rows="1" placeholder="Escribe un mensaje…" aria-describedby="messageLimit" required></textarea>
+            <span class="messages-visually-hidden" id="messageLimit">Máximo 2.000 caracteres.</span>
+            <button class="btn btn-primary" id="sendMessage" type="submit" disabled>
+              <svg class="messages-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7 18-3.5-7.5L3 10l18-7ZM21 3 10.5 13.5" /></svg>
+              <span id="sendLabel">Enviar</span>
+            </button>
+            <p class="messages-feedback" id="messageStatus" role="status"></p>
+            <p class="messages-count" id="messageCount" hidden></p>
           </form>
         </div>
       </section>
     </div>
-    <a class="messages-back" id="messagesBack" href="#inboxTitle" hidden>Volver a conversaciones</a>
   </main>
   <script defer src="/js/api.js"></script>
   <script defer src="/js/ui.js"></script>
-  <script defer src="/js/mensajes.js?v=20261214_bubbles"></script>
+  <script defer src="/js/mensajes.js?v=20261214_inbox"></script>
 </body>
 </html>
