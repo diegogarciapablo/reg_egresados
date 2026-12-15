@@ -163,7 +163,7 @@ export function assistantRoutes(runtime, web = null, findUser) {
       }
     });
   }
-  if (web && runtime.studio) router.use("/studio", limiter(100), assistantStudioRoutes(runtime.studio, web, sessionStillAuthorized));
+  if (web && runtime.studio?.uiEnabled !== false && runtime.studio) router.use("/studio", limiter(100), assistantStudioRoutes(runtime.studio, web, sessionStillAuthorized));
   if (web && runtime.actions) router.use("/acciones", limiter(40), assistantActionRoutes(runtime, web, sessionStillAuthorized));
   const banners = web && runtime.actions?.bannerConversation;
   const certificates = web && runtime.actions?.certificateConversation;

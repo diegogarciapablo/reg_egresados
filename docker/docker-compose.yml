@@ -54,6 +54,7 @@ services:
       - ../backend:/usr/src/app/backend
       - ../backend/multimedia:/usr/src/app/backend/multimedia
       - ../frontend:/usr/src/app/frontend:ro
+      - ../docs/asistente:/usr/src/app/docs/asistente:ro
     depends_on:
       db:
         condition: service_healthy

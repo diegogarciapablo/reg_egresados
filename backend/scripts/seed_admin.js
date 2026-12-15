@@ -1,65 +1,30 @@
 import bcrypt from "bcrypt";
-import { pool } from "../src/config/database.js";
+import { z } from "zod";
+import { withTransaction, pool } from "../src/config/database.js";
 
-async function createAdminOnly() {
-  const adminEmail = process.env.ADMIN_EMAIL || "admin@example.test";
-  const adminPassword = process.env.ADMIN_PASSWORD || "Prueba123!";
-  const firstName = "Administrador";
-  const lastName = "Sistema";
-  const regCode = "EG-ADMIN-001";
-
-  const client = await pool.connect();
-  try {
-    console.log("Verificando existencia de cuenta administrativa...");
-    const existing = await client.query("SELECT id FROM users WHERE email = $1", [adminEmail]);
-
-    let adminUserId;
-    if (existing.rowCount === 0) {
-      const passwordHash = await bcrypt.hash(adminPassword, 10);
-      const res = await client.query(
-        `INSERT INTO users (email, password_hash, role, is_active, email_verified, terms_accepted_at)
-         VALUES ($1, $2, 'admin', TRUE, TRUE, NOW())
-         RETURNING id`,
-        [adminEmail, passwordHash]
-      );
-      adminUserId = res.rows[0].id;
-      console.log(`\n==================================================`);
-      console.log(`Cuenta de Administrador creada exitosamente:`);
-      console.log(`Correo:     ${adminEmail}`);
-      console.log(`Contraseña: ${adminPassword}`);
-      console.log(`==================================================\n`);
-    } else {
-      adminUserId = existing.rows[0].id;
-      const passwordHash = await bcrypt.hash(adminPassword, 10);
-      await client.query(
-        `UPDATE users
-         SET role = 'admin', password_hash = $2, is_active = TRUE, email_verified = TRUE, terms_accepted_at = NOW()
-         WHERE id = $1`,
-        [adminUserId, passwordHash]
-      );
-      console.log(`\n==================================================`);
-      console.log(`Cuenta de Administrador actualizada:`);
-      console.log(`Correo:     ${adminEmail}`);
-      console.log(`Contraseña restablecida a: ${adminPassword}`);
-      console.log(`==================================================\n`);
-    }
-
+async function createAdmin() {
+  const email = z.email().parse(process.env.ADMIN_EMAIL?.trim().toLowerCase());
+  const password = process.env.ADMIN_PASSWORD ?? "";
+  if (password.length < 12 || Buffer.byteLength(password) > 72) {
+    throw new Error("ADMIN_PASSWORD debe tener al menos 12 caracteres y hasta 72 bytes.");
+  }
+  const hash = await bcrypt.hash(password, 12);
+  const created = await withTransaction(async client => {
+    const { rows: [account] } = await client.query(
+      `INSERT INTO users (email, password_hash, role, is_active, email_verified, terms_accepted_at)
+       VALUES ($1, $2, 'admin', TRUE, TRUE, NOW()) ON CONFLICT (email) DO NOTHING RETURNING id`, [email, hash]);
+    if (!account) return false;
     await client.query(
       `INSERT INTO graduates
-        (user_id, registration_code, first_name, last_name, "current_role", graduation_year, professional_summary, visibility, moderation_status)
-       VALUES ($1, $2, $3, $4, $5, 2020, 'Cuenta administrativa del sistema.', 'private', 'approved')
-       ON CONFLICT (user_id) DO NOTHING`,
-      [adminUserId, regCode, firstName, lastName, "Administrador de Carrera"]
-    );
-
-    console.log("Perfil asociado al administrador configurado correctamente.");
-  } finally {
-    client.release();
-    await pool.end();
-  }
+        (user_id, registration_code, first_name, last_name, graduation_year, visibility, moderation_status)
+       VALUES ($1, $2, 'Administrador', 'Sistema', $3, 'private', 'approved')`,
+      [account.id, "EG-ADMIN-" + account.id.slice(0, 8), new Date().getUTCFullYear()]);
+    return true;
+  });
+  console.info(created ? "Cuenta inicial de Gestión creada." : "El correo ya está registrado. Se conservó la cuenta.");
 }
 
-createAdminOnly().catch((err) => {
-  console.error("Error al crear cuenta administrativa:", err);
+createAdmin().catch(error => {
+  console.error("No se pudo crear la cuenta inicial de Gestión. Revisa ADMIN_EMAIL y ADMIN_PASSWORD.", error.code ?? error.name);
   process.exitCode = 1;
-});
+}).finally(() => pool.end());

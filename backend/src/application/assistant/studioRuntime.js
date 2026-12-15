@@ -37,7 +37,7 @@ function splitGuide(value) {
   }));
 }
 
-export function buildStudioScope(base, scope, versions, launchMode) {
+export function buildStudioScope(base, scope, versions, launchMode, { includeStudioRoute = true } = {}) {
   const guides = new Map(base.guides);
   const skills = new Map(base.skills.skills);
   const packages = new Map(base.skills.packages);
@@ -68,7 +68,7 @@ export function buildStudioScope(base, scope, versions, launchMode) {
       agentVersions.set(id, { payload, revision });
     }
   }
-  const navigation = scope === "admin" ? new NavigationRegistry(scope, [...base.navigation.routes.values(), {
+  const navigation = scope === "admin" && includeStudioRoute ? new NavigationRegistry(scope, [...base.navigation.routes.values(), {
     id: "admin.asistente", ruta: "/admin.html?entity=assistant-studio", permisos: scopePermissions.admin,
   }]) : base.navigation;
   const tutorials = new TutorialRegistry([...tours.values()], scope, navigation, guides);
@@ -124,7 +124,7 @@ function createProvider(preferences, mode, budget, log) {
   return new HybridProvider({ settings, adapter: new SimulatedAdapter(), budget, personality, log });
 }
 
-export async function openAssistantStudio(runtime, env, capabilities, launchMode) {
+export async function openAssistantStudio(runtime, env, capabilities, launchMode, { uiEnabled = true } = {}) {
   const portal = runtime.portal === true;
   if (!portal && (!runtime.evaluation || env.NODE_ENV !== "test" || env.ASSISTANT_MODE !== "laboratorio")) {
     throw new Error("Assistant Studio requiere el laboratorio aislado.");
@@ -169,7 +169,7 @@ export async function openAssistantStudio(runtime, env, capabilities, launchMode
         await Promise.all(scopes.map(async scope => {
           const { pool, view } = readers.get(scope);
           const { rows } = await pool.query("SELECT kind,object_id AS id,scope,revision,payload FROM " + view + " ORDER BY kind,object_id");
-          const catalog = buildStudioScope(fileCatalog.forScope(scope), scope, rows, launchMode);
+          const catalog = buildStudioScope(fileCatalog.forScope(scope), scope, rows, launchMode, { includeStudioRoute: uiEnabled });
           if (portal) catalog.interfaceTours = new Set([...catalog.tutorials.tours]
             .filter(([, tour]) => tour.estado === "habilitado").map(([id]) => id));
           staged.set(scope, catalog);
@@ -290,7 +290,7 @@ export async function openAssistantStudio(runtime, env, capabilities, launchMode
     const publications = runtime.service.skillTrialBuild
       ? new SkillPublication({ store, catalogFor: scope => catalog.forScope(scope),
         service: runtime.service, build: runtime.service.skillTrialBuild }) : null;
-    runtime.studio = { store, validate, sync, refresh, view, run, capabilities, publications, portal,
+    runtime.studio = { store, validate, sync, refresh, view, run, capabilities, publications, portal, uiEnabled,
       credentialConfigured: Boolean(env.ASSISTANT_LLM_API_KEY?.trim()),
       signal: (scope, module, category) => signalPool.query("INSERT INTO assistant_studio.tour_signals(scope,module_id,category) VALUES($1,$2,$3) " +
         "ON CONFLICT(scope,module_id,category,day) DO UPDATE SET total=assistant_studio.tour_signals.total+1", [scope, module, category]),

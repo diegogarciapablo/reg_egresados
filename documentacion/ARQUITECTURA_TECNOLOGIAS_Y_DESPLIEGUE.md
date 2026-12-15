@@ -186,19 +186,17 @@ La difusión de posgrados sigue creando avisos internos cuando SMTP no está con
 
 Con `FAROL_ENABLED=true`, el portal sirve el widget, Assistant Studio y MCP desde su mismo origen. Comparte la cookie y el registro `portal_sessions`. PostgreSQL conserva la base del portal y una base lógica separada `red_alumni_ai_lab` para corpus, Studio y acciones. Los roles de Farol acceden solo a sus propios esquemas y vistas. El dictado queda fuera del portal y la lectura en voz alta usa una voz local en español del navegador. El chat habitual del portal utiliza orientación documental local. La simulación se usa en la evaluación de Assistant Studio. El widget envía un identificador de pantalla o de paso al endpoint relativo `/api/asistente/contexto`. El backend cruza ese identificador con el rol de la sesión vigente, valida los destinos y mantiene el ámbito del corpus separado de los accesos que puede sugerir. Los formularios envían a Farol el identificador de la sección, sin sus valores. El historial visible no se reutiliza como tarea al cambiar de pantalla.
 
-Configura `FAROL_SECRET` con un valor aleatorio de al menos 32 caracteres y mantenlo estable. Define `FAROL_STUDIO_ADMIN` con el UUID de la cuenta administradora responsable. Al guardar una revisión válida, Assistant Studio la publica en su ámbito y registra el responsable. El equipo operador ejecuta la preparación con rol administrador de PostgreSQL y las variables del entorno del portal, después de las migraciones base y antes del arranque con Farol habilitado:
+Configura `FAROL_SECRET` con un valor aleatorio de al menos 32 caracteres y mantenlo estable. Define `FAROL_STUDIO_ADMIN` con el UUID de la cuenta administradora responsable. Al guardar una revisión válida, Assistant Studio la publica en su ámbito y registra el responsable.
+
+Cuando `FAROL_ENABLED=true`, **`npm run migrate` ejecuta automáticamente la preparación de Farol** al finalizar las migraciones base (no hace falta levantar procesos de laboratorio ni comandos extra). Si deseas resincronizar solo Farol de forma independiente, puedes ejecutar `npm run farol:setup`:
 
 ```bash
 docker compose --env-file .env -f docker/docker-compose.yml run --rm --no-deps backend npm run farol:setup
 ```
 
-En el VPS, despliega la misma revisión integrada del frontend, backend y corpus, y conserva el origen HTTPS del portal. El servicio `egresados2-backend` lee las variables Farol de `.env` mediante Compose. Nginx del portal ya reenvía `/api/asistente/` al backend y las páginas conservan sus rutas limpias.
+En el VPS, despliega la misma revisión integrada del frontend, backend y corpus, y conserva el origen HTTPS del portal. El servicio `egresados2-backend` lee las variables Farol de `.env` mediante Compose y fija `FAROL_STUDIO_ENABLED=false`: en producción **Assistant Studio permanece oculto y sus rutas `/api/asistente/studio/*` no se montan**, sirviendo únicamente el conocimiento, skills y recorridos ya publicados desde desarrollo (o importados con `farol:import`). Nginx del portal ya reenvía `/api/asistente/` al backend y las páginas conservan sus rutas limpias.
 
-En una instalación nueva con Farol, tras aplicar las migraciones base y con PostgreSQL disponible, ejecuta la misma preparación con el Compose del servidor:
-
-```bash
-docker compose --env-file .env -f docker/docker-compose.vps.yml run --rm --no-deps egresados2-backend npm run farol:setup
-```
+Para crear la cuenta inicial de Gestión en una instalación nueva, define explícitamente `ADMIN_EMAIL` y `ADMIN_PASSWORD` (mínimo 12 caracteres, máximo 72 bytes) y ejecuta `node backend/scripts/seed_admin.js` (usa `bcrypt` costo 12, conserva cuentas existentes sin sobrescribirlas y no imprime claves en consola).
 
 La preparación conserva las ediciones de Studio. La búsqueda del portal utiliza las guías publicadas. Las guías base pendientes requieren revisión editorial antes de aparecer como fuentes. Si actualizas una instalación de Farol existente, conserva el volumen de PostgreSQL y el valor de `FAROL_SECRET`.
 
@@ -206,11 +204,21 @@ Para trasladar la biblioteca revisa los respaldos y prepara un manifiesto JSON c
 
 Antes de retirar un entorno anterior, verifica en la instancia integrada los flujos de roles, sesiones y archivos, y conserva respaldo de los datos y configuración. Retira los contenedores antiguos con sus nombres exactos después de comprobar que el portal funciona sin ellos. Las pruebas sintéticas conservan sus fixtures y dependencias en entornos de prueba.
 
+### Actualización segura y recuperación (rollback)
+
+Antes de actualizar una instalación existente, respalda el volumen de PostgreSQL y `backend/multimedia`, registra las imágenes vigentes y conserva el nombre del proyecto, `.env` (incluido `FAROL_SECRET`) y los montajes. Antes de reiniciar el backend en el VPS, comprueba permisos de escritura en multimedia:
+
+```bash
+docker compose --env-file .env -f docker/docker-compose.vps.yml run --rm --no-deps egresados2-backend sh -ec 'mkdir -p backend/multimedia/banners && test -w backend/multimedia/banners'
+```
+
+Tras migrar (`npm run migrate`) y recrear `backend` y `frontend`, verifica `GET /api/health`, el inicio de sesión de cuentas existentes, la disponibilidad de archivos multimedia y `GET /api/asistente/contexto?pantalla=publico%3Aportada`. Si necesitas volver a la versión anterior, conserva los volúmenes intactos y concilia cualquier escritura posterior antes de restaurar el respaldo.
+
 ### Comprobación y mantenimiento
 
 - Usa `docker compose --env-file .env -f docker/docker-compose.yml config --quiet` para validar Compose local. Usa el archivo del VPS desde su entorno para validar la segunda configuración.
 - Abre el portal y comprueba `GET /api/health`. El estado `200` comprueba que la API alcanza PostgreSQL y encuentra las migraciones requeridas. `503` indica que la instancia todavía no está lista.
-- Ejecuta `npm test` para Banner Studio y Certificate Studio. Consulta [las herramientas de auditoría](../pruebas_desarrollo/README.md) y [el procedimiento del laboratorio Farol](../docs/asistente/evaluacion/README.md) para comprobaciones específicas.
+- Ejecuta `npm test` para Banner Studio y Certificate Studio, y `node --test pruebas_desarrollo/assistant/assistant.integrated.test.mjs` para la orientación integrada y voz local de Farol. Consulta [las herramientas de auditoría](../pruebas_desarrollo/README.md) y [el procedimiento del laboratorio Farol](../docs/asistente/evaluacion/README.md) para comprobaciones específicas.
 - Comprueba la portada y `GET /api/asistente/contexto?pantalla=publico%3Aportada` en el origen del portal. Verifica que cambiar de Directorio a un programa de Posgrados cambie la orientación, que los pasos de un formulario tengan su resumen y que Gestión y Assistant Studio respeten los permisos de la sesión. La [cronología de continuidad](historicos/RED_ALUMNI_AI_CONTINUIDAD.md) documenta versiones y ensayos anteriores.
 - Los borradores del manual generado se crean con `node backend/scripts/generate_manuals.js` y se guardan por defecto en `.assistant-lab/manuales-generados/`. Las copias de referencia anteriores están en el [índice histórico](historicos/README.md).
 

@@ -52,6 +52,8 @@ services:
       COOKIE_SECURE: 'true'
       FRONTEND_URL: ${FRONTEND_URL:?Configura FRONTEND_URL con HTTPS}
       CERTIFICATE_VERIFICATION_URL: ${CERTIFICATE_VERIFICATION_URL:-}
+      # En VPS el asistente sirve únicamente el conocimiento ya publicado; Assistant Studio permanece deshabilitado.
+      FAROL_STUDIO_ENABLED: 'false'
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
@@ -63,6 +65,7 @@ services:
     volumes:
       - ../backend:/usr/src/app/backend
       - ../backend/multimedia:/usr/src/app/backend/multimedia
+      - ../docs/asistente:/usr/src/app/docs/asistente:ro
     depends_on:
       egresados2-db:
         condition: service_healthy

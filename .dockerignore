@@ -1,6 +1,7 @@
 node_modules
 .git
 .env
+.env.*
 .assistant-lab
 npm-debug.log
 pruebas_desarrollo

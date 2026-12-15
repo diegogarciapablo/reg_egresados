@@ -6,7 +6,14 @@ import { openAssistantStudio } from "./studioRuntime.js";
 
 const editorialCapabilities = ["consultar", "editar", "aprobar", "publicar", "evaluar", "configurar", "auditar"];
 
-function studioCapabilities(env) {
+export function isPortalStudioEnabled(env) {
+  if (env.FAROL_STUDIO_ENABLED === "true") return true;
+  if (env.FAROL_STUDIO_ENABLED === "false") return false;
+  return env.NODE_ENV !== "production";
+}
+
+function studioCapabilities(env, studioEnabled) {
+  if (!studioEnabled) return new Map();
   const id = (env.FAROL_STUDIO_ADMIN ?? "").trim().toLowerCase();
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) {
     throw new Error("FAROL_STUDIO_ADMIN debe identificar al administrador responsable de Assistant Studio.");
@@ -16,7 +23,8 @@ function studioCapabilities(env) {
 
 export async function openPortalAssistant(env, log = () => {}) {
   const { host, port, passwords, studio, key } = portalAssistantEnvironment(env);
-  const capabilities = studioCapabilities(env);
+  const studioEnabled = isPortalStudioEnabled(env);
+  const capabilities = studioCapabilities(env, studioEnabled);
   const actionsPool = assistantPool({ host, port, user: "ai_actions", password: passwords.ai_actions, max: 4, portal: true });
   let runtime;
   try {
@@ -31,7 +39,8 @@ export async function openPortalAssistant(env, log = () => {}) {
     runtime.actionStore = actionStore;
     runtime.key = key;
     runtime.service.portal = true;
-    await openAssistantStudio(runtime, { ...studio, ASSISTANT_PGHOST: host, ASSISTANT_PGPORT: port }, capabilities, "simulado");
+    await openAssistantStudio(runtime, { ...studio, ASSISTANT_PGHOST: host, ASSISTANT_PGPORT: port }, capabilities, "simulado",
+      { uiEnabled: studioEnabled });
     await actionStore.expire();
     const timer = setInterval(() => actionStore.expire().catch(() => log({ event: "assistant_expiry_unavailable" })), 60_000).unref();
     const close = runtime.close;

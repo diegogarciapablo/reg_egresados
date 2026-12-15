@@ -71,6 +71,11 @@ export async function runMigrations() {
     }
   }
 
+  if (process.env.FAROL_ENABLED === "true") {
+    const { setupPortalFarol } = await import("./setup_portal_farol.js");
+    await setupPortalFarol(process.env);
+  }
+
   console.log("Migraciones completas.");
 }
 

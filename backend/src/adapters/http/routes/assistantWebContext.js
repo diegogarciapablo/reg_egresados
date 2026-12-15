@@ -90,8 +90,9 @@ export function createAssistantWeb({ sessionMaxAge = 20 * 60 * 1000,
       guard.authorize(scope, principal);
       const catalog = runtime.catalogs.forScope(scope);
       const preference = catalog.preferences;
-      const studio = scope === "admin" && Boolean(runtime.studio?.capabilities.get(principal?.id)?.has("consultar"));
-      if (runtime.portal && page === "admin:assistant-studio" && !studio) return null;
+      const studio = scope === "admin" && runtime.studio?.uiEnabled !== false
+        && Boolean(runtime.studio?.capabilities.get(principal?.id)?.has("consultar"));
+      if (runtime.portal && (page === "admin:assistant-studio" || page.startsWith("admin:assistant-studio:")) && !studio) return null;
       const roleCatalog = role && { admin: "admin", graduate: "graduados" }[role];
       const destination = roleDestination && roleCatalog
         && runtime.catalogs.forScope(roleCatalog).navigation.get(roleDestination[0]);
