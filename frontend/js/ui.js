@@ -1149,6 +1149,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initPasswordToggles();
   if (window === window.top) {
     import("/js/assistant.js").then(({ mountAssistant }) => mountAssistant(api.assistant)).catch(() => {});
-    import(`/js/pwa.js?v=${ALUMNI_ASSET_VERSION}`).then(({ initPwa }) => initPwa()).catch(() => {});
+    import("/js/pwa.js?v=20261217_push2").then(({ initPwa }) => initPwa()).catch(() => {});
   }
 });

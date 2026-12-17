@@ -4,7 +4,7 @@
  * - Maneja Web Push en pantalla bloqueada y sincroniza lectura solo al hacer clic (descartar conserva la interna).
  */
 
-const CACHE_NAME = "alumni-pwa-v2";
+const CACHE_NAME = "alumni-pwa-v3";
 const PRECACHE_ASSETS = [
   "/manifest.webmanifest",
   "/assets/logo-informatica.png",
@@ -13,7 +13,7 @@ const PRECACHE_ASSETS = [
   "/css/styles.css?v=20261217_navbar",
   "/js/api.js?v=20261217_navbar",
   "/js/ui.js?v=20261217_navbar",
-  "/js/pwa.js?v=20261217_navbar",
+  "/js/pwa.js?v=20261217_push2",
 ];
 
 self.addEventListener("install", (event) => {

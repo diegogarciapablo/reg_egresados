@@ -172,14 +172,33 @@ async function subscribeCurrentDevice({ askPermission = false } = {}) {
   }
 
   if (!subscription) {
-    subscription = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: expectedKey,
-    });
+    try {
+      subscription = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: expectedKey,
+      });
+    } catch (subErr) {
+      // Si existía una suscripción previa con otra clave VAPID (InvalidStateError), renovar una vez
+      if (subErr?.name === "InvalidStateError") {
+        const stale = await reg.pushManager.getSubscription().catch(() => null);
+        if (stale) await stale.unsubscribe().catch(() => {});
+        subscription = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: expectedKey,
+        });
+      } else {
+        throw subErr;
+      }
+    }
+  }
+
+  const subJson = typeof subscription.toJSON === "function" ? subscription.toJSON() : null;
+  if (!subJson?.endpoint || !subJson?.keys?.p256dh || !subJson?.keys?.auth) {
+    throw new Error("El navegador devolvió una suscripción push incompleta.");
   }
 
   if (currentUserRef) {
-    const resp = await api.notifications.pushSubscribe(subscription.toJSON());
+    const resp = await api.notifications.pushSubscribe(subJson);
     if (!resp?.saved) {
       return { ok: false, reason: "server_disabled" };
     }
@@ -296,14 +315,42 @@ async function renderPushToggle(container) {
   if (!config.enabled) return;
 
   const reg = await navigator.serviceWorker.ready.catch(() => null);
-  const existingSub = await reg?.pushManager?.getSubscription();
-  const isSubscribed = Boolean(existingSub && Notification.permission === "granted");
+  let existingSub = await reg?.pushManager?.getSubscription().catch(() => null);
+  let syncError = "";
+
+  // Si ya hay permiso concedido, garantizar sincronización real con PostgreSQL al abrir la campana
+  if (Notification.permission === "granted") {
+    let alreadySynced = false;
+    try {
+      alreadySynced = sessionStorage.getItem(PUSH_SESSION_SYNCED_KEY) === String(currentUserRef.id || "1");
+    } catch {}
+    if (!existingSub || !alreadySynced) {
+      try {
+        const synced = await subscribeCurrentDevice({ askPermission: false });
+        if (synced.ok) {
+          existingSub = await reg?.pushManager?.getSubscription().catch(() => existingSub);
+        } else {
+          syncError = synced.reason || "no_synced";
+        }
+      } catch (err) {
+        console.error("[PWA Push] Error al sincronizar suscripción:", err);
+        syncError = `${err?.name || "Error"}: ${err?.message || "no se pudo suscribir"}`;
+      }
+    }
+  }
+
+  const isSubscribed = Boolean(existingSub && Notification.permission === "granted" && !syncError);
 
   container.innerHTML = "";
   container.removeAttribute("hidden");
 
   const label = el("span", {
-    text: isSubscribed ? "Avisos en celular activos ✓" : "Alertas de mensajes y cursos",
+    text: syncError
+      ? `Error push (${syncError.slice(0, 48)})`
+      : isSubscribed
+        ? "Avisos en celular activos ✓"
+        : "Alertas de mensajes y cursos",
+    title: syncError || "",
   });
   const actionsWrap = el("div", { style: "display:inline-flex;align-items:center;gap:6px;" });
 
@@ -318,15 +365,20 @@ async function renderPushToggle(container) {
         e.stopPropagation();
         testBtn.disabled = true;
         try {
-          await subscribeCurrentDevice({ askPermission: false });
+          const syncRes = await subscribeCurrentDevice({ askPermission: false });
+          if (!syncRes.ok) {
+            showToast(`No se pudo registrar el dispositivo (${syncRes.reason}).`, "error");
+            return;
+          }
           const res = await api.notifications.pushTest();
           if (res?.sent > 0) {
             showToast("Notificación de prueba enviada. Revisa tu barra de avisos.", "success");
           } else {
-            showToast("No se detectó ningún dispositivo suscrito o el navegador rechazó el envío.", "error");
+            showToast(`Sin entrega push (suscripciones: ${res?.subscriptionCount ?? 0}). Revisa permisos de Chrome/Android.`, "error");
           }
-        } catch {
-          showToast("No se pudo enviar la notificación de prueba.", "error");
+        } catch (err) {
+          console.error("[PWA Push] Error en prueba:", err);
+          showToast(`Error push: ${err?.name || ""} ${err?.message || "falló el envío"}`.trim(), "error");
         } finally {
           testBtn.disabled = false;
         }
@@ -338,7 +390,7 @@ async function renderPushToggle(container) {
   const btn = el("button", {
     type: "button",
     class: isSubscribed ? "is-active" : "",
-    text: isSubscribed ? "Desactivar" : "Activar avisos",
+    text: isSubscribed ? "Desactivar" : (syncError ? "Reintentar" : "Activar avisos"),
     onclick: async (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -354,11 +406,12 @@ async function renderPushToggle(container) {
           } else if (res.reason === "denied") {
             showToast("Permiso bloqueado en el navegador. Habilítalo desde los ajustes del sitio.", "error");
           } else {
-            showToast("No se pudo registrar el dispositivo para notificaciones push.", "error");
+            showToast(`No se pudo registrar el dispositivo (${res.reason}).`, "error");
           }
         }
-      } catch {
-        showToast("No se pudo actualizar la suscripción de notificaciones.", "error");
+      } catch (err) {
+        console.error("[PWA Push] Error al activar:", err);
+        showToast(`Error al activar push: ${err?.name || ""} ${err?.message || ""}`.trim(), "error");
       } finally {
         await renderPushToggle(container);
       }
@@ -463,9 +516,13 @@ export async function initPwa() {
         scope: "/",
         updateViaCache: "none",
       });
+      // Si ya había una versión descargada esperando desde una sesión anterior, activarla al abrir ahora.
+      if (swRegistration.waiting) {
+        swRegistration.waiting.postMessage({ type: "APPLY_PENDING_UPDATE" });
+      }
       setupDeferredUpdateLifecycle(swRegistration);
-    } catch {
-      // Service Worker no disponible en entornos no seguros fuera de localhost/HTTPS
+    } catch (err) {
+      console.error("[PWA] Error al registrar Service Worker:", err);
     }
   }
 
