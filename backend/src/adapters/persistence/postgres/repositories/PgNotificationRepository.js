@@ -1,9 +1,10 @@
 import { NotificationRepository } from "../../../../domain/notification/notificationRepository.js";
 
 export class PgNotificationRepository extends NotificationRepository {
-  constructor(pool) {
+  constructor(pool, { pushService = null } = {}) {
     super();
     this.pool = pool;
+    this.pushService = pushService;
   }
 
   async create({ userId, title, message, link = null, type = "info" }) {
@@ -13,7 +14,17 @@ export class PgNotificationRepository extends NotificationRepository {
        RETURNING *`,
       [userId, title, message, link, type]
     );
-    return rows[0];
+    const created = rows[0];
+    if (created && this.pushService?.isEnabled?.()) {
+      void this.pushService.sendToUser(userId, {
+        notificationId: created.id,
+        title,
+        body: message,
+        url: link || "/",
+        tag: `notif-${created.id}`,
+      }).catch(() => {});
+    }
+    return created;
   }
 
   async listByUser(userId, { limit = 20 } = {}) {

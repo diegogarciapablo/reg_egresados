@@ -2,6 +2,7 @@ import { ConflictError, NotFoundError } from "../../../../shared/errors/AppError
 
 const inboxSize = 30;
 const messagePageSize = 40;
+const activeThreadWindowMs = 15_000;
 const activeParticipants = `
   JOIN users a ON a.id = c.participant_a AND a.is_active
   JOIN users b ON b.id = c.participant_b AND b.is_active`;
@@ -13,9 +14,34 @@ const peerProfile = (actor) => `
 const noConversation = () => new NotFoundError("Conversación no encontrada.");
 
 export class PgPrivateMessageRepository {
-  constructor(pool, withTransaction) {
+  constructor(pool, withTransaction, { activeWindowMs = activeThreadWindowMs, now = () => Date.now(), pushService = null } = {}) {
     this.pool = pool;
     this.withTransaction = withTransaction;
+    this.activeWindowMs = activeWindowMs;
+    this.now = now;
+    this.pushService = pushService;
+    this.activeThreadViews = new Map();
+  }
+
+  touchActiveThread(userId, conversationId) {
+    if (!userId || !conversationId) return;
+    const current = this.now();
+    if (this.activeThreadViews.size > 2000) {
+      for (const [key, seenAt] of this.activeThreadViews) {
+        if (current - seenAt > this.activeWindowMs) this.activeThreadViews.delete(key);
+      }
+    }
+    this.activeThreadViews.set(`${userId}:${conversationId}`, current);
+  }
+
+  isActivelyViewingThread(userId, conversationId) {
+    const seenAt = this.activeThreadViews.get(`${userId}:${conversationId}`);
+    if (seenAt === undefined) return false;
+    if (this.now() - seenAt > this.activeWindowMs) {
+      this.activeThreadViews.delete(`${userId}:${conversationId}`);
+      return false;
+    }
+    return true;
   }
 
   async open(actorId, graduateId) {
@@ -81,24 +107,31 @@ export class PgPrivateMessageRepository {
       ORDER BY m.sequence ${forward ? "ASC" : "DESC"}`,
     [id, actorId, (forward ? after : before) ?? null, messagePageSize + 1]);
     if (!rows.length) throw noConversation();
+    this.touchActiveThread(actorId, id);
     const messages = rows[0].sequence === null ? [] : rows.slice(0, messagePageSize).map(({ name, ...message }) => message);
     return { name: rows[0].name, messages: forward ? messages : messages.reverse(), hasMore: rows.length > messagePageSize };
   }
 
   async send(actorId, id, { body, clientId }) {
-    return this.withTransaction(async (client) => {
-      const { rowCount } = await client.query(`
-        SELECT c.id FROM private_conversations c
+    let pendingPush = null;
+    const result = await this.withTransaction(async (client) => {
+      const { rows: [conversation] } = await client.query(`
+        SELECT c.id,
+          CASE WHEN c.participant_a = $2 THEN c.participant_b ELSE c.participant_a END AS recipient_id,
+          COALESCE(NULLIF(concat_ws(' ', sender_grad.first_name, sender_grad.last_name), ''), 'Un graduado') AS sender_name
+        FROM private_conversations c
         ${activeParticipants}
+        LEFT JOIN graduates sender_grad ON sender_grad.user_id = $2
         WHERE c.id = $1 AND $2 IN (c.participant_a, c.participant_b)
         FOR UPDATE OF c FOR SHARE OF a, b`, [id, actorId]);
-      if (!rowCount) throw noConversation();
+      if (!conversation) throw noConversation();
 
       const { rows: [previous] } = await client.query(`
         SELECT sequence, TRUE AS mine, body, created_at AS "createdAt" FROM private_messages
         WHERE conversation_id = $1 AND sender_id = $2 AND client_id = $3`, [id, actorId, clientId]);
       if (previous) {
         if (previous.body !== body) throw new ConflictError("Ese envío corresponde a otro texto.");
+        this.touchActiveThread(actorId, id);
         return previous;
       }
 
@@ -110,8 +143,62 @@ export class PgPrivateMessageRepository {
         INSERT INTO private_messages (conversation_id, sequence, sender_id, client_id, body)
         VALUES ($1, $2, $3, $4, $5)
         RETURNING sequence, TRUE AS mine, body, created_at AS "createdAt"`, [id, thread.last_sequence, actorId, clientId, body]);
+
+      this.touchActiveThread(actorId, id);
+      if (!this.isActivelyViewingThread(conversation.recipient_id, id)) {
+        const link = `/mensajes?conversacion=${encodeURIComponent(id)}`;
+        const existing = await client.query(`
+          SELECT id FROM notifications
+          WHERE user_id = $1 AND type = 'private_message' AND link = $2 AND is_read = FALSE
+          ORDER BY created_at DESC LIMIT 1`, [conversation.recipient_id, link]);
+        let notificationId = null;
+        if (existing.rowCount > 0) {
+          notificationId = existing.rows[0].id;
+          await client.query(`
+            UPDATE notifications
+            SET title = $2, message = $3, created_at = NOW()
+            WHERE id = $1`,
+          [
+            notificationId,
+            `Mensajes nuevos de ${conversation.sender_name}`,
+            `Tienes mensajes nuevos sin leer de ${conversation.sender_name}.`,
+          ]);
+        } else {
+          const insertedNotif = await client.query(`
+            INSERT INTO notifications (user_id, title, message, link, type)
+            VALUES ($1, $2, $3, $4, 'private_message')
+            RETURNING id`,
+          [
+            conversation.recipient_id,
+            `Nuevo mensaje de ${conversation.sender_name}`,
+            `${conversation.sender_name} te envió un mensaje privado.`,
+            link,
+          ]);
+          notificationId = insertedNotif.rows?.[0]?.id || null;
+        }
+        pendingPush = {
+          recipientId: conversation.recipient_id,
+          notificationId,
+          title: `Nuevo mensaje de ${conversation.sender_name}`,
+          body: "Toca para abrir la conversación.",
+          url: link,
+          tag: `msg-${id}`,
+        };
+      }
       return created;
     });
+
+    if (pendingPush && this.pushService?.isEnabled?.()) {
+      void this.pushService.sendToUser(pendingPush.recipientId, {
+        notificationId: pendingPush.notificationId,
+        title: pendingPush.title,
+        body: pendingPush.body,
+        url: pendingPush.url,
+        tag: pendingPush.tag,
+      }).catch(() => {});
+    }
+
+    return result;
   }
 
   async markRead(actorId, id, through) {
@@ -123,5 +210,11 @@ export class PgPrivateMessageRepository {
       WHERE c.id = $1 AND $2 IN (c.participant_a, c.participant_b)
         AND a.id = c.participant_a AND a.is_active AND b.id = c.participant_b AND b.is_active`, [id, actorId, through]);
     if (!rowCount) throw noConversation();
+    this.touchActiveThread(actorId, id);
+    await this.pool.query(`
+      UPDATE notifications
+      SET is_read = TRUE
+      WHERE user_id = $1 AND type = 'private_message' AND link = $2 AND is_read = FALSE`,
+    [actorId, `/mensajes?conversacion=${encodeURIComponent(id)}`]);
   }
 }

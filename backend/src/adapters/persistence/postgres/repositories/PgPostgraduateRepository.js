@@ -59,9 +59,10 @@ function toProgram(row, images = [], technologies = []) {
 }
 
 export class PgPostgraduateRepository {
-  constructor(pool, emailService = null) {
+  constructor(pool, emailService = null, { pushService = null } = {}) {
     this.pool = pool;
     this.emailService = emailService;
+    this.pushService = pushService;
   }
 
   async list({ type, status, technology, search, page = 1, limit = 12, includeInactive = false }) {
@@ -381,15 +382,18 @@ export class PgPostgraduateRepository {
       `Se ha publicado la convocatoria oficial para "${program.title}" (${program.durationText || '6 meses'}, modalidad ${program.modality}). ¡Revisa los módulos y solicita informes!`;
     const linkUrl = `/posgrados/${program.slug}`;
 
+    let insertedNotifications = [];
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
 
-      await client.query(
+      const inserted = await client.query(
         `INSERT INTO notifications (user_id, title, message, type, link)
-         SELECT user_id, $2, $3, 'info', $4 FROM unnest($1::uuid[]) AS recipients(user_id)`,
+         SELECT user_id, $2, $3, 'info', $4 FROM unnest($1::uuid[]) AS recipients(user_id)
+         RETURNING id, user_id`,
         [graduates.map(graduate => graduate.user_id), title, message, linkUrl],
       );
+      insertedNotifications = inserted.rows || [];
 
       await client.query(
         `UPDATE postgraduate_programs SET notification_sent_at = NOW() WHERE id = $1`,
@@ -403,6 +407,20 @@ export class PgPostgraduateRepository {
       throw err;
     } finally {
       client.release();
+    }
+
+    if (this.pushService?.isEnabled?.() && insertedNotifications.length > 0) {
+      void Promise.all(
+        insertedNotifications.map((row) =>
+          this.pushService.sendToUser(row.user_id, {
+            notificationId: row.id,
+            title,
+            body: message,
+            url: linkUrl,
+            tag: `posgrado-${program.id}`,
+          }).catch(() => {})
+        )
+      );
     }
 
     let emailsSent = 0;

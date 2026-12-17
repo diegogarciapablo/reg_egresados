@@ -286,6 +286,7 @@
       current.read = through;
       // Refresh the unread badge in the next poll.
       inboxUpdatedAt = 0;
+      if (typeof checkUnreadNotifications === "function") void checkUnreadNotifications();
     }).catch((error) => {
       if (thread === current && error.status === 401) report(error, ui.status);
     }).finally(() => {

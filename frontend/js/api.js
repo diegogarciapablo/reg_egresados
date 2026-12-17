@@ -128,6 +128,9 @@ const api = {
     list: (limit = 20) => request("/notifications", { params: { limit } }),
     markRead: (id) => request(`/notifications/${id}/read`, { method: "PATCH" }),
     markAllRead: () => request("/notifications/read-all", { method: "POST" }),
+    pushPublicKey: () => request("/notifications/push/public-key", { sameOrigin: true }),
+    pushSubscribe: (subscription) => request("/notifications/push/subscribe", { method: "POST", body: { subscription }, sameOrigin: true }),
+    pushUnsubscribe: (endpoint) => request("/notifications/push/unsubscribe", { method: "POST", body: { endpoint }, sameOrigin: true }),
   },
   directory: {
     list: (params) => request("/graduates", { params }),

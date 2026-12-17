@@ -56,6 +56,8 @@ function normalizeInternalUrl(rawUrl) {
     str === "/comunidad" ||
     str.startsWith("/comunidad?") ||
     str.startsWith("/comunidad/") ||
+    str === "/mensajes" ||
+    str.startsWith("/mensajes?") ||
     str === "/verificar-certificado" ||
     str.startsWith("/verificar-certificado?") ||
     str.startsWith("/verificar-certificado/")
@@ -115,6 +117,14 @@ function getSvgIcon(name, extraClass = "") {
       return `<svg class="${cls}" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
     case "close":
       return `<svg class="${cls}" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+    case "panel-left":
+      return `<svg class="${cls}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/></svg>`;
+    case "download":
+      return `<svg class="${cls}" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>`;
+    case "sun":
+      return `<svg class="${cls}" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
+    case "moon":
+      return `<svg class="${cls}" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
     default:
       return "";
   }
@@ -211,70 +221,122 @@ function createFacultyBadge(title = "Este perfil pertenece a un docente") {
 }
 
 function createAdminNavigation(bar, canUseAssistantStudio) {
+  const THEME_STORAGE_KEY = "alumni_admin_nav_theme";
+  const readStoredTheme = () => {
+    try {
+      return localStorage.getItem(THEME_STORAGE_KEY) === "dark" ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  };
+  let currentTheme = readStoredTheme();
+
   const groups = [
-    ["Herramientas del sistema", [
+    ["Estudios", [
       ["banners", "Banner Studio", "edit"],
       ["certificate-studio", "Certificate Studio", "award"],
       ...(canUseAssistantStudio ? [["assistant-studio", "Assistant Studio", "rocket"]] : []),
     ]],
-    ["Administración académica", [
+    ["Académico", [
       ["graduates", "Perfiles", "user"],
       ["technologies", "Habilidades técnicas", "briefcase"],
       ["soft_skills", "Habilidades personales", "check"],
       ["posgrados", "Posgrados e Investigación", "academic"],
     ]],
-    ["Comunicación", [
-      ["/comunidad?tab=gestion", "Buzón y Propuestas (Comunidad)", "message"],
+    ["Comunidad", [
+      ["/comunidad?tab=gestion", "Buzón y Propuestas", "message"],
       ["notifications", "Notificaciones", "bell"],
     ]],
-    ["Administración y control", [
+    ["Control", [
       ["users", "Usuarios y roles", "lock"],
       ["audit_logs", "Registro de Auditoría", "document"],
     ]],
   ];
+
   const links = [];
-  const inAdmin = Boolean(document.querySelector(".admin-page"));
-  const handleIcon = el("span", { class: "admin-navigation-chevron", "aria-hidden": "true" });
-  const openHelp = "Abrir menú de gestión";
-  const closeHelp = "Ocultar menú de gestión";
   const close = el("button", {
-    type: "button", class: inAdmin ? "admin-navigation-handle admin-navigation-handle-open" : "admin-navigation-close",
-    "aria-label": inAdmin ? closeHelp : "Cerrar Gestión", title: inAdmin ? closeHelp : null,
+    type: "button",
+    class: "admin-navigation-close",
+    "aria-label": "Ocultar menú de gestión",
+    title: "Ocultar menú de gestión",
     popovertarget: "adminNavigation",
-    popovertargetaction: "hide", autofocus: true,
-  }, inAdmin ? [handleIcon.cloneNode(), el("span", { text: "Ocultar" })] : el("span", { html: getSvgIcon("close") }));
+    popovertargetaction: "hide",
+    autofocus: true,
+  }, el("span", { html: getSvgIcon("close") }));
+
+  const themeToggle = el("button", {
+    type: "button",
+    class: "admin-navigation-theme-toggle",
+    "aria-label": "Cambiar tono claro u oscuro del menú de gestión",
+  });
+
+  const syncThemeUi = () => {
+    const isDark = currentTheme === "dark";
+    panel.dataset.theme = currentTheme;
+    themeToggle.innerHTML = `${getSvgIcon(isDark ? "sun" : "moon")}<span>${isDark ? "Claro" : "Oscuro"}</span>`;
+    themeToggle.title = isDark ? "Cambiar a tono claro" : "Cambiar a tono oscuro";
+    themeToggle.setAttribute("aria-pressed", String(isDark));
+  };
+
+  themeToggle.addEventListener("click", () => {
+    currentTheme = currentTheme === "dark" ? "light" : "dark";
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, currentTheme);
+    } catch {}
+    syncThemeUi();
+  });
+
   const credits = el("button", {
-    type: "button", class: "admin-navigation-credits",
+    type: "button",
+    class: "admin-navigation-credits",
   }, [el("span", { html: getSvgIcon("info") }), "Créditos del proyecto"]);
-  const heading = el("h2", { id: "adminNavigationTitle", text: "Gestión" });
-  const menu = el("div", { class: "admin-navigation-menu", role: "navigation", "aria-labelledby": "adminNavigationTitle" }, [
-    el("header", { class: "admin-navigation-heading" }, [heading, inAdmin ? null : close]),
-    groups.map(([title, items]) => el("section", { class: "admin-navigation-group" }, [
-      el("h3", { text: title }),
-      items.map(([key, label, icon]) => {
-        const href = key.startsWith("/") ? key : `/admin.html?entity=${key}`;
-        const link = el("a", { href, "data-admin-destination": key }, [
-          el("span", { html: getSvgIcon(icon) }), label,
-        ]);
-        links.push(link);
-        return link;
-      }),
-    ])),
+
+  const heading = el("div", { class: "admin-navigation-title-block" }, [
+    el("h2", { id: "adminNavigationTitle", text: "Gestión" }),
+    el("span", { class: "admin-navigation-subtitle", text: "UAJMS · Informática" }),
+  ]);
+
+  const menu = el("div", {
+    class: "admin-navigation-menu",
+    role: "navigation",
+    "aria-labelledby": "adminNavigationTitle",
+  }, [
+    el("header", { class: "admin-navigation-heading" }, [
+      heading,
+      el("div", { class: "admin-navigation-heading-actions" }, [themeToggle, close]),
+    ]),
+    el("div", { class: "admin-navigation-groups" },
+      groups.map(([title, items]) => el("section", { class: "admin-navigation-group" }, [
+        el("h3", { text: title }),
+        items.map(([key, label, icon]) => {
+          const href = key.startsWith("/") ? key : `/admin.html?entity=${key}`;
+          const link = el("a", { href, "data-admin-destination": key }, [
+            el("span", { html: getSvgIcon(icon) }),
+            label,
+          ]);
+          links.push(link);
+          return link;
+        }),
+      ]))
+    ),
     credits,
   ]);
+
   const panel = el("div", {
-    id: "adminNavigation", class: inAdmin ? "admin-navigation admin-navigation-with-handle" : "admin-navigation", popover: "auto",
-  }, [inAdmin ? close : null, menu]);
+    id: "adminNavigation",
+    class: "admin-navigation",
+    popover: "auto",
+  }, [menu]);
+  syncThemeUi();
+
   const trigger = (className) => el("button", {
-    type: "button", class: `admin-navigation-trigger ${className}`,
-    "aria-controls": panel.id, popovertarget: panel.id, text: "Gestión",
-  });
-  if (inAdmin) {
-    bar.appendChild(el("button", {
-      type: "button", class: "admin-navigation-handle admin-navigation-handle-closed",
-      "aria-label": openHelp, title: openHelp, "aria-controls": panel.id, popovertarget: panel.id,
-    }, [handleIcon, el("span", { text: "Menú" })]));
-  }
+    type: "button",
+    class: `topbar-utility-btn admin-navigation-trigger ${className}`,
+    "aria-controls": panel.id,
+    "aria-label": "Abrir menú de gestión",
+    title: "Gestión",
+    popovertarget: panel.id,
+  }, el("span", { html: getSvgIcon("panel-left") }));
 
   const placePanel = () => {
     panel.style.setProperty("--admin-navigation-top", `${Math.max(0, bar.getBoundingClientRect().bottom)}px`);
@@ -316,9 +378,9 @@ function createAdminNavigation(bar, canUseAssistantStudio) {
   });
   panel.addEventListener("keydown", (event) => {
     if (event.key !== "Tab") return;
-    if (event.shiftKey ? event.target !== close : event.target !== credits) return;
+    if (event.shiftKey ? event.target !== themeToggle : event.target !== credits) return;
     event.preventDefault();
-    (event.shiftKey ? credits : close).focus();
+    (event.shiftKey ? credits : themeToggle).focus();
   });
   credits.addEventListener("click", () => {
     panel.hidePopover();
@@ -426,7 +488,20 @@ async function renderTopbar(activeUser) {
     });
   }
 
-  // En móvil: campana dentro de topbarActions, accesible junto a la hamburguesa
+  // Botón reutilizable para descargar / instalar la aplicación PWA (solo icono)
+  const createPwaInstallButton = (extraClass = "") => el("button", {
+    type: "button",
+    class: `topbar-utility-btn pwa-install-btn ${extraClass}`.trim(),
+    "data-pwa-install-btn": "true",
+    title: "Instalar aplicación",
+    "aria-label": "Instalar aplicación",
+    hidden: true,
+    onclick: () => window.alumniPwa?.promptInstall?.(),
+  }, el("span", { html: getSvgIcon("download") }));
+
+  // En móvil: botón Instalar PWA y campana dentro de topbarActions, junto a la hamburguesa
+  const mobilePwaBtn = createPwaInstallButton("pwa-install-mobile");
+  topbarActions.appendChild(mobilePwaBtn);
   if (user) {
     topbarActions.appendChild(createNotifWidget("notif-container-mobile"));
   }
@@ -458,6 +533,8 @@ async function renderTopbar(activeUser) {
   nav.appendChild(el("a", { class: "topbar-nav-link", href: "/posgrados", text: "Posgrados" }));
   nav.appendChild(el("a", { class: "topbar-nav-link", href: "/comunidad", text: "Comunidad" }));
 
+  const desktopUtilities = el("div", { class: "topbar-utility-group" });
+
   if (user) {
     nav.appendChild(el("a", { class: "topbar-nav-link", href: "/mensajes", text: "Mensajes" }));
     nav.appendChild(el("a", { class: "topbar-nav-link", href: "/fichapersonal", text: "Mi ficha" }));
@@ -465,16 +542,20 @@ async function renderTopbar(activeUser) {
     if (user.role === "admin") {
       const studio = await api.assistant.context("admin:assistant-studio").catch(() => null);
       const { panel, trigger } = createAdminNavigation(bar, Boolean(studio?.studio));
-      nav.appendChild(trigger("admin-navigation-desktop"));
-      topbarActions.insertBefore(trigger("admin-navigation-mobile"), hamburgerBtn);
+      desktopUtilities.appendChild(trigger("admin-navigation-desktop"));
+      topbarActions.insertBefore(trigger("admin-navigation-mobile"), mobilePwaBtn);
       bar.appendChild(panel);
     }
 
-    // En escritorio: campana junto a las opciones de navegación, antes de Cerrar sesión
-    nav.appendChild(createNotifWidget("notif-container-desktop"));
+    desktopUtilities.appendChild(createPwaInstallButton("pwa-install-desktop"));
+    desktopUtilities.appendChild(createNotifWidget("notif-container-desktop"));
+    nav.appendChild(desktopUtilities);
 
     const logoutBtn = el("button", { class: "btn btn-logout-topbar", text: "Cerrar sesión" });
     logoutBtn.addEventListener("click", async () => {
+      try {
+        await window.alumniPwa?.unsubscribeBeforeLogout?.();
+      } catch {}
       try {
         for (const key of Object.keys(sessionStorage)) {
           if (key.startsWith("alumni_cover_letter_draft")) sessionStorage.removeItem(key);
@@ -485,6 +566,8 @@ async function renderTopbar(activeUser) {
     });
     nav.appendChild(logoutBtn);
   } else {
+    desktopUtilities.appendChild(createPwaInstallButton("pwa-install-desktop"));
+    nav.appendChild(desktopUtilities);
     nav.appendChild(el("a", { class: "topbar-link-login", href: "/login.html", text: "Iniciar sesión" }));
     nav.appendChild(el("a", { class: "btn btn-primary topbar-btn-register", href: "/registro.html", text: "Crear cuenta" }));
   }
@@ -544,13 +627,31 @@ async function renderTopbar(activeUser) {
 
   // El badge debe consultarse DESPUES de insertar la barra en el documento
   if (user) {
+    await consumePendingPushReadParam();
     checkUnreadNotifications();
     if (!window._notifPollInterval) {
       window._notifPollInterval = setInterval(checkUnreadNotifications, 20000);
     }
   }
 
+  window._alumniCurrentUser = user || null;
+  window.alumniPwa?.syncTopbar?.(user || null);
+
   return user;
+}
+
+async function consumePendingPushReadParam() {
+  try {
+    const url = new URL(window.location.href);
+    const notifRead = url.searchParams.get("notif_read");
+    if (!notifRead) return;
+    url.searchParams.delete("notif_read");
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+    window.history.replaceState(null, "", nextUrl);
+    await api.notifications.markRead(notifRead).catch(() => {});
+  } catch {
+    // Ignorar URLs mal formadas
+  }
 }
 
 async function checkUnreadNotifications() {
@@ -601,21 +702,42 @@ async function loadNotificationsDropdown(container) {
     ]);
     container.appendChild(header);
 
+    const pushRow = el("div", { class: "notif-push-bar", hidden: true });
+    container.appendChild(pushRow);
+    window.alumniPwa?.renderPushToggle?.(pushRow);
+
     if (!data.items || data.items.length === 0) {
       container.appendChild(el("div", { class: "notif-empty", text: "No tienes notificaciones pendientes." }));
       return;
     }
 
     const list = el("div", { class: "notif-list" });
+    const expandableEntries = [];
     for (const item of data.items) {
       const itemEl = el("div", { class: `notif-item ${item.isRead ? "read" : "unread"}` });
+      const msgEl = el("div", { class: "notif-item-msg is-clamped", text: item.message });
+      const expandBtn = el("button", {
+        type: "button",
+        class: "notif-expand-btn",
+        text: "Ver más",
+        hidden: true,
+        onclick: (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const clamped = msgEl.classList.toggle("is-clamped");
+          expandBtn.textContent = clamped ? "Ver más" : "Ver menos";
+          expandBtn.setAttribute("aria-expanded", String(!clamped));
+        },
+      });
       const content = el("div", { class: "notif-item-body" }, [
         el("div", { class: "notif-item-title", text: item.title }),
-        el("div", { class: "notif-item-msg", text: item.message }),
+        msgEl,
+        expandBtn,
         el("div", { class: "notif-item-date", text: new Date(item.createdAt).toLocaleDateString() + " " + new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })
       ]);
 
       itemEl.appendChild(content);
+      expandableEntries.push({ msgEl, expandBtn });
 
       itemEl.addEventListener("click", async () => {
         if (!item.isRead) {
@@ -630,6 +752,14 @@ async function loadNotificationsDropdown(container) {
       list.appendChild(itemEl);
     }
     container.appendChild(list);
+
+    requestAnimationFrame(() => {
+      for (const { msgEl, expandBtn } of expandableEntries) {
+        if (msgEl.scrollHeight > msgEl.clientHeight + 2) {
+          expandBtn.removeAttribute("hidden");
+        }
+      }
+    });
   } catch (err) {
     container.innerHTML = `<div class="notif-empty">Error al cargar notificaciones.</div>`;
   }
@@ -672,7 +802,7 @@ function showCreditsModal(returnFocus) {
             el("span", { style: "font-size: 1.05rem; font-weight: 600;", text: "Ing. Diego Garcia Pablo" })
           ]),
           el("div", {}, [
-            el("span", { style: "font-weight: 700; color: var(--primary); display: block; font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.5px;", text: "Capataz:" }),
+            el("span", { style: "font-weight: 700; color: var(--primary); display: block; font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.5px;", text: "Desarrollador 2:" }),
             el("span", { style: "font-size: 1.05rem; font-weight: 600;", text: "Ing. Daniel Cruz Zarate" })
           ])
         ]),
@@ -911,5 +1041,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initPasswordToggles();
   if (window === window.top) {
     import("/js/assistant.js").then(({ mountAssistant }) => mountAssistant(api.assistant)).catch(() => {});
+    import("/js/pwa.js").then(({ initPwa }) => initPwa()).catch(() => {});
   }
 });

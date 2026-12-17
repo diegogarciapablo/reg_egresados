@@ -34,6 +34,7 @@ import { makeChangePassword } from "./application/auth/changePassword.js";
 import { makeRequestEmailVerification, makeVerifyEmail } from "./application/auth/emailVerification.js";
 import { makeRequestPasswordReset, makeResetPassword } from "./application/auth/passwordReset.js";
 import { emailService } from "./shared/email/emailService.js";
+import { makePushService } from "./shared/push/pushService.js";
 import { makeListTechnologies, makeListSoftSkills, makeListLanguages } from "./application/catalog/getCatalogs.js";
 import { makeGetDirectory } from "./application/graduate/getDirectory.js";
 import { makeGetPublicProfile, makeGetOwnerCvProfile } from "./application/graduate/getPublicProfile.js";
@@ -117,14 +118,15 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   const app = express();
 
   // --- Repositorios ---
+  const pushService = makePushService({ pool });
   const userRepository = new PgUserRepository(pool);
   const graduateRepository = new PgGraduateRepository(pool);
   const recommendationRepository = new PgRecommendationRepository(pool);
   const adminEntityRepository = new PgAdminEntityRepository(pool);
   const catalogRepository = new PgCatalogRepository(pool);
-  const notificationRepository = new PgNotificationRepository(pool);
+  const notificationRepository = new PgNotificationRepository(pool, { pushService });
   const auditLogRepository = new PgAuditLogRepository(pool);
-  const postgraduateRepository = new PgPostgraduateRepository(pool, emailService);
+  const postgraduateRepository = new PgPostgraduateRepository(pool, emailService, { pushService });
   const communityVoiceRepository = new PgCommunityVoiceRepository(pool);
   const profilePhotoStore = new ProfilePhotoStore();
   const certificateFileStore = new CertificateFileStore();
@@ -195,7 +197,7 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
     resetPassword,
     userRepository,
   });
-  const notificationController = makeNotificationController({ notificationService });
+  const notificationController = makeNotificationController({ notificationService, pushService });
   const directoryController = makeDirectoryController({
     getDirectory,
     checkReadiness: async () => {
@@ -389,7 +391,7 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   app.use("/api/certificate-studio", certificateStudioRoutes(certificateStudioRepo, { worker: certificateWorker }));
   app.use("/api", publicRoutes({ directoryController, recommendationController, postgraduateController }));
   app.use("/api/me", meRoutes({ profileController }));
-  app.use("/api/mensajes", privateMessageRoutes(new PgPrivateMessageRepository(pool, withTransaction)));
+  app.use("/api/mensajes", privateMessageRoutes(new PgPrivateMessageRepository(pool, withTransaction, { pushService })));
   app.use("/api/notifications", notificationRoutes(notificationController));
   app.use("/api/admin", adminRoutes(adminController, profileController, postgraduateController));
   app.use("/api/voice", voiceRoutes(communityVoiceController, { suggestionLimiter }));
@@ -414,7 +416,17 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
     res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'");
     next();
   });
-  app.use(express.static(frontendDir, { extensions: ["html"] }));
+  app.use(express.static(frontendDir, {
+    extensions: ["html"],
+    setHeaders(res, filePath) {
+      if (filePath.endsWith("sw.js") || filePath.endsWith("manifest.webmanifest")) {
+        res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      }
+      if (filePath.endsWith("manifest.webmanifest")) {
+        res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
+      }
+    },
+  }));
 
   app.use("/api", notFoundHandler);
   app.use(errorHandler);
