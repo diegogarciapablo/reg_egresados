@@ -56,8 +56,6 @@ function normalizeInternalUrl(rawUrl) {
     str === "/comunidad" ||
     str.startsWith("/comunidad?") ||
     str.startsWith("/comunidad/") ||
-    str === "/mensajes" ||
-    str.startsWith("/mensajes?") ||
     str === "/verificar-certificado" ||
     str.startsWith("/verificar-certificado?") ||
     str.startsWith("/verificar-certificado/")
@@ -499,10 +497,32 @@ async function renderTopbar(activeUser) {
     onclick: () => window.alumniPwa?.promptInstall?.(),
   }, el("span", { html: getSvgIcon("download") }));
 
-  // En móvil: botón Instalar PWA y campana dentro de topbarActions, junto a la hamburguesa
+  // Botón reutilizable para abrir el dock flotante de mensajes (solo icono de chat)
+  const createMessagesTrigger = (extraClass = "") => el("button", {
+    type: "button",
+    class: `topbar-utility-btn messages-dock-trigger ${extraClass}`.trim(),
+    "data-messages-dock-trigger": "true",
+    "aria-controls": "messagesDock",
+    "aria-expanded": "false",
+    title: "Mensajes",
+    "aria-label": "Mensajes",
+    onclick: async () => {
+      if (!window.alumniMessages) {
+        const mod = await import("/js/messages-dock.js");
+        mod.initMessagesDock(user);
+      }
+      window.alumniMessages.toggle();
+    },
+  }, [
+    el("span", { html: getSvgIcon("message") }),
+    el("span", { class: "messages-dock-badge", hidden: true }),
+  ]);
+
+  // En móvil: botón Instalar PWA, mensajes y campana dentro de topbarActions, junto a la hamburguesa
   const mobilePwaBtn = createPwaInstallButton("pwa-install-mobile");
   topbarActions.appendChild(mobilePwaBtn);
   if (user) {
+    topbarActions.appendChild(createMessagesTrigger("messages-dock-mobile"));
     topbarActions.appendChild(createNotifWidget("notif-container-mobile"));
   }
 
@@ -536,7 +556,6 @@ async function renderTopbar(activeUser) {
   const desktopUtilities = el("div", { class: "topbar-utility-group" });
 
   if (user) {
-    nav.appendChild(el("a", { class: "topbar-nav-link", href: "/mensajes", text: "Mensajes" }));
     nav.appendChild(el("a", { class: "topbar-nav-link", href: "/fichapersonal", text: "Mi ficha" }));
     nav.appendChild(el("a", { class: "topbar-nav-link", href: "/cartas.html", text: "Cartas de presentación" }));
     if (user.role === "admin") {
@@ -548,6 +567,7 @@ async function renderTopbar(activeUser) {
     }
 
     desktopUtilities.appendChild(createPwaInstallButton("pwa-install-desktop"));
+    desktopUtilities.appendChild(createMessagesTrigger("messages-dock-desktop"));
     desktopUtilities.appendChild(createNotifWidget("notif-container-desktop"));
     nav.appendChild(desktopUtilities);
 
@@ -632,12 +652,48 @@ async function renderTopbar(activeUser) {
     if (!window._notifPollInterval) {
       window._notifPollInterval = setInterval(checkUnreadNotifications, 20000);
     }
+    if (window === window.top) {
+      import("/js/messages-dock.js")
+        .then(({ initMessagesDock }) => {
+          const dock = initMessagesDock(user);
+          consumePendingMessageParams(dock);
+        })
+        .catch(() => {});
+    }
+  } else {
+    window.alumniMessages?.syncUser?.(null);
   }
 
   window._alumniCurrentUser = user || null;
   window.alumniPwa?.syncTopbar?.(user || null);
 
   return user;
+}
+
+function parseConversationLink(rawLink) {
+  if (!rawLink) return null;
+  try {
+    const parsed = new URL(String(rawLink), window.location.origin);
+    if (parsed.origin !== window.location.origin) return null;
+    const convId = parsed.searchParams.get("conversacion");
+    const profileId = parsed.searchParams.get("perfil_msg") || (parsed.pathname === "/mensajes" ? parsed.searchParams.get("perfil") : null);
+    if (convId) return { conversationId: convId };
+    if (profileId) return { graduateId: profileId };
+  } catch {}
+  return null;
+}
+
+function consumePendingMessageParams(dock) {
+  try {
+    const url = new URL(window.location.href);
+    const convId = url.searchParams.get("conversacion");
+    const gradId = url.searchParams.get("perfil_msg");
+    if (!convId && !gradId) return;
+    url.searchParams.delete("conversacion");
+    url.searchParams.delete("perfil_msg");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    void dock.open({ conversationId: convId || null, graduateId: gradId || null });
+  } catch {}
 }
 
 async function consumePendingPushReadParam() {
@@ -743,6 +799,19 @@ async function loadNotificationsDropdown(container) {
         if (!item.isRead) {
           await api.notifications.markRead(item.id);
           await checkUnreadNotifications();
+        }
+        const messageTarget = parseConversationLink(item.link);
+        if (messageTarget) {
+          document.querySelectorAll(".notif-dropdown").forEach((d) => {
+            d.setAttribute("hidden", "");
+            d.style.display = "none";
+          });
+          if (!window.alumniMessages) {
+            const mod = await import("/js/messages-dock.js");
+            mod.initMessagesDock(window._alumniCurrentUser || null);
+          }
+          await window.alumniMessages.open(messageTarget);
+          return;
         }
         if (item.link) {
           window.location.href = normalizeInternalUrl(item.link);

@@ -146,22 +146,24 @@ export class PgPrivateMessageRepository {
 
       this.touchActiveThread(actorId, id);
       if (!this.isActivelyViewingThread(conversation.recipient_id, id)) {
-        const link = `/mensajes?conversacion=${encodeURIComponent(id)}`;
+        const link = `/?conversacion=${encodeURIComponent(id)}`;
+        const legacyLink = `/mensajes?conversacion=${encodeURIComponent(id)}`;
         const existing = await client.query(`
           SELECT id FROM notifications
-          WHERE user_id = $1 AND type = 'private_message' AND link = $2 AND is_read = FALSE
-          ORDER BY created_at DESC LIMIT 1`, [conversation.recipient_id, link]);
+          WHERE user_id = $1 AND type = 'private_message' AND link IN ($2, $3) AND is_read = FALSE
+          ORDER BY created_at DESC LIMIT 1`, [conversation.recipient_id, link, legacyLink]);
         let notificationId = null;
         if (existing.rowCount > 0) {
           notificationId = existing.rows[0].id;
           await client.query(`
             UPDATE notifications
-            SET title = $2, message = $3, created_at = NOW()
+            SET title = $2, message = $3, link = $4, created_at = NOW()
             WHERE id = $1`,
           [
             notificationId,
             `Mensajes nuevos de ${conversation.sender_name}`,
             `Tienes mensajes nuevos sin leer de ${conversation.sender_name}.`,
+            link,
           ]);
         } else {
           const insertedNotif = await client.query(`
@@ -214,7 +216,7 @@ export class PgPrivateMessageRepository {
     await this.pool.query(`
       UPDATE notifications
       SET is_read = TRUE
-      WHERE user_id = $1 AND type = 'private_message' AND link = $2 AND is_read = FALSE`,
-    [actorId, `/mensajes?conversacion=${encodeURIComponent(id)}`]);
+      WHERE user_id = $1 AND type = 'private_message' AND link IN ($2, $3) AND is_read = FALSE`,
+    [actorId, `/?conversacion=${encodeURIComponent(id)}`, `/mensajes?conversacion=${encodeURIComponent(id)}`]);
   }
 }

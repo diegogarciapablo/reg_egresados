@@ -435,7 +435,8 @@ p {
 }
 
 .topbar .admin-navigation-trigger.admin-navigation-mobile,
-.topbar .pwa-install-btn.pwa-install-mobile {
+.topbar .pwa-install-btn.pwa-install-mobile,
+.topbar .messages-dock-trigger.messages-dock-mobile {
   display: none;
 }
 
@@ -773,12 +774,14 @@ p {
 
   .topbar-utility-group,
   .admin-navigation-trigger.admin-navigation-desktop,
-  .pwa-install-btn.pwa-install-desktop {
+  .pwa-install-btn.pwa-install-desktop,
+  .messages-dock-trigger.messages-dock-desktop {
     display: none !important;
   }
 
   .topbar .admin-navigation-trigger.admin-navigation-mobile,
-  .topbar .pwa-install-btn.pwa-install-mobile {
+  .topbar .pwa-install-btn.pwa-install-mobile,
+  .topbar .messages-dock-trigger.messages-dock-mobile {
     display: inline-flex;
   }
 

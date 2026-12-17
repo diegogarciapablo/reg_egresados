@@ -155,11 +155,24 @@ function buildProfileView(graduate, activeUser) {
     });
     heroActions.append(downloadCvBtn, actionStatus);
   } else if (graduate.canMessage) {
-    heroActions.appendChild(el("a", {
-      href: `/mensajes?perfil=${encodeURIComponent(graduate.id)}`,
+    const msgBtn = el("button", {
+      type: "button",
       class: "btn btn-primary",
       text: "Enviar mensaje",
-    }));
+    });
+    msgBtn.addEventListener("click", async () => {
+      msgBtn.disabled = true;
+      try {
+        if (!window.alumniMessages) {
+          const mod = await import("/js/messages-dock.js");
+          mod.initMessagesDock(activeUser);
+        }
+        await window.alumniMessages.openGraduate(graduate.id);
+      } finally {
+        msgBtn.disabled = false;
+      }
+    });
+    heroActions.appendChild(msgBtn);
   }
   heroBody.appendChild(heroActions);
 

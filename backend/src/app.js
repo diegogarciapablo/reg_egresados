@@ -408,6 +408,14 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   app.get("/comunidad", (req, res) => res.sendFile(path.join(frontendDir, "comunidad.html")));
   app.get("/comunidad/:id", (req, res) => res.sendFile(path.join(frontendDir, "comunidad.html")));
   app.get("/verificar-certificado", (req, res) => res.sendFile(path.join(frontendDir, "verificar-certificado.html")));
+  app.get(["/mensajes", "/mensajes.html"], (req, res) => {
+    const query = new URLSearchParams();
+    if (req.query?.conversacion) query.set("conversacion", String(req.query.conversacion));
+    if (req.query?.perfil) query.set("perfil_msg", String(req.query.perfil));
+    if (req.query?.notif_read) query.set("notif_read", String(req.query.notif_read));
+    const qs = query.toString();
+    res.redirect(302, qs ? `/?${qs}` : "/");
+  });
 
   // Solo los documentos del módulo necesitan worker local y compilación WASM.
   app.use((req, res, next) => {

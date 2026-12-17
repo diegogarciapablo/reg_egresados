@@ -358,6 +358,7 @@ export async function mountAssistant(client) {
     view.launcher.setAttribute("aria-expanded", String(open));
     panelAnimation?.cancel();
     if (open) {
+      window.dispatchEvent(new CustomEvent("alumni:dock-open", { detail: { source: "farol" } }));
       view.panel.hidden = false;
       view.launcher.hidden = true;
       if (focus) view.input.focus({ preventScroll: true });
@@ -1129,6 +1130,9 @@ export async function mountAssistant(client) {
     void refresh(true);
   });
   window.addEventListener("alumni:session-change", sessionChanged);
+  window.addEventListener("alumni:dock-open", event => {
+    if (event.detail?.source !== "farol" && opened && view) toggle(false, false);
+  });
   window.addEventListener("alumni:tour-unavailable", event => notice(event.detail));
   if (typeof BroadcastChannel !== "undefined") {
     const channel = new BroadcastChannel("alumni:session");
