@@ -31,7 +31,11 @@ export const env = {
   trustProxy: process.env.TRUST_PROXY === "true",
   cookieSecure: process.env.COOKIE_SECURE === "true",
   corsOrigin: process.env.CORS_ORIGIN || false,
-  frontendUrl: process.env.FRONTEND_URL || "http://localhost:8084",
+  frontendUrl: String(process.env.FRONTEND_URL || "http://localhost:8084").replace(/\/+$/, ""),
+  googleSiteVerification: process.env.GOOGLE_SITE_VERIFICATION || "",
+  ga4MeasurementId: /^G-[A-Z0-9]{4,20}$/i.test(String(process.env.GA4_MEASUREMENT_ID || "").trim())
+    ? String(process.env.GA4_MEASUREMENT_ID).trim().toUpperCase()
+    : "",
   smtp: {
     host: process.env.SMTP_HOST || "",
     port: Number(process.env.SMTP_PORT || 587),

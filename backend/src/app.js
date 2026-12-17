@@ -93,6 +93,7 @@ import { bannerRoutes } from "./adapters/http/routes/bannerRoutes.js";
 import { adminRoutes } from "./adapters/http/routes/adminRoutes.js";
 import { voiceRoutes } from "./adapters/http/routes/voiceRoutes.js";
 import { communityHelpRoutes } from "./adapters/http/routes/communityHelpRoutes.js";
+import { seoRoutes } from "./adapters/http/routes/seoRoutes.js";
 import { assistantRoutes } from "./adapters/http/routes/assistantRoutes.js";
 import { createAssistantWeb } from "./adapters/http/routes/assistantWebContext.js";
 import { ActionEngine } from "./application/assistant/agents/ActionEngine.js";
@@ -268,6 +269,7 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
         useDefaults: true,
         directives: {
           defaultSrc: ["'self'"],
+          scriptSrc: env.ga4MeasurementId ? ["'self'", "https://www.googletagmanager.com"] : ["'self'"],
           connectSrc: ["'self'", "http:", "https:"],
           imgSrc: ["'self'", "data:", "blob:", "http:", "https:"],
           ...(assistantRuntime?.synthesis ? { mediaSrc: ["'self'", "blob:"] } : {}),
@@ -397,16 +399,10 @@ export function createApp({ assistantRuntime = null, assistantWeb = null } = {})
   app.use("/api/voice", voiceRoutes(communityVoiceController, { suggestionLimiter }));
   app.use("/api/community-help", communityHelpRoutes(communityHelpController));
 
-  // --- Frontend estatico y rutas limpias SPA ---
+  // --- Frontend estatico, SEO SSR y rutas limpias SPA ---
   const frontendDir = path.join(__dirname, "..", "..", "frontend");
-  app.get("/", (req, res) => res.sendFile(path.join(frontendDir, "portada.html")));
-  app.get("/directorio", (req, res) => res.sendFile(path.join(frontendDir, "index.html")));
+  app.use(seoRoutes({ pool, frontendDir, config: env }));
   app.get("/fichapersonal", (req, res) => res.sendFile(path.join(frontendDir, "dashboard.html")));
-  app.get("/perfil/:slug", (req, res) => res.sendFile(path.join(frontendDir, "perfil.html")));
-  app.get("/posgrados", (req, res) => res.sendFile(path.join(frontendDir, "posgrados.html")));
-  app.get("/posgrados/:slug", (req, res) => res.sendFile(path.join(frontendDir, "posgrado-detalle.html")));
-  app.get("/comunidad", (req, res) => res.sendFile(path.join(frontendDir, "comunidad.html")));
-  app.get("/comunidad/:id", (req, res) => res.sendFile(path.join(frontendDir, "comunidad.html")));
   app.get("/verificar-certificado", (req, res) => res.sendFile(path.join(frontendDir, "verificar-certificado.html")));
   app.get(["/mensajes", "/mensajes.html"], (req, res) => {
     const query = new URLSearchParams();
