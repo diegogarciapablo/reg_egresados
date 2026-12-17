@@ -34,13 +34,16 @@ test("Messages Dock mantiene flex: 1 1 0 en .msg-dock-thread-content para evitar
   assert.match(css, /\.msg-dock-thread-content\s*\{[^}]*flex:\s*1\s+1\s+0\s*;/s);
 });
 
-test("PWA Service Worker v3 y pwa.js esperan navigator.serviceWorker.ready antes de suscribir push", () => {
+test("PWA Service Worker v4 y pwa.js esperan navigator.serviceWorker.ready antes de suscribir push", () => {
   const sw = fs.readFileSync(path.join(frontendDir, "sw.js"), "utf8");
-  assert.ok(sw.includes('const CACHE_NAME = "alumni-pwa-v3"'));
+  assert.ok(sw.includes('const CACHE_NAME = "alumni-pwa-v4"'));
   assert.ok(sw.includes(`/css/styles.css?v=${EXPECTED_VERSION}`));
   assert.ok(sw.includes("vibrate:"));
 
   const pwa = fs.readFileSync(path.join(frontendDir, "js", "pwa.js"), "utf8");
   assert.ok(pwa.includes("const reg = await navigator.serviceWorker.ready;"));
   assert.ok(pwa.includes("api.notifications.pushTest()"));
+
+  const styles = fs.readFileSync(path.join(frontendDir, "css", "styles.css"), "utf8");
+  assert.match(styles, /@media\s*\(max-width:\s*1080px\)\s*\{[\s\S]*?\.notif-dropdown\s*\{[^}]*position:\s*fixed;[^}]*left:\s*12px;[^}]*right:\s*12px;/);
 });

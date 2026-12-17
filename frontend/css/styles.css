@@ -3816,7 +3816,8 @@ select#technology option.tech-option-selected {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: 320px;
+  left: auto;
+  width: 340px;
   max-width: calc(100vw - 24px);
   background: var(--panel);
   border: 1px solid var(--border);
@@ -3836,34 +3837,57 @@ select#technology option.tech-option-selected {
   .notif-container-desktop {
     display: none !important;
   }
+
+  .notif-dropdown {
+    position: fixed;
+    top: 66px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: 420px;
+    max-height: calc(100dvh - 84px);
+    margin: 0 auto;
+  }
 }
 
-/* 4. Subtítulo Institucional Compacto en Móviles */
-.brand-sub-compact {
+/* 4. Subtítulo y Título Institucional Compacto en Móviles */
+.brand-sub-compact,
+.brand-title-compact {
   display: none;
 }
 
-.brand-sub-full {
+.brand-sub-full,
+.brand-title-full {
   display: inline;
 }
 
 @media (max-width: 480px) {
-  .brand-sub-full {
+  .brand-container,
+  .brand-text-wrap {
+    min-width: 0;
+  }
+
+  .brand-sub-full,
+  .brand-title-full {
     display: none;
   }
 
-  .brand-sub-compact {
+  .brand-sub-compact,
+  .brand-title-compact {
     display: inline;
+  }
+
+  .brand-sub-compact {
     letter-spacing: 0.05em;
   }
 
   .brand-title {
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     white-space: nowrap;
   }
 
   .brand-subtitle {
-    font-size: 0.72rem;
+    font-size: 0.68rem;
   }
 }
 
