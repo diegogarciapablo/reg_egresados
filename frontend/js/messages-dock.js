@@ -12,7 +12,7 @@ function ensureStylesheet() {
   if (document.querySelector('link[href^="/css/messages-dock.css"]')) return;
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = "/css/messages-dock.css";
+  link.href = "/css/messages-dock.css?v=20261217_navbar";
   document.head.appendChild(link);
 }
 

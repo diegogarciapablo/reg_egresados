@@ -339,8 +339,10 @@ p {
 .topbar-nav a,
 .topbar-nav button {
   color: #FFFFFF;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 0.92rem;
   font-weight: 500;
+  line-height: 1.4;
   padding: 7px 12px;
   border-radius: var(--radius-sm);
   transition: background var(--transition-fast), color var(--transition-fast);
@@ -350,6 +352,22 @@ p {
 .topbar-nav a:hover {
   background: rgba(255, 255, 255, 0.12);
   text-decoration: none;
+}
+
+.topbar-nav a[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 -2px 0 #FFFFFF;
+  font-weight: 600;
+}
+
+/* Aislamiento del shell compartido frente a hojas de módulos específicos */
+.topbar,
+.admin-navigation,
+.notif-dropdown,
+.pwa-modal-overlay,
+.cv-dialog {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
 }
 
 .topbar .topbar-link-login {

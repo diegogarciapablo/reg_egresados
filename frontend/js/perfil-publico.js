@@ -164,7 +164,7 @@ function buildProfileView(graduate, activeUser) {
       msgBtn.disabled = true;
       try {
         if (!window.alumniMessages) {
-          const mod = await import("/js/messages-dock.js");
+          const mod = await import("/js/messages-dock.js?v=20261217_navbar");
           mod.initMessagesDock(activeUser);
         }
         await window.alumniMessages.openGraduate(graduate.id);

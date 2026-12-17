@@ -77,7 +77,7 @@ export function makePushService({ pool, config = env.webPush, transport = webpus
     },
 
     async sendToUser(userId, { notificationId = null, title, body = "", url = "/", tag = null } = {}) {
-      if (!enabled || !userId) return { sent: 0, removed: 0 };
+      if (!enabled || !userId) return { sent: 0, removed: 0, subscriptionCount: 0 };
 
       let subscriptions = [];
       try {
@@ -93,10 +93,10 @@ export function makePushService({ pool, config = env.webPush, transport = webpus
         if (err?.code !== "42P01") {
           console.error("[WebPush] Error al consultar suscripciones:", err.message);
         }
-        return { sent: 0, removed: 0 };
+        return { sent: 0, removed: 0, subscriptionCount: 0 };
       }
 
-      if (!subscriptions.length) return { sent: 0, removed: 0 };
+      if (!subscriptions.length) return { sent: 0, removed: 0, subscriptionCount: 0 };
 
       const payload = JSON.stringify({
         notificationId: notificationId || null,
@@ -127,13 +127,13 @@ export function makePushService({ pool, config = env.webPush, transport = webpus
               removed += 1;
               await pool.query(`DELETE FROM push_subscriptions WHERE id = $1`, [sub.id]).catch(() => {});
             } else {
-              console.error("[WebPush] Falló el envío a una suscripción:", err?.message || err);
+              console.error("[WebPush] Falló el envío a una suscripción:", status || "", err?.message || err);
             }
           }
         })
       );
 
-      return { sent, removed };
+      return { sent, removed, subscriptionCount: subscriptions.length };
     },
   };
 }

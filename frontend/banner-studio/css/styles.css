@@ -8,7 +8,12 @@
   display: none !important;
 }
 
-body {
+body.portada-page {
+  margin: 0;
+  background: #0a1326;
+}
+
+body:not(.portada-page) {
   margin: 0;
   background: var(--ink);
   color: var(--white);
@@ -16,13 +21,28 @@ body {
   line-height: 1.55;
 }
 
-button {
+body.portada-page .hero,
+body.portada-page .hero__backdrops {
+  color: var(--white);
+  font-family: var(--sans);
+  line-height: 1.55;
+}
+
+body.portada-page .action-button,
+body.portada-page .action-button:hover {
+  text-decoration: none;
+}
+
+body:not(.portada-page) button,
+body.portada-page .hero button,
+body.portada-page .hero__backdrops button {
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
 
-:focus-visible {
+body:not(.portada-page) :focus-visible,
+body.portada-page .hero :focus-visible {
   outline: 2px solid var(--rose);
   outline-offset: 4px;
 }

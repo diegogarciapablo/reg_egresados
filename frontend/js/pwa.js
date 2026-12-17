@@ -2,6 +2,7 @@
 
 const PUSH_PROMPTED_KEY = "alumni_pwa_push_prompted";
 const PUSH_SYNC_NEEDED_KEY = "alumni_pwa_push_sync_needed";
+const PUSH_SESSION_SYNCED_KEY = "alumni_pwa_push_synced_uid";
 const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
 let swRegistration = null;
@@ -136,6 +137,17 @@ function showPwaModal({ title, description, steps = [], primaryLabel = "Entendid
   document.body.appendChild(overlay);
 }
 
+function keysEqual(a, b) {
+  if (!a || !b) return false;
+  const viewA = new Uint8Array(a);
+  const viewB = new Uint8Array(b);
+  if (viewA.length !== viewB.length) return false;
+  for (let i = 0; i < viewA.length; i += 1) {
+    if (viewA[i] !== viewB[i]) return false;
+  }
+  return true;
+}
+
 async function subscribeCurrentDevice({ askPermission = false } = {}) {
   if (!isPushSupported()) return { ok: false, reason: "unsupported" };
   const config = await getPushConfig();
@@ -149,18 +161,32 @@ async function subscribeCurrentDevice({ askPermission = false } = {}) {
     return { ok: false, reason: permission };
   }
 
-  const reg = swRegistration || await navigator.serviceWorker.ready;
+  // Esperar SIEMPRE al Service Worker activo (evita "no active Service Worker" al instalar)
+  const reg = await navigator.serviceWorker.ready;
+  const expectedKey = urlBase64ToUint8Array(config.publicKey);
   let subscription = await reg.pushManager.getSubscription();
+
+  if (subscription && subscription.options?.applicationServerKey && !keysEqual(subscription.options.applicationServerKey, expectedKey)) {
+    await subscription.unsubscribe().catch(() => {});
+    subscription = null;
+  }
+
   if (!subscription) {
     subscription = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(config.publicKey),
+      applicationServerKey: expectedKey,
     });
   }
 
   if (currentUserRef) {
-    await api.notifications.pushSubscribe(subscription.toJSON());
+    const resp = await api.notifications.pushSubscribe(subscription.toJSON());
+    if (!resp?.saved) {
+      return { ok: false, reason: "server_disabled" };
+    }
     writeStorage(PUSH_SYNC_NEEDED_KEY, null);
+    try {
+      sessionStorage.setItem(PUSH_SESSION_SYNCED_KEY, String(currentUserRef.id || "1"));
+    } catch {}
     return { ok: true, synced: true };
   }
 
@@ -172,7 +198,7 @@ async function subscribeCurrentDevice({ askPermission = false } = {}) {
 async function unsubscribeCurrentDevice() {
   if (!isPushSupported()) return false;
   try {
-    const reg = swRegistration || await navigator.serviceWorker.getRegistration();
+    const reg = await navigator.serviceWorker.ready.catch(() => swRegistration);
     const subscription = await reg?.pushManager?.getSubscription();
     if (!subscription) return true;
     const endpoint = subscription.endpoint;
@@ -181,6 +207,9 @@ async function unsubscribeCurrentDevice() {
     }
     await subscription.unsubscribe().catch(() => {});
     writeStorage(PUSH_SYNC_NEEDED_KEY, null);
+    try {
+      sessionStorage.removeItem(PUSH_SESSION_SYNCED_KEY);
+    } catch {}
     return true;
   } catch {
     return false;
@@ -207,7 +236,7 @@ async function maybeOfferNotificationOnboarding({ forceAfterInstall = false } = 
     },
     onPrimary: async () => {
       writeStorage(PUSH_PROMPTED_KEY, "1");
-      const result = await subscribeCurrentDevice({ askPermission: true }).catch(() => ({ ok: false }));
+      const result = await subscribeCurrentDevice({ askPermission: true }).catch((err) => ({ ok: false, reason: err?.message || "error" }));
       if (result.ok) {
         showToast(
           result.synced
@@ -217,6 +246,8 @@ async function maybeOfferNotificationOnboarding({ forceAfterInstall = false } = 
         );
       } else if (result.reason === "denied") {
         showToast("Las notificaciones quedaron bloqueadas en el navegador. Puedes habilitarlas desde ajustes.", "info");
+      } else {
+        showToast("No se pudo completar el registro de notificaciones push. Intenta desde la campana.", "error");
       }
     },
   });
@@ -264,7 +295,7 @@ async function renderPushToggle(container) {
   const config = await getPushConfig();
   if (!config.enabled) return;
 
-  const reg = swRegistration || await navigator.serviceWorker.getRegistration();
+  const reg = await navigator.serviceWorker.ready.catch(() => null);
   const existingSub = await reg?.pushManager?.getSubscription();
   const isSubscribed = Boolean(existingSub && Notification.permission === "granted");
 
@@ -274,6 +305,36 @@ async function renderPushToggle(container) {
   const label = el("span", {
     text: isSubscribed ? "Avisos en celular activos ✓" : "Alertas de mensajes y cursos",
   });
+  const actionsWrap = el("div", { style: "display:inline-flex;align-items:center;gap:6px;" });
+
+  if (isSubscribed) {
+    const testBtn = el("button", {
+      type: "button",
+      class: "is-active",
+      text: "Probar",
+      title: "Enviar una notificación push de prueba a este dispositivo",
+      onclick: async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        testBtn.disabled = true;
+        try {
+          await subscribeCurrentDevice({ askPermission: false });
+          const res = await api.notifications.pushTest();
+          if (res?.sent > 0) {
+            showToast("Notificación de prueba enviada. Revisa tu barra de avisos.", "success");
+          } else {
+            showToast("No se detectó ningún dispositivo suscrito o el navegador rechazó el envío.", "error");
+          }
+        } catch {
+          showToast("No se pudo enviar la notificación de prueba.", "error");
+        } finally {
+          testBtn.disabled = false;
+        }
+      },
+    });
+    actionsWrap.appendChild(testBtn);
+  }
+
   const btn = el("button", {
     type: "button",
     class: isSubscribed ? "is-active" : "",
@@ -292,6 +353,8 @@ async function renderPushToggle(container) {
             showToast("Avisos push activados para mensajes y cursos nuevos.", "success");
           } else if (res.reason === "denied") {
             showToast("Permiso bloqueado en el navegador. Habilítalo desde los ajustes del sitio.", "error");
+          } else {
+            showToast("No se pudo registrar el dispositivo para notificaciones push.", "error");
           }
         }
       } catch {
@@ -302,8 +365,9 @@ async function renderPushToggle(container) {
     },
   });
 
+  actionsWrap.appendChild(btn);
   container.appendChild(label);
-  container.appendChild(btn);
+  container.appendChild(actionsWrap);
 }
 
 function setupDeferredUpdateLifecycle(reg) {
@@ -351,9 +415,15 @@ async function syncTopbar(user) {
   updateInstallButtonsVisibility();
 
   if (currentUserRef && isPushSupported()) {
-    // Si ya concedió permiso antes de iniciar sesión (o al instalar), sincronizar con su cuenta en BD.
-    if (Notification.permission === "granted" && (readStorage(PUSH_SYNC_NEEDED_KEY) === "1" || isStandaloneMode())) {
-      await subscribeCurrentDevice({ askPermission: false }).catch(() => {});
+    // Si el usuario ya concedió permiso de notificaciones, asegurar que la suscripción esté guardada en BD.
+    if (Notification.permission === "granted") {
+      let alreadySynced = false;
+      try {
+        alreadySynced = sessionStorage.getItem(PUSH_SESSION_SYNCED_KEY) === String(currentUserRef.id || "1");
+      } catch {}
+      if (!alreadySynced || readStorage(PUSH_SYNC_NEEDED_KEY) === "1") {
+        await subscribeCurrentDevice({ askPermission: false }).catch(() => {});
+      }
     } else if (isStandaloneMode() && Notification.permission === "default") {
       setTimeout(() => {
         maybeOfferNotificationOnboarding({ forceAfterInstall: false });

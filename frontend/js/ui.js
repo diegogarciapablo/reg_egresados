@@ -1,4 +1,20 @@
 // Utilidades UI compartidas entre todas las paginas.
+const ALUMNI_ASSET_VERSION = "20261217_navbar";
+
+function isActiveNavHref(href) {
+  try {
+    const clean = (p) => String(p || "/").replace(/\.html$/i, "").replace(/\/+$/, "") || "/";
+    const current = clean(window.location.pathname);
+    const target = clean(href);
+    if (target === "/directorio") return current === "/directorio" || current === "/index" || current.startsWith("/perfil/");
+    if (target === "/posgrados") return current === "/posgrados" || current.startsWith("/posgrados/") || current === "/posgrado-detalle";
+    if (target === "/comunidad") return current === "/comunidad" || current.startsWith("/comunidad/");
+    if (target === "/fichapersonal") return current === "/fichapersonal" || current === "/dashboard";
+    return current === target;
+  } catch {
+    return false;
+  }
+}
 
 // Oculta visualmente la extensión .html de la barra de direcciones del navegador sin recargar
 (function cleanBrowserUrl() {
@@ -218,7 +234,7 @@ function createFacultyBadge(title = "Este perfil pertenece a un docente") {
   return span;
 }
 
-function createAdminNavigation(bar, canUseAssistantStudio) {
+function createAdminNavigation(bar, canUseAssistantStudio = false) {
   const THEME_STORAGE_KEY = "alumni_admin_nav_theme";
   const readStoredTheme = () => {
     try {
@@ -252,6 +268,8 @@ function createAdminNavigation(bar, canUseAssistantStudio) {
   ];
 
   const links = [];
+  let studiesSection = null;
+  let assistantStudioAdded = Boolean(canUseAssistantStudio);
   const close = el("button", {
     type: "button",
     class: "admin-navigation-close",
@@ -294,6 +312,16 @@ function createAdminNavigation(bar, canUseAssistantStudio) {
     el("span", { class: "admin-navigation-subtitle", text: "UAJMS · Informática" }),
   ]);
 
+  const makeAdminLink = (key, label, icon) => {
+    const href = key.startsWith("/") ? key : `/admin.html?entity=${key}`;
+    const link = el("a", { href, "data-admin-destination": key }, [
+      el("span", { html: getSvgIcon(icon) }),
+      label,
+    ]);
+    links.push(link);
+    return link;
+  };
+
   const menu = el("div", {
     class: "admin-navigation-menu",
     role: "navigation",
@@ -304,21 +332,23 @@ function createAdminNavigation(bar, canUseAssistantStudio) {
       el("div", { class: "admin-navigation-heading-actions" }, [themeToggle, close]),
     ]),
     el("div", { class: "admin-navigation-groups" },
-      groups.map(([title, items]) => el("section", { class: "admin-navigation-group" }, [
-        el("h3", { text: title }),
-        items.map(([key, label, icon]) => {
-          const href = key.startsWith("/") ? key : `/admin.html?entity=${key}`;
-          const link = el("a", { href, "data-admin-destination": key }, [
-            el("span", { html: getSvgIcon(icon) }),
-            label,
-          ]);
-          links.push(link);
-          return link;
-        }),
-      ]))
+      groups.map(([title, items], index) => {
+        const section = el("section", { class: "admin-navigation-group" }, [
+          el("h3", { text: title }),
+          items.map(([key, label, icon]) => makeAdminLink(key, label, icon)),
+        ]);
+        if (index === 0) studiesSection = section;
+        return section;
+      })
     ),
     credits,
   ]);
+
+  const enableAssistantStudio = () => {
+    if (assistantStudioAdded || !studiesSection) return;
+    assistantStudioAdded = true;
+    studiesSection.appendChild(makeAdminLink("assistant-studio", "Assistant Studio", "rocket"));
+  };
 
   const panel = el("div", {
     id: "adminNavigation",
@@ -385,7 +415,7 @@ function createAdminNavigation(bar, canUseAssistantStudio) {
     showCreditsModal(document.activeElement);
   });
 
-  return { panel, trigger };
+  return { panel, trigger, enableAssistantStudio };
 }
 
 /**
@@ -508,7 +538,7 @@ async function renderTopbar(activeUser) {
     "aria-label": "Mensajes",
     onclick: async () => {
       if (!window.alumniMessages) {
-        const mod = await import("/js/messages-dock.js");
+        const mod = await import(`/js/messages-dock.js?v=${ALUMNI_ASSET_VERSION}`);
         mod.initMessagesDock(user);
       }
       window.alumniMessages.toggle();
@@ -548,22 +578,31 @@ async function renderTopbar(activeUser) {
 
   // 4. Navegación (inline en escritorio, cajón colapsable en móvil)
   const nav = el("nav", { id: "topbarNav", class: "topbar-nav", "aria-label": "Navegación principal" });
-  nav.appendChild(el("a", { class: "topbar-nav-link", href: "/verificar-certificado", text: "Certificados" }));
-  nav.appendChild(el("a", { class: "topbar-nav-link", href: "/directorio", text: "Directorio" }));
-  nav.appendChild(el("a", { class: "topbar-nav-link", href: "/posgrados", text: "Posgrados" }));
-  nav.appendChild(el("a", { class: "topbar-nav-link", href: "/comunidad", text: "Comunidad" }));
+  const addNavLink = (href, text) => {
+    const attrs = { class: "topbar-nav-link", href, text };
+    if (isActiveNavHref(href)) attrs["aria-current"] = "page";
+    nav.appendChild(el("a", attrs));
+  };
+
+  addNavLink("/verificar-certificado", "Certificados");
+  addNavLink("/directorio", "Directorio");
+  addNavLink("/posgrados", "Posgrados");
+  addNavLink("/comunidad", "Comunidad");
 
   const desktopUtilities = el("div", { class: "topbar-utility-group" });
 
   if (user) {
-    nav.appendChild(el("a", { class: "topbar-nav-link", href: "/fichapersonal", text: "Mi ficha" }));
-    nav.appendChild(el("a", { class: "topbar-nav-link", href: "/cartas.html", text: "Cartas de presentación" }));
+    addNavLink("/fichapersonal", "Mi ficha");
+    addNavLink("/cartas.html", "Cartas de presentación");
     if (user.role === "admin") {
-      const studio = await api.assistant.context("admin:assistant-studio").catch(() => null);
-      const { panel, trigger } = createAdminNavigation(bar, Boolean(studio?.studio));
+      const { panel, trigger, enableAssistantStudio } = createAdminNavigation(bar, false);
       desktopUtilities.appendChild(trigger("admin-navigation-desktop"));
       topbarActions.insertBefore(trigger("admin-navigation-mobile"), mobilePwaBtn);
       bar.appendChild(panel);
+      // Verificación no bloqueante de Assistant Studio (solo habilitado en desarrollo local)
+      void api.assistant.context("admin:assistant-studio")
+        .then((studio) => { if (studio?.studio) enableAssistantStudio(); })
+        .catch(() => {});
     }
 
     desktopUtilities.appendChild(createPwaInstallButton("pwa-install-desktop"));
@@ -653,7 +692,7 @@ async function renderTopbar(activeUser) {
       window._notifPollInterval = setInterval(checkUnreadNotifications, 20000);
     }
     if (window === window.top) {
-      import("/js/messages-dock.js")
+      import(`/js/messages-dock.js?v=${ALUMNI_ASSET_VERSION}`)
         .then(({ initMessagesDock }) => {
           const dock = initMessagesDock(user);
           consumePendingMessageParams(dock);
@@ -807,7 +846,7 @@ async function loadNotificationsDropdown(container) {
             d.style.display = "none";
           });
           if (!window.alumniMessages) {
-            const mod = await import("/js/messages-dock.js");
+            const mod = await import(`/js/messages-dock.js?v=${ALUMNI_ASSET_VERSION}`);
             mod.initMessagesDock(window._alumniCurrentUser || null);
           }
           await window.alumniMessages.open(messageTarget);
@@ -1110,6 +1149,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initPasswordToggles();
   if (window === window.top) {
     import("/js/assistant.js").then(({ mountAssistant }) => mountAssistant(api.assistant)).catch(() => {});
-    import("/js/pwa.js").then(({ initPwa }) => initPwa()).catch(() => {});
+    import(`/js/pwa.js?v=${ALUMNI_ASSET_VERSION}`).then(({ initPwa }) => initPwa()).catch(() => {});
   }
 });

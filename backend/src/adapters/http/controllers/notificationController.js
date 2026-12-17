@@ -61,5 +61,24 @@ export function makeNotificationController({ notificationService, pushService = 
         next(err);
       }
     },
+
+    async testPush(req, res, next) {
+      try {
+        const userId = req.session?.userId;
+        const enabled = Boolean(pushService?.isEnabled?.());
+        if (!enabled) {
+          return res.json({ enabled: false, sent: 0, removed: 0, subscriptionCount: 0 });
+        }
+        const result = await pushService.sendToUser(userId, {
+          title: "Red Alumni · Aviso de prueba",
+          body: "Las notificaciones push en este dispositivo están funcionando correctamente.",
+          url: "/",
+          tag: "push-test",
+        });
+        res.json({ enabled: true, ...result });
+      } catch (err) {
+        next(err);
+      }
+    },
   };
 }

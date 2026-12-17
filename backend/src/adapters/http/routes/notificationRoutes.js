@@ -14,6 +14,7 @@ export function notificationRoutes(notificationController) {
   router.post("/read-all", notificationController.markAllRead);
   router.post("/push/subscribe", notificationController.subscribePush);
   router.post("/push/unsubscribe", notificationController.unsubscribePush);
+  router.post("/push/test", notificationController.testPush);
 
   return router;
 }

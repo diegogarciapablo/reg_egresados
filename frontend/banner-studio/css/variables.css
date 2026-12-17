@@ -1,4 +1,6 @@
-:root {
+body:not(.portada-page),
+body.portada-page .hero,
+body.portada-page .hero__backdrops {
   color-scheme: dark;
   --navy: #14213d;
   --burgundy: #7a1f2b;

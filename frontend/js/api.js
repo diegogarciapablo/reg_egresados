@@ -131,6 +131,7 @@ const api = {
     pushPublicKey: () => request("/notifications/push/public-key", { sameOrigin: true }),
     pushSubscribe: (subscription) => request("/notifications/push/subscribe", { method: "POST", body: { subscription }, sameOrigin: true }),
     pushUnsubscribe: (endpoint) => request("/notifications/push/unsubscribe", { method: "POST", body: { endpoint }, sameOrigin: true }),
+    pushTest: () => request("/notifications/push/test", { method: "POST", sameOrigin: true }),
   },
   directory: {
     list: (params) => request("/graduates", { params }),
