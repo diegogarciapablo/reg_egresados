@@ -108,6 +108,7 @@ export function makePushService({ pool, config = env.webPush, transport = webpus
 
       let sent = 0;
       let removed = 0;
+      let lastError = null;
       await Promise.all(
         subscriptions.map(async (sub) => {
           try {
@@ -122,18 +123,21 @@ export function makePushService({ pool, config = env.webPush, transport = webpus
             sent += 1;
             await pool.query(`UPDATE push_subscriptions SET last_used_at = NOW() WHERE id = $1`, [sub.id]).catch(() => {});
           } catch (err) {
-            const status = err?.statusCode;
+            const status = err?.statusCode || 0;
+            const detail = String(err?.body || err?.message || "error").slice(0, 140);
+            lastError = status ? `HTTP ${status}: ${detail}` : detail;
             if (status === 404 || status === 410) {
               removed += 1;
+              console.warn("[WebPush] Suscripción expirada eliminada:", status, sub.endpoint.slice(0, 65));
               await pool.query(`DELETE FROM push_subscriptions WHERE id = $1`, [sub.id]).catch(() => {});
             } else {
-              console.error("[WebPush] Falló el envío a una suscripción:", status || "", err?.message || err);
+              console.error("[WebPush] Falló el envío a una suscripción:", status || "", detail);
             }
           }
         })
       );
 
-      return { sent, removed, subscriptionCount: subscriptions.length };
+      return { sent, removed, subscriptionCount: subscriptions.length, lastError };
     },
   };
 }

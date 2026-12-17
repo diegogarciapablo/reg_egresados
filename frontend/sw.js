@@ -4,7 +4,7 @@
  * - Maneja Web Push en pantalla bloqueada y sincroniza lectura solo al hacer clic (descartar conserva la interna).
  */
 
-const CACHE_NAME = "alumni-pwa-v4";
+const CACHE_NAME = "alumni-pwa-v5";
 const PRECACHE_ASSETS = [
   "/manifest.webmanifest",
   "/assets/logo-informatica.png",

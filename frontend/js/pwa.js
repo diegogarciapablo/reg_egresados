@@ -148,7 +148,7 @@ function keysEqual(a, b) {
   return true;
 }
 
-async function subscribeCurrentDevice({ askPermission = false } = {}) {
+async function subscribeCurrentDevice({ askPermission = false, forceRenew = false } = {}) {
   if (!isPushSupported()) return { ok: false, reason: "unsupported" };
   const config = await getPushConfig();
   if (!config.enabled) return { ok: false, reason: "disabled" };
@@ -166,7 +166,10 @@ async function subscribeCurrentDevice({ askPermission = false } = {}) {
   const expectedKey = urlBase64ToUint8Array(config.publicKey);
   let subscription = await reg.pushManager.getSubscription();
 
-  if (subscription && subscription.options?.applicationServerKey && !keysEqual(subscription.options.applicationServerKey, expectedKey)) {
+  if (
+    subscription &&
+    (forceRenew || (subscription.options?.applicationServerKey && !keysEqual(subscription.options.applicationServerKey, expectedKey)))
+  ) {
     await subscription.unsubscribe().catch(() => {});
     subscription = null;
   }
@@ -370,11 +373,19 @@ async function renderPushToggle(container) {
             showToast(`No se pudo registrar el dispositivo (${syncRes.reason}).`, "error");
             return;
           }
-          const res = await api.notifications.pushTest();
+          let res = await api.notifications.pushTest();
+          // Si FCM respondió 404/410 (token expirado en Chrome), renovamos la suscripción y reintentamos una vez.
+          if (res?.sent === 0 && res?.removed > 0) {
+            const renewed = await subscribeCurrentDevice({ askPermission: false, forceRenew: true });
+            if (renewed.ok) {
+              res = await api.notifications.pushTest();
+            }
+          }
           if (res?.sent > 0) {
             showToast("Notificación de prueba enviada. Revisa tu barra de avisos.", "success");
           } else {
-            showToast(`Sin entrega push (suscripciones: ${res?.subscriptionCount ?? 0}). Revisa permisos de Chrome/Android.`, "error");
+            const reason = res?.lastError ? ` · ${res.lastError}` : "";
+            showToast(`Sin entrega push (suscripciones: ${res?.subscriptionCount ?? 0}${reason}).`, "error", 7000);
           }
         } catch (err) {
           console.error("[PWA Push] Error en prueba:", err);
