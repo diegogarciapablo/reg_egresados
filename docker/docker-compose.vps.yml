@@ -10,7 +10,7 @@ services:
       -c work_mem=4MB
       -c maintenance_work_mem=32MB
       -c effective_cache_size=128MB
-      -c max_connections=30
+      -c max_connections=60
     environment:
       POSTGRES_USER: ${DB_USER:-egresados_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD para el VPS}
@@ -65,6 +65,7 @@ services:
     volumes:
       - ../backend:/usr/src/app/backend
       - ../backend/multimedia:/usr/src/app/backend/multimedia
+      - ../frontend:/usr/src/app/frontend:ro
       - ../docs/asistente:/usr/src/app/docs/asistente:ro
     depends_on:
       egresados2-db:
