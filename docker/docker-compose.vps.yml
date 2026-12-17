@@ -61,7 +61,7 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
     ports:
-      - "127.0.0.1:${BACKEND_PORT:-3004}:3000"
+      - "${BACKEND_BIND_ADDRESS:-0.0.0.0}:${BACKEND_PORT:-3004}:3000"
     volumes:
       - ../backend:/usr/src/app/backend
       - ../backend/multimedia:/usr/src/app/backend/multimedia
@@ -79,7 +79,7 @@ services:
       dockerfile: ../docker/Dockerfile.frontend
     container_name: egresados2-frontend
     ports:
-      - "127.0.0.1:${FRONTEND_PORT:-8084}:80"
+      - "${FRONTEND_BIND_ADDRESS:-0.0.0.0}:${FRONTEND_PORT:-8084}:80"
     volumes:
       - ../frontend:/usr/share/nginx/html:ro
       - ../frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
